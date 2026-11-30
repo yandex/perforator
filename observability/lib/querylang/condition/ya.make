@@ -1,7 +1,5 @@
 GO_LIBRARY()
 
-SRCS(
-    condition.go
-)
+ALL_GO_SRCS()
 
 END()

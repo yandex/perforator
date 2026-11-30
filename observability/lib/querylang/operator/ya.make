@@ -1,11 +1,7 @@
 GO_LIBRARY()
 
-PEERDIR(
-    observability/lib/querylang/condition
-)
+PEERDIR(observability/lib/querylang/condition)
 
-SRCS(
-    operators.go
-)
+ALL_GO_SRCS()
 
 END()

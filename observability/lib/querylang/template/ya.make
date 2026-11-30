@@ -1,12 +1,11 @@
 GO_LIBRARY()
 
-SRCS(
-    template.go
-)
+ALL_GO_SRCS()
 
-GO_TEST_SRCS(
-    template_test.go
-)
+ALL_GO_TEST_SRCS()
 
 END()
 
+RECURSE(
+    gotest
+)
