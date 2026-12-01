@@ -248,6 +248,8 @@
   { "include": ["@\"__memory/.*\"", "private", "<memory>", "public"] },
   { "include": ["@\"__memory_resource/.*\"", "private", "<memory_resource>", "public"] },
   { "include": ["@\"__mutex/.*\"", "private", "<mutex>", "public"] },
+  { "include": ["@\"__new/.*\"", "private", "<new>", "public"] },
+  { "include": ["@<__new/.*>", "private", "<new>", "public"] },
   { "include": ["@\"__numeric/.*\"", "private", "<numeric>", "public"] },
   { "include": ["@\"__ostream/.*\"", "private", "<ostream>", "public"] },
   { "include": ["@\"__random/.*\"", "private", "<random>", "public"] },
