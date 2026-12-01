@@ -13,6 +13,7 @@ import (
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/deploysystem"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/profiler"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/storage/client"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/version"
 	agent_gateway_client "github.com/yandex/perforator/perforator/internal/agent_gateway/client"
 	"github.com/yandex/perforator/perforator/pkg/linux"
 	"github.com/yandex/perforator/perforator/pkg/linux/cpuinfo"
@@ -166,9 +167,7 @@ func defaultPodProfileLabels(l log.Logger) map[string]string {
 	} else {
 		l.Warn("Failed to read CPU model", log.Error(err))
 	}
-	if revision := vcsRevision(); revision != "" {
-		labels["profiler_version"] = revision
-	}
+	labels["profiler_version"] = version.Release()
 	return labels
 }
 

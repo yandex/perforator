@@ -18,4 +18,5 @@ RECURSE(
     storage
     tma
     uprobe
+    version
 )
