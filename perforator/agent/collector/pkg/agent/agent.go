@@ -9,15 +9,18 @@ import (
 	"github.com/yandex/perforator/library/go/core/log"
 	"github.com/yandex/perforator/library/go/core/metrics"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/agent/custom_profiling_operation"
-	"github.com/yandex/perforator/perforator/agent/collector/pkg/config"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/agent/podtracker"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/deploysystem"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/profiler"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/storage/client"
 	agent_gateway_client "github.com/yandex/perforator/perforator/internal/agent_gateway/client"
 	"github.com/yandex/perforator/perforator/pkg/linux"
+	"github.com/yandex/perforator/perforator/pkg/linux/cpuinfo"
 	"github.com/yandex/perforator/perforator/pkg/xlog"
 )
 
 type agentOptions struct {
+	deploySystem           deploysystem.Source
 	debugModeTogglerConfig *DebugModeTogglerConfig
 	profilerOpts           []profiler.Option
 	agentGatewayConfig     *agent_gateway_client.Config
@@ -50,12 +53,18 @@ func WithCPOService(config *custom_profiling_operation.ServiceConfig) Option {
 	}
 }
 
+type targetManipulator interface {
+	TraceSelf(labels map[string]string) (profiler.Closer, error)
+	TraceCgroups(configs []*profiler.CgroupConfig) error
+	TracePid(pid linux.CurrentNamespacePID, opts ...profiler.TraceOption) (profiler.Closer, error)
+}
+
 type PerforatorAgent struct {
-	l        log.Logger
-	profiler *profiler.Profiler
-	// TODO: forbid usage of this interface by adding deploy system field
-	//   which will manipulate with profiler targets inside PerforatorAgent
+	// TODO: Remove the external target API once perfmanager uses agent-owned discovery.
 	targetManipulator
+	pods             *podtracker.Tracker
+	l                log.Logger
+	profiler         *profiler.Profiler
 	debugModeToggler *debugModeTogglerWatcher
 	options          *agentOptions
 
@@ -63,24 +72,23 @@ type PerforatorAgent struct {
 	cpoService         *custom_profiling_operation.Service
 }
 
-type targetManipulator interface {
-	TraceSelf(labels map[string]string) (profiler.Closer, error)
-	TraceCgroups(configs []*profiler.CgroupConfig) error
-	TracePid(pid linux.CurrentNamespacePID, opts ...profiler.TraceOption) (profiler.Closer, error)
-}
-
 func NewPerforatorAgent(
 	l log.Logger,
 	r metrics.Registry,
-	profilerConfig *config.Config,
+	conf *Config,
 	opts ...Option,
 ) (_ *PerforatorAgent, retErr error) {
-	options := &agentOptions{}
+	options := &agentOptions{
+		debugModeTogglerConfig: conf.DebugModeToggler,
+		agentGatewayConfig:     conf.AgentGateway,
+		cpoServiceConfig:       conf.CPOService,
+	}
 	for _, opt := range opts {
 		opt(options)
 	}
 
-	var err error
+	profilerConfigCopy, podsConfig := preparePodDiscovery(conf)
+	profilerConfig := &profilerConfigCopy
 	agent := &PerforatorAgent{
 		l: l,
 	}
@@ -91,6 +99,10 @@ func NewPerforatorAgent(
 	}()
 
 	xLogger := xlog.Wrap(l)
+	source, err := newPodSource(xLogger, podsConfig, options.deploySystem, profilerConfig.Cgroups.CgroupHints)
+	if err != nil {
+		return nil, err
+	}
 
 	clientConfig := options.agentGatewayConfig
 	if clientConfig == nil {
@@ -120,6 +132,11 @@ func NewPerforatorAgent(
 		return nil, err
 	}
 	agent.targetManipulator = agent.profiler
+	var containerResolver profiler.ContainerResolver
+	if source != nil {
+		agent.pods = podtracker.New(l, r, source, agent.profiler, podsConfig, defaultPodProfileLabels(l))
+		containerResolver = agent.pods.ContainerResolver()
+	}
 
 	if options.debugModeTogglerConfig != nil {
 		agent.debugModeToggler = newDebugModeTogglerWatcher(l, options.debugModeTogglerConfig, agent.profiler)
@@ -132,6 +149,7 @@ func NewPerforatorAgent(
 			options.cpoServiceConfig,
 			agent.agentGatewayClient.CustomProfilingOperationClient,
 			agent.profiler,
+			containerResolver,
 		)
 		if err != nil {
 			return nil, err
@@ -139,6 +157,19 @@ func NewPerforatorAgent(
 	}
 
 	return agent, nil
+}
+
+func defaultPodProfileLabels(l log.Logger) map[string]string {
+	labels := make(map[string]string)
+	if cpu, err := cpuinfo.GetCPUModel(); err == nil {
+		labels["cpu"] = cpu
+	} else {
+		l.Warn("Failed to read CPU model", log.Error(err))
+	}
+	if revision := vcsRevision(); revision != "" {
+		labels["profiler_version"] = revision
+	}
+	return labels
 }
 
 func (a *PerforatorAgent) close() error {
@@ -154,6 +185,9 @@ func (a *PerforatorAgent) close() error {
 
 func (a *PerforatorAgent) Run(ctx context.Context) error {
 	g, ctx := errgroup.WithContext(ctx)
+	if a.pods != nil {
+		g.Go(func() error { return a.pods.Run(ctx) })
+	}
 
 	if a.debugModeToggler != nil {
 		g.Go(func() error {

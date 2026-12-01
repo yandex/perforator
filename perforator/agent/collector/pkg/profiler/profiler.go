@@ -141,9 +141,6 @@ type Profiler struct {
 	ebpfMetricsShutdown     graceful.ShutdownCookie
 	shutdownCancel          context.CancelCauseFunc
 
-	podsCgroupTracker *PodsCgroupTracker
-	containerResolver ContainerResolver
-
 	enablePerfMaps    bool
 	enablePerfMapsJVM bool
 
@@ -274,6 +271,9 @@ func validateConfig(c *config.Config) error {
 }
 
 func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Option) (*Profiler, error) {
+	if pods := c.PodsDeploySystemConfigDeprecated; pods != nil && pods.DeploySystem != "" {
+		return nil, errors.New("pods_deploy_system requires agent.NewPerforatorAgent")
+	}
 	c.FillDefault()
 	l = l.WithName("profiler")
 
@@ -651,19 +651,6 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 		return fmt.Errorf("failed to load cgroupfs: %w", err)
 	}
 	p.log.Info("Loaded cgroupfs state", log.String("cgroupfs_version", p.cgroups.CgroupVersion().String()))
-
-	if p.conf.PodsDeploySystemConfig != nil && p.conf.PodsDeploySystemConfig.DeploySystem != "" {
-		cgroupPrefix := p.cgroups.CgroupPrefix()
-		podsCgroupTracker, err := newPodsCgroupTracker(p.conf.PodsDeploySystemConfig, p.log, cgroupPrefix)
-		if err != nil {
-			return err
-		}
-		p.podsCgroupTracker = podsCgroupTracker
-		if p.containerResolver == nil {
-			p.containerResolver = podsCgroupTracker
-		}
-		p.log.Info("Successfully loaded pods cgroup tracker", log.String("deploy_system", p.conf.PodsDeploySystemConfig.DeploySystem))
-	}
 
 	// Prepare eBPF config.
 	p.log.Info("Preparing profiler config")
@@ -1115,12 +1102,7 @@ func (p *Profiler) Start(ctx context.Context) error {
 		err := p.bpf.RunMetricsPoller(ctx, p.ebpfMetricsShutdown.GetSource())
 		return p.handleWorkerError(ctx, err, "ebpf metrics pusher")
 	})
-	if p.podsCgroupTracker != nil {
-		p.wg.Go(func() error {
-			err := p.runPodsCgroupTracker(ctx)
-			return p.handleWorkerError(ctx, err, "pods cgroup tracker")
-		})
-	}
+
 	if p.jvmRegistry != nil {
 		p.wg.Go(func() error {
 			err := p.jvmRegistry.Run(ctx)
@@ -1311,7 +1293,7 @@ func (p *Profiler) makeSimpleSampleConsumer(opts ...TraceOption) (*simpleSampleC
 	}
 
 	labels := p.enrichProfileLabels(effopts.profileLabels)
-	return NewSimpleSampleConsumer(p, effopts.features, labels, p.uprobeRegistry.Resolver)
+	return NewSimpleSampleConsumer(p, effopts.features, labels, p.uprobeRegistry.Resolver, effopts.containerResolver)
 }
 
 // Register cgroup in the profiler.
@@ -1380,8 +1362,9 @@ func (p *pidTracingCloser) Close(ctx context.Context) error {
 }
 
 type traceOptions struct {
-	profileLabels map[string]string
-	features      SampleConsumerFeatures
+	containerResolver ContainerResolver
+	profileLabels     map[string]string
+	features          SampleConsumerFeatures
 }
 
 func defaultTraceOptions() *traceOptions {

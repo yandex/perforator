@@ -1,15 +1,11 @@
 GO_LIBRARY()
 
 SRCS(
-    polling.go
     resolver.go
     source.go
 )
 
-GO_TEST_SRCS(
-    polling_test.go
-    resolver_test.go
-)
+GO_TEST_SRCS(resolver_test.go)
 
 END()
 

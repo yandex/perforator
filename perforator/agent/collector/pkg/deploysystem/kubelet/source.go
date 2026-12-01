@@ -18,7 +18,7 @@ type snapshotSource struct {
 	initialized bool
 }
 
-func NewSource(l xlog.Logger, k Config, refreshPeriod time.Duration, cgroupHints *cgroups.CgroupHints) (deploysystem.Source, error) {
+func NewSource(l xlog.Logger, k Config, cgroupHints *cgroups.CgroupHints) (deploysystem.Source, error) {
 	cgroupPrefix, err := cgroups.FindMountPoint(cgroupHints)
 	if err != nil {
 		return nil, err
@@ -31,11 +31,13 @@ func NewSource(l xlog.Logger, k Config, refreshPeriod time.Duration, cgroupHints
 	if err != nil {
 		return nil, err
 	}
-	source := &snapshotSource{lister: lister}
-	return deploysystem.NewPollingSnapshotAdapter(source, refreshPeriod, snapshotTimeout)
+	return &snapshotSource{lister: lister}, nil
 }
 
 func (s *snapshotSource) Snapshot(ctx context.Context) (deploysystem.Snapshot, error) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
+	defer cancel()
+
 	observedAt := time.Now()
 	if !s.initialized {
 		if err := s.lister.Init(ctx); err != nil {

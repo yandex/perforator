@@ -168,13 +168,6 @@ func run() error {
 			TogglerPath: "perforator.debug",
 		}
 	}
-	agentOpts := []agent.Option{
-		agent.WithDebugModeToggler(c.DebugModeToggler),
-		agent.WithAgentGateway(c.AgentGateway),
-	}
-	if c.CPOService != nil {
-		agentOpts = append(agentOpts, agent.WithCPOService(c.CPOService))
-	}
 
 	profilerOpts := []profiler.Option{}
 	if !excludeSelf {
@@ -205,7 +198,7 @@ func run() error {
 		}))
 	}
 
-	agentOpts = append(agentOpts, agent.WithProfilerOptions(profilerOpts...))
+	agentOpts := []agent.Option{agent.WithProfilerOptions(profilerOpts...)}
 
 	err = polyheapprof.StartHeapProfileRecording()
 	if err != nil {
@@ -215,7 +208,7 @@ func run() error {
 	perforatorAgent, err := agent.NewPerforatorAgent(
 		l.Logger(),
 		r,
-		&c.Profiler,
+		c,
 		agentOpts...,
 	)
 	if err != nil {

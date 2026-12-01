@@ -178,10 +178,11 @@ func (g *guardedProfileBuilder) RestartProfiles() labeledAgentProfiles {
 }
 
 type simpleSampleConsumer struct {
-	p              *Profiler
-	features       SampleConsumerFeatures
-	profileBuilder *guardedProfileBuilder
-	uprobeResolver *uprobe.Resolver
+	containerResolver ContainerResolver
+	p                 *Profiler
+	features          SampleConsumerFeatures
+	profileBuilder    *guardedProfileBuilder
+	uprobeResolver    *uprobe.Resolver
 
 	tma *tma.HierarchyInfo
 }
@@ -191,6 +192,7 @@ func NewSimpleSampleConsumer(
 	features SampleConsumerFeatures,
 	labels map[string]string,
 	uprobeResolver *uprobe.Resolver,
+	containerResolver ContainerResolver,
 ) (*simpleSampleConsumer, error) {
 	pf := profileformat.Pprof
 	if p != nil && p.conf != nil {
@@ -198,10 +200,11 @@ func NewSimpleSampleConsumer(
 	}
 
 	c := &simpleSampleConsumer{
-		features:       features,
-		profileBuilder: &guardedProfileBuilder{multiProfileBuilder: newMultiProfileBuilder(labels, pf)},
-		p:              p,
-		uprobeResolver: uprobeResolver,
+		features:          features,
+		profileBuilder:    &guardedProfileBuilder{multiProfileBuilder: newMultiProfileBuilder(labels, pf)},
+		p:                 p,
+		uprobeResolver:    uprobeResolver,
+		containerResolver: containerResolver,
 	}
 
 	if features.EnableTopdownMetricsCollection {
@@ -219,6 +222,7 @@ func NewSimpleSampleConsumer(
 
 func (c *simpleSampleConsumer) Consume(ctx context.Context, sample *unwinder.RecordSampleParsed) {
 	oneShotConsumer := newOneShotSampleConsumer(c.p, c.features, c.uprobeResolver, c.profileBuilder, c.tma, sample)
+	oneShotConsumer.containerResolver = c.containerResolver
 	oneShotConsumer.consume(ctx)
 }
 
@@ -231,8 +235,9 @@ func (c *simpleSampleConsumer) Flush(ctx context.Context) error {
 
 // oneShotSampleConsumer is a sample consumer which can only consume one sample during its lifetime
 type oneShotSampleConsumer struct {
-	p      *Profiler
-	sample *unwinder.RecordSampleParsed
+	containerResolver ContainerResolver
+	p                 *Profiler
+	sample            *unwinder.RecordSampleParsed
 
 	uprobeResolver *uprobe.Resolver
 	profileBuilder *guardedProfileBuilder
@@ -343,7 +348,7 @@ func (c *oneShotSampleConsumer) resolveWorkloadOnce() {
 	}
 
 	c.parentCgroupPath = c.p.cgroups.CgroupFullName(c.sample.ParentCgroup)
-	c.workloadParts = resolveWorkloadPath(c.parentCgroupPath, cgroupPath, c.p.containerResolver)
+	c.workloadParts = resolveWorkloadPath(c.parentCgroupPath, cgroupPath, c.containerResolver)
 }
 
 func resolveWorkloadPath(parentCgroupPath string, cgroupPath []string, resolver ContainerResolver) []string {

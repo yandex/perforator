@@ -2,10 +2,13 @@ package profiler
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/yandex/perforator/library/go/core/metrics/nop"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/config"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/deploysystem"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/profile"
 	"github.com/yandex/perforator/perforator/internal/unwinder"
 	"github.com/yandex/perforator/perforator/pkg/linux/clock"
@@ -88,10 +91,11 @@ func TestNoEmptySamples(t *testing.T) {
 }
 
 func TestResolveWorkloadPath(t *testing.T) {
-	resolver := &PodsCgroupTracker{workloads: map[containerCgroup]containerInfo{
-		{"pods/a", "container-id"}: {podServiceName: "api", containerName: "app"},
-		{"pods/b", "container-id"}: {podServiceName: "web", containerName: "sidecar"},
-	}}
+	resolver := deploysystem.NewResolver(nop.Registry{})
+	require.NoError(t, resolver.Publish(deploysystem.Snapshot{ObservedAt: time.Now(), Pods: []deploysystem.Pod{
+		{CgroupPath: "pods/a", ServiceName: "api", Containers: []deploysystem.Container{{CgroupBaseName: "container-id", Name: "app"}}},
+		{CgroupPath: "pods/b", ServiceName: "web", Containers: []deploysystem.Container{{CgroupBaseName: "container-id", Name: "sidecar"}}},
+	}}))
 	path := []string{"container-id", "workers"}
 	require.Equal(t, []string{"api", "app", "workers"}, resolveWorkloadPath("/pods/a", path, resolver))
 	require.Equal(t, []string{"web", "sidecar", "workers"}, resolveWorkloadPath("pods/b", path, resolver))
@@ -102,4 +106,35 @@ func TestResolveWorkloadPath(t *testing.T) {
 	unknown := []string{"unknown", "container-id"}
 	require.Equal(t, unknown, resolveWorkloadPath("pods/a", unknown, resolver))
 	require.Empty(t, resolveWorkloadPath("pods/a", nil, resolver))
+}
+
+func TestTargetContainerResolverFollowsPodAcrossSnapshots(t *testing.T) {
+	cache := deploysystem.NewResolver(nop.Registry{})
+	snapshot := deploysystem.Snapshot{ObservedAt: time.Now(), Pods: []deploysystem.Pod{
+		{CgroupPath: "pods/a", ServiceName: "api", Containers: []deploysystem.Container{{CgroupBaseName: "old", Name: "app"}}},
+		{CgroupPath: "pods/b", ServiceName: "web", Containers: []deploysystem.Container{{CgroupBaseName: "old", Name: "sidecar"}}},
+	}}
+	require.NoError(t, cache.Publish(snapshot))
+	p := &Profiler{uprobeRegistry: &uprobeRegistry{}}
+	consumer, err := p.makeSimpleSampleConsumer(WithTargetContainerResolver(cache.ContainersForPod("pods/a")))
+	require.NoError(t, err)
+	resolver := consumer.containerResolver
+	require.Equal(t, []string{"api", "app"}, resolveWorkloadPath("pods/a", []string{"old"}, resolver))
+	require.Equal(t, []string{"old"}, resolveWorkloadPath("pods/b", []string{"old"}, resolver))
+
+	snapshot.Pods[0].Containers[0].CgroupBaseName = "new"
+	require.NoError(t, cache.Publish(snapshot))
+	require.Equal(t, []string{"old"}, resolveWorkloadPath("pods/a", []string{"old"}, resolver))
+	require.Equal(t, []string{"api", "app", "child"}, resolveWorkloadPath("pods/a", []string{"new", "child"}, resolver))
+
+	snapshot.Pods = snapshot.Pods[1:]
+	require.NoError(t, cache.Publish(snapshot))
+	require.Equal(t, []string{"new"}, resolveWorkloadPath("pods/a", []string{"new"}, resolver))
+}
+
+func TestNewProfilerRejectsPodDiscovery(t *testing.T) {
+	_, err := NewProfiler(&config.Config{
+		PodsDeploySystemConfigDeprecated: &config.PodsDeploySystemConfig{DeploySystem: "k8s"},
+	}, xlog.ForTest(t).Logger(), nop.Registry{})
+	require.EqualError(t, err, "pods_deploy_system requires agent.NewPerforatorAgent")
 }

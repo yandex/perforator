@@ -15,14 +15,9 @@ import (
 
 var errNotReady = errors.New("pod discovery is not ready")
 
-type containerCgroup struct {
-	parentPath string
-	baseName   string
-}
-
-type containerMetadata struct {
-	podServiceName string
-	containerName  string
+type podContainers struct {
+	serviceName string
+	names       map[string]string
 }
 
 // Resolver indexes immutable, complete snapshots. A failed refresh leaves the
@@ -31,7 +26,7 @@ type Resolver struct {
 	mu          sync.RWMutex
 	observedAt  time.Time
 	podsByName  map[string][]*Pod
-	containers  map[containerCgroup]containerMetadata
+	containers  map[RelativeCgroupPath]podContainers
 	snapshotAge metrics.FuncIntGauge
 }
 
@@ -76,29 +71,30 @@ func (r *Resolver) Publish(snapshot Snapshot) error {
 		return errors.New("invalid pod observation timestamp")
 	}
 	podsByName := make(map[string][]*Pod)
-	containers := make(map[containerCgroup]containerMetadata)
-	cgroups := make(map[RelativeCgroupPath]struct{})
+	containers := make(map[RelativeCgroupPath]podContainers)
 	for _, pod := range snapshot.Pods {
 		key := pod.CgroupPath
 		if err := validateCgroupPath(key); err != nil {
 			return err
 		}
-		if _, exists := cgroups[key]; exists {
+		if _, exists := containers[key]; exists {
 			return fmt.Errorf("duplicate pod cgroup %q", pod.CgroupPath)
 		}
-		cgroups[key] = struct{}{}
 		if pod.Name != "" {
 			podsByName[pod.Name] = append(podsByName[pod.Name], clonePod(pod))
 		}
+		names := make(map[string]string, len(pod.Containers))
 		for _, container := range pod.Containers {
-			if container.CgroupBaseName != "" {
-				key := containerCgroup{string(pod.CgroupPath), container.CgroupBaseName}
-				if _, exists := containers[key]; exists {
-					return fmt.Errorf("duplicate container cgroup %q under %q", key.baseName, key.parentPath)
-				}
-				containers[key] = containerMetadata{podServiceName: pod.ServiceName, containerName: container.Name}
+			name := container.CgroupBaseName
+			if name == "" {
+				continue
 			}
+			if _, exists := names[name]; exists {
+				return fmt.Errorf("duplicate container cgroup %q under %q", name, key)
+			}
+			names[name] = container.Name
 		}
+		containers[key] = podContainers{serviceName: pod.ServiceName, names: names}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -128,6 +124,27 @@ func (r *Resolver) FindPodsByName(name string) ([]*Pod, error) {
 func (r *Resolver) ResolveContainer(parentCgroupPath, containerCgroupBaseName string) (podServiceName, containerName string, found bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	info, found := r.containers[containerCgroup{parentCgroupPath, containerCgroupBaseName}]
-	return info.podServiceName, info.containerName, found
+	pod := r.containers[RelativeCgroupPath(parentCgroupPath)]
+	name, found := pod.names[containerCgroupBaseName]
+	if !found {
+		return "", "", false
+	}
+	return pod.serviceName, name, true
+}
+
+// PodContainerResolver resolves samples for one tracked cgroup against the latest snapshot.
+type PodContainerResolver struct {
+	resolver *Resolver
+	path     RelativeCgroupPath
+}
+
+func (r *Resolver) ContainersForPod(path RelativeCgroupPath) PodContainerResolver {
+	return PodContainerResolver{resolver: r, path: path}
+}
+
+func (p PodContainerResolver) ResolveContainer(parentCgroupPath, baseName string) (string, string, bool) {
+	if parentCgroupPath != string(p.path) {
+		return "", "", false
+	}
+	return p.resolver.ResolveContainer(parentCgroupPath, baseName)
 }

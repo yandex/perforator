@@ -6,11 +6,8 @@ import (
 	"time"
 )
 
-// Source observes local pods. The agent calls Snapshot serially, without imposing
-// a polling interval or a per-call deadline. Sources control their update cadence:
-// Snapshot may wait for the next observation and must honor context cancellation.
-// Sources handle initialization and individual I/O timeouts internally. Polling
-// sources can use PollingSnapshotAdapter to schedule and bound their requests.
+// Source reads a complete observation of local pods on each call to Snapshot.
+// Sources must honor context cancellation.
 type Source interface {
 	Snapshot(context.Context) (Snapshot, error)
 }

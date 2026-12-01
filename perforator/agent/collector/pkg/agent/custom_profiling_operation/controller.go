@@ -29,8 +29,9 @@ var (
 )
 
 type operationController struct {
-	l        xlog.Logger
-	profiler *profiler.Profiler
+	l                 xlog.Logger
+	profiler          *profiler.Profiler
+	containerResolver profiler.ContainerResolver
 
 	uprobes            []profiler.Uprobe
 	perfEvents         []*profiler.PerfEvent
@@ -40,17 +41,24 @@ type operationController struct {
 	spec *models.OperationSpec
 }
 
-func newOperationController(l xlog.Logger, profiler *profiler.Profiler, id models.OperationID, spec *models.OperationSpec) (*operationController, error) {
+func newOperationController(
+	l xlog.Logger,
+	p *profiler.Profiler,
+	containerResolver profiler.ContainerResolver,
+	id models.OperationID,
+	spec *models.OperationSpec,
+) (*operationController, error) {
 	err := cpo_internal.ValidateOperationSpec(spec)
 	if err != nil {
 		return nil, fmt.Errorf("failed to validate spec: %w", err)
 	}
 
 	c := &operationController{
-		l:        l.With(log.String("operation_id", string(id))),
-		profiler: profiler,
-		id:       id,
-		spec:     spec,
+		l:                 l.With(log.String("operation_id", string(id))),
+		profiler:          p,
+		containerResolver: containerResolver,
+		id:                id,
+		spec:              spec,
 	}
 
 	return c, nil
@@ -383,7 +391,7 @@ func (o *operationController) setupSampleConsumer(ctx context.Context) (err erro
 	for _, u := range o.uprobes {
 		localResolver.Add(u.Info())
 	}
-	consumer, err := profiler.NewSimpleSampleConsumer(o.profiler, sampleConsumerFeatures, profileLabels, localResolver)
+	consumer, err := profiler.NewSimpleSampleConsumer(o.profiler, sampleConsumerFeatures, profileLabels, localResolver, o.containerResolver)
 	if err != nil {
 		return fmt.Errorf("failed to create sample consumer: %w", err)
 	}

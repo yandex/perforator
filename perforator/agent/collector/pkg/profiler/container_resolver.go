@@ -6,9 +6,7 @@ type ContainerResolver interface {
 	ResolveContainer(parentCgroupPath, containerCgroupBaseName string) (podServiceName, containerName string, found bool)
 }
 
-func WithContainerResolver(resolver ContainerResolver) Option {
-	return func(p *Profiler) error {
-		p.containerResolver = resolver
-		return nil
-	}
+// WithTargetContainerResolver supplies the resolver for samples collected by this target.
+func WithTargetContainerResolver(resolver ContainerResolver) TraceOption {
+	return func(o *traceOptions) { o.containerResolver = resolver }
 }

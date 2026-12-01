@@ -51,6 +51,7 @@ func NewService(
 	config *ServiceConfig,
 	cpoClient *custom_profiling_operation.Client,
 	p *profiler.Profiler,
+	containerResolver profiler.ContainerResolver,
 ) (*Service, error) {
 	if config.Host == "" {
 		var err error
@@ -60,7 +61,7 @@ func NewService(
 		}
 	}
 
-	executionRegistry := NewOperationExecutionRegistry(l, reg, p, cpoClient)
+	executionRegistry := NewOperationExecutionRegistry(l, reg, p, containerResolver, cpoClient)
 	handler := NewHandler(l, executionRegistry, cpoClient)
 	reg = reg.WithPrefix("cpo_service")
 

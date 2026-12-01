@@ -7,7 +7,6 @@ SRCS(
     native_runtime.go
     perf_event_manager.go
     pidprofile.go
-    pods_cgroup_tracker.go
     profile_builder.go
     profiler.go
     sample_consumer.go

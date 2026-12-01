@@ -2,10 +2,13 @@ package kubelet
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	kube "k8s.io/api/core/v1"
@@ -121,4 +124,38 @@ func TestSourceRetriesInitializationInsideSnapshot(t *testing.T) {
 		require.Empty(t, snapshot.Pods)
 	}
 	require.Equal(t, 2, topologyRequests)
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestSnapshotDeadline(t *testing.T) {
+	t.Setenv(nodeIP, "127.0.0.1")
+	for _, tc := range []struct {
+		name                string
+		parentTimeout, want time.Duration
+	}{
+		{"source timeout", 2 * time.Minute, time.Minute},
+		{"shorter caller deadline", time.Second, time.Second},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Path == "/configz" {
+						<-req.Context().Done()
+						return nil, req.Context().Err()
+					}
+					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+				})}
+				source := &snapshotSource{lister: &PodsLister{client: client, apiServerHost: "node"}}
+				ctx, cancel := context.WithTimeout(t.Context(), tc.parentTimeout)
+				defer cancel()
+				_, err := source.Snapshot(ctx)
+				require.ErrorIs(t, err, context.DeadlineExceeded)
+				require.Equal(t, tc.want, time.Since(start))
+			})
+		})
+	}
 }

@@ -25,27 +25,30 @@ type execution struct {
 }
 
 type registry struct {
-	l            xlog.Logger
-	profiler     *profiler.Profiler
-	reporter     models.OperationReporter
-	reg          metrics.Registry
-	mutex        sync.Mutex
-	executionsWG sync.WaitGroup
-	executions   map[models.OperationID]*execution
+	l                 xlog.Logger
+	profiler          *profiler.Profiler
+	containerResolver profiler.ContainerResolver
+	reporter          models.OperationReporter
+	reg               metrics.Registry
+	mutex             sync.Mutex
+	executionsWG      sync.WaitGroup
+	executions        map[models.OperationID]*execution
 }
 
 func NewOperationExecutionRegistry(
 	l xlog.Logger,
 	reg metrics.Registry,
-	profiler *profiler.Profiler,
+	p *profiler.Profiler,
+	containerResolver profiler.ContainerResolver,
 	reporter models.OperationReporter,
 ) *registry {
 	return &registry{
-		l:          l,
-		profiler:   profiler,
-		executions: make(map[models.OperationID]*execution),
-		reporter:   reporter,
-		reg:        reg,
+		l:                 l,
+		profiler:          p,
+		containerResolver: containerResolver,
+		executions:        make(map[models.OperationID]*execution),
+		reporter:          reporter,
+		reg:               reg,
 	}
 }
 
@@ -57,7 +60,7 @@ func (r *registry) createOperationExecution(
 		return nil, errors.New("operation is already in a terminal state")
 	}
 
-	controller, err := newOperationController(l, r.profiler, operation.ID, operation.Spec)
+	controller, err := newOperationController(l, r.profiler, r.containerResolver, operation.ID, operation.Spec)
 	if err != nil {
 		return nil, err
 	}

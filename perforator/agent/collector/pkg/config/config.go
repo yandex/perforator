@@ -117,14 +117,6 @@ func (o *PodProfileOptions) UnmarshalYAML(unmarshal func(any) error) error {
 
 type KubernetesConfig = kubelet.Config
 
-type PodsDeploySystemConfig struct {
-	DeploySystem        string            `yaml:"deploy_system,omitempty"`
-	PodOptions          PodProfileOptions `yaml:"pod_options,omitempty"`
-	UpdateCgroupsPeriod time.Duration     `yaml:"update_cgroups_period"`
-	Labels              map[string]string `yaml:"labels,omitempty"`
-	KubernetesConfig    KubernetesConfig  `yaml:"kubernetes,omitempty"`
-}
-
 type SymbolizerConfig struct {
 	Python python_agent.SymbolizerConfig `yaml:"python"`
 	Php    symbolizer.SymbolizerConfig   `yaml:"php"`
@@ -277,8 +269,9 @@ type Config struct {
 	EnablePerfMapsJVM   *bool              `yaml:"enable_perf_maps_jvm"`
 	FeatureFlagsConfig  FeatureFlagsConfig `yaml:"feature_flags,omitempty"`
 
-	PodsDeploySystemConfig *PodsDeploySystemConfig `yaml:"pods_deploy_system,omitempty"`
-	Cgroups                cgroups.TrackerConfig   `yaml:"cgroups,omitempty"`
+	// Deprecated: consumed by NewPerforatorAgent, rejected by standalone NewProfiler.
+	PodsDeploySystemConfigDeprecated *PodsDeploySystemConfig `yaml:"pods_deploy_system,omitempty"`
+	Cgroups                          cgroups.TrackerConfig   `yaml:"cgroups,omitempty"`
 }
 
 var (
@@ -380,12 +373,6 @@ func (c *Config) FillDefault() {
 
 	if len(c.SampleConsumer.EnvWhitelist) == 0 {
 		c.SampleConsumer.EnvWhitelist = []string{"YT_OPERATION_ID"}
-	}
-
-	if c.PodsDeploySystemConfig != nil {
-		if c.PodsDeploySystemConfig.UpdateCgroupsPeriod == time.Duration(0) {
-			c.PodsDeploySystemConfig.UpdateCgroupsPeriod = 1 * time.Minute
-		}
 	}
 
 	defaultPointer(&c.SampleConsumer.PerfBufferPerCPUSize, 16*1024*1024)

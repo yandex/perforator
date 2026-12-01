@@ -694,14 +694,11 @@ func (s *IntegrationTestEnv) setupAgentGatewayServer(ctx context.Context) error 
 }
 
 func (s *IntegrationTestEnv) setupAgent(ctx context.Context) error {
-	conf := s.cfg.AgentConfig
+	conf := *s.cfg.AgentConfig
 	conf.Profiler.FillDefault()
 
-	agentOpts := []agent.Option{}
-	if conf.AgentGateway != nil {
-		agentOpts = append(agentOpts, agent.WithAgentGateway(conf.AgentGateway))
-	} else {
-		agentGatewayConfig := &agent_gateway_client.Config{
+	if conf.AgentGateway == nil {
+		conf.AgentGateway = &agent_gateway_client.Config{
 			Host: "localhost",
 			Port: uint32(s.AgentGatewayGRPCPort),
 			TLS:  NoClientTLSConfig(),
@@ -709,23 +706,13 @@ func (s *IntegrationTestEnv) setupAgent(ctx context.Context) error {
 				ProfileCompression: "zstd_6",
 			},
 		}
-		agentGatewayConfig.FillDefault()
-		agentOpts = append(agentOpts, agent.WithAgentGateway(agentGatewayConfig))
-	}
-
-	if conf.CPOService != nil {
-		agentOpts = append(agentOpts, agent.WithCPOService(conf.CPOService))
+		conf.AgentGateway.FillDefault()
 	}
 
 	s.AgentRegistry = xmetrics.NewRegistry()
 
 	var err error
-	s.Agent, err = agent.NewPerforatorAgent(
-		s.l.Logger(),
-		s.AgentRegistry,
-		&conf.Profiler,
-		agentOpts...,
-	)
+	s.Agent, err = agent.NewPerforatorAgent(s.l.Logger(), s.AgentRegistry, &conf)
 	if err != nil {
 		return fmt.Errorf("failed to create agent: %w", err)
 	}
