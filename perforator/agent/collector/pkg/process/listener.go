@@ -13,7 +13,8 @@ type Mapping interface {
 	BinaryClass() dso.BinaryClass
 	ID() uint64
 	BaseAddress() uint64
-	begin() uint64
+	Begin() uint64
+	FileOffset() uint64
 	end() uint64
 	buildInfo() *xelf.BuildInfo
 }

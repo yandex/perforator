@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/dso"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/process"
 	"github.com/yandex/perforator/perforator/agent/preprocessing/proto/parse"
 	"github.com/yandex/perforator/perforator/agent/preprocessing/proto/python"
 	"github.com/yandex/perforator/perforator/pkg/linux"
@@ -132,6 +134,47 @@ func TestOffsets_DiscoveryRefreshesExistingBinding(t *testing.T) {
 	require.Equal(t, testOtherBinaryID, binding.identity.binaryID)
 }
 
+type offsetsTestProcess struct {
+	process.ProcessInfo
+	mappings []process.Mapping
+}
+
+func (p offsetsTestProcess) Key() linux.ProcessKey {
+	return linux.ProcessKey{Pid: testPid}
+}
+
+func (p offsetsTestProcess) Mappings() []process.Mapping {
+	return p.mappings
+}
+
+type offsetsTestMapping struct {
+	process.Mapping
+	baseAddress uint64
+	fileOffset  uint64
+}
+
+func (m offsetsTestMapping) BinaryClass() dso.BinaryClass { return dso.PythonBinaryClass }
+func (m offsetsTestMapping) ID() uint64                   { return testBinaryID }
+func (m offsetsTestMapping) BaseAddress() uint64          { return m.baseAddress }
+func (m offsetsTestMapping) Begin() uint64                { return m.baseAddress + m.fileOffset }
+func (m offsetsTestMapping) FileOffset() uint64           { return m.fileOffset }
+
+func TestOffsets_RescanKeepsSelectedPythonBinary(t *testing.T) {
+	r := newTestOffsets()
+	ctx := t.Context()
+	r.OnBinaryDiscovery(ctx, testBinaryID, "build-id", supportedAnalysis())
+	image := offsetsTestMapping{baseAddress: testBaseAddress}
+	alias := offsetsTestMapping{baseAddress: testBaseAddress + 0x1000, fileOffset: 0x1000}
+	info := offsetsTestProcess{
+		mappings: []process.Mapping{image, alias},
+	}
+
+	require.True(t, r.OnProcessDiscovery(ctx, info))
+	require.Equal(t, testMappingIdentity(testBinaryID), r.processes[testPid].identity)
+	info.mappings = []process.Mapping{alias, image}
+	require.False(t, r.OnProcessRescan(ctx, info))
+}
+
 func TestOffsets_RescanKeepsSameMappingIdentity(t *testing.T) {
 	r := newTestOffsets()
 	ctx := context.Background()
@@ -181,8 +224,10 @@ func TestOffsets_RescanWithoutPythonRemovesBinding(t *testing.T) {
 	ctx := context.Background()
 
 	r.OnBinaryDiscovery(ctx, testBinaryID, "build-id", supportedAnalysis())
-	require.True(t, r.updateBinding(ctx, testPid, testMappingIdentity(testBinaryID), true, false))
-	require.True(t, r.updateBinding(ctx, testPid, pythonMappingIdentity{}, false, false))
+	info := offsetsTestProcess{mappings: []process.Mapping{offsetsTestMapping{baseAddress: testBaseAddress}}}
+	require.True(t, r.OnProcessDiscovery(ctx, info))
+	info.mappings = nil
+	require.True(t, r.OnProcessRescan(ctx, info))
 
 	_, ok := r.OffsetsForPid(uint32(testPid))
 	require.False(t, ok)

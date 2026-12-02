@@ -13,6 +13,7 @@ import (
 	"github.com/yandex/perforator/perforator/internal/unwinder"
 	"github.com/yandex/perforator/perforator/pkg/linux"
 	"github.com/yandex/perforator/perforator/pkg/linux/procfs"
+	"github.com/yandex/perforator/perforator/pkg/xelf"
 	"github.com/yandex/perforator/perforator/pkg/xlog"
 	perforatorstorage "github.com/yandex/perforator/perforator/proto/storage"
 )
@@ -70,6 +71,86 @@ func TestProcessListenersNotifiedAfterBPFActivation(t *testing.T) {
 	a.reg.procs = map[linux.CurrentNamespacePID]*processInfo{a.proc.Key().Pid: a.proc}
 	require.NoError(t, a.storeBPFMaps(t.Context()))
 	require.True(t, notified)
+}
+
+type pythonMappingBPFState struct {
+	rescanBPFState
+	python      unwinder.MappedBinary
+	lastMapping unwinder.ExecutableMapping
+}
+
+func (s *pythonMappingBPFState) AddProcess(pid linux.CurrentNamespacePID, info *unwinder.ProcessInfo) error {
+	s.python = info.PythonBinary
+	return s.rescanBPFState.AddProcess(pid, info)
+}
+
+func (s *pythonMappingBPFState) AddMapping(key *unwinder.ExecutableMappingKey, mapping *unwinder.ExecutableMapping) error {
+	s.lastMapping = *mapping
+	return s.rescanBPFState.AddMapping(key, mapping)
+}
+
+func TestProcessPublishesSelectedPythonBinaryToListeners(t *testing.T) {
+	image := &dso.Mapping{
+		Mapping:     procfs.Mapping{Begin: 0x2000, End: 0x3000, Offset: 0x1000},
+		DSO:         &dso.DSO{ID: 7, BinaryClass: dso.PythonBinaryClass},
+		BuildInfo:   &xelf.BuildInfo{},
+		BaseAddress: 0x1000,
+	}
+	alias := &dso.Mapping{
+		Mapping: procfs.Mapping{Begin: 0x4000, End: 0x5000, Offset: 0x3000},
+		DSO:     image.DSO, BuildInfo: image.BuildInfo, BaseAddress: 0x5000,
+	}
+	proc := &processInfo{
+		processRegistration: &processRegistration{pid: 42},
+		currentNamespaceID:  42,
+		registeredmaps:      make(map[procfs.Address]processMap),
+	}
+	proc.startTime.Store(100)
+	writes := 0
+	state := &pythonMappingBPFState{rescanBPFState: rescanBPFState{checkMappingWrite: func() { writes++ }}}
+	want := unwinder.MappedBinary{Id: 7, BaseAddress: image.BaseAddress}
+	wantPython := true
+	calls := 0
+	listener := &publicationListener{publish: func(info ProcessInfo) {
+		selected, ok := MainPythonMapping(info.Mappings())
+		require.Equal(t, wantPython, ok)
+		require.Equal(t, want, state.python)
+		if ok {
+			require.Equal(t, state.python, selected)
+		}
+		calls++
+	}}
+	logger := xlog.ForTest(t)
+	a := processAnalyzer{
+		reg:  &ProcessRegistry{state: state, listeners: []Listener{listener}, log: logger},
+		proc: proc, startTime: 100, log: logger,
+		exemappings: []*dso.Mapping{alias, image},
+	}
+	a.reg.procs = map[linux.CurrentNamespacePID]*processInfo{proc.Key().Pid: proc}
+	require.NoError(t, a.storeBPFMaps(t.Context()))
+	for _, change := range []struct{ offset, base uint64 }{{0x2000, 0x1000}, {0x2000, 0}} {
+		remapped := *a.exemappings[0]
+		remapped.Offset = change.offset
+		remapped.BaseAddress = change.base
+		a.exemappings[0] = &remapped
+		want.BaseAddress = change.base
+		previousWrites := writes
+		require.NoError(t, a.storeBPFMaps(t.Context()))
+		require.Greater(t, writes, previousWrites)
+		require.Equal(t, remapped.Begin, state.lastMapping.Begin)
+		require.Equal(t, int64(remapped.BaseAddress), state.lastMapping.Offset)
+		require.Equal(t, remapped.Offset, proc.registeredmaps[remapped.Begin].FileOffset())
+	}
+	previousWrites := writes
+	require.NoError(t, a.storeBPFMaps(t.Context()))
+	require.Equal(t, previousWrites, writes)
+
+	a.exemappings = nil
+	want = newProcessInfo().PythonBinary
+	wantPython = false
+	require.NoError(t, a.storeBPFMaps(t.Context()))
+	require.Empty(t, proc.Mappings())
+	require.Equal(t, 5, calls)
 }
 
 func TestProcessMetadataPublishedBeforeBPFActivation(t *testing.T) {

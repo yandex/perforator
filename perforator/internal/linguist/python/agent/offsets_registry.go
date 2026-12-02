@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/yandex/perforator/library/go/core/log"
-	"github.com/yandex/perforator/perforator/agent/collector/pkg/dso"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/process"
 	"github.com/yandex/perforator/perforator/agent/preprocessing/proto/parse"
 	pyoffsets "github.com/yandex/perforator/perforator/internal/linguist/python/offsets"
@@ -94,21 +93,9 @@ func (r *offsetsRegistry) OffsetsForPid(pid uint32) (*unwinder.PythonInternalsOf
 }
 
 func (r *offsetsRegistry) refreshProcess(ctx context.Context, info process.ProcessInfo, replaceExisting bool) bool {
-	pid := info.Key().Pid
-	identity, found := pythonMappingIdentityForProcess(info)
-	return r.updateBinding(ctx, pid, identity, found, replaceExisting)
-}
-
-func pythonMappingIdentityForProcess(info process.ProcessInfo) (pythonMappingIdentity, bool) {
-	for _, m := range info.Mappings() {
-		if m.BinaryClass() == dso.PythonBinaryClass {
-			return pythonMappingIdentity{
-				binaryID:    m.ID(),
-				baseAddress: m.BaseAddress(),
-			}, true
-		}
-	}
-	return pythonMappingIdentity{}, false
+	selected, found := process.MainPythonMapping(info.Mappings())
+	identity := pythonMappingIdentity{binaryID: uint64(selected.Id), baseAddress: selected.BaseAddress}
+	return r.updateBinding(ctx, info.Key().Pid, identity, found, replaceExisting)
 }
 
 func (r *offsetsRegistry) updateBinding(

@@ -102,8 +102,12 @@ func (m mappingImpl) BaseAddress() uint64 {
 	return m.m.BaseAddress
 }
 
-func (m mappingImpl) begin() uint64 {
+func (m mappingImpl) Begin() uint64 {
 	return m.m.Begin
+}
+
+func (m mappingImpl) FileOffset() uint64 {
+	return m.m.Offset
 }
 
 func (m mappingImpl) end() uint64 {
@@ -927,8 +931,6 @@ func (a *processAnalyzer) fillMappedBinaryInfo(pi *unwinder.ProcessInfo, mapping
 		}
 
 		switch m.DSO.BinaryClass {
-		case dso.PythonBinaryClass:
-			pi.PythonBinary = mappedBinaryFromMapping(m)
 		case dso.PhpBinaryClass:
 			pi.PhpBinary = mappedBinaryFromMapping(m)
 		case dso.LuaBinaryClass:
@@ -939,6 +941,32 @@ func (a *processAnalyzer) fillMappedBinaryInfo(pi *unwinder.ProcessInfo, mapping
 			pi.LibjvmBinary = mappedBinaryFromMapping(m)
 		}
 	}
+}
+
+// MainPythonMapping selects the Python image from synchronized executable mappings.
+func MainPythonMapping(mappings []Mapping) (unwinder.MappedBinary, bool) {
+	var last Mapping
+	for _, m := range mappings {
+		if m.BinaryClass() == dso.PythonBinaryClass && (last == nil || m.Begin() > last.Begin()) {
+			last = m
+		}
+	}
+	if last == nil {
+		return unwinder.MappedBinary{}, false
+	}
+
+	// Libffi callback aliases may map later file offsets with their own load base.
+	image := last
+	for _, m := range mappings {
+		if m.ID() == last.ID() && (m.FileOffset() < image.FileOffset() ||
+			(m.FileOffset() == image.FileOffset() && m.Begin() > image.Begin())) {
+			image = m
+		}
+	}
+	if image.BaseAddress() == math.MaxUint64 {
+		return unwinder.MappedBinary{}, false
+	}
+	return unwinder.MappedBinary{Id: unwinder.BinaryId(image.ID()), BaseAddress: image.BaseAddress()}, true
 }
 
 func newProcessInfo() *unwinder.ProcessInfo {
@@ -1030,6 +1058,9 @@ func (a *processAnalyzer) storeBPFMaps(ctx context.Context) error {
 		pi.MainBinaryId = unwinder.BinaryId(mainMapping.DSO.ID)
 	}
 	a.fillMappedBinaryInfo(pi, a.exemappings)
+	if python, ok := MainPythonMapping(a.proc.Mappings()); ok {
+		pi.PythonBinary = python
+	}
 	if pi.LibjvmBinary.BaseAddress != math.MaxUint64 {
 		pi.UnwindType = unwinder.UnwindTypeMixed
 		a.log.Debug(ctx, "Enabling mixed unwinder", log.UInt32("pid", uint32(a.proc.currentNamespaceID)))
@@ -1060,7 +1091,8 @@ func (a *processAnalyzer) syncMapsLocked(ctx context.Context) error {
 		visited[m.Begin] = struct{}{}
 
 		mapping, ok := a.proc.registeredmaps[m.Begin]
-		if ok && !mapping.incomplete && mapping.ID() == m.DSO.ID && mapping.end() == m.End {
+		if ok && !mapping.incomplete && mapping.ID() == m.DSO.ID && mapping.end() == m.End &&
+			mapping.FileOffset() == m.Offset && mapping.BaseAddress() == m.BaseAddress {
 			continue
 		}
 
@@ -1141,7 +1173,7 @@ func (r *ProcessRegistry) removeBPFMap(ctx context.Context, pi *processInfo, m p
 	l := r.log.With(logfield.CurrentNamespacePID(pi.currentNamespaceID)).WithName("lpm")
 	l.Debug(ctx, "Trying to remove eBPF mapping", log.String("buildid", m.buildInfo().BuildID))
 	m.incomplete = true
-	pi.registeredmaps[m.begin()] = m
+	pi.registeredmaps[m.Begin()] = m
 
 	err := iterateMappingLPMSegments(m.Mapping, func(address uint64, prefix uint32) error {
 		return ignoreMissingBPFEntry(r.state.RemoveMappingLPMSegment(&unwinder.ExecutableMappingTrieKey{
@@ -1164,7 +1196,7 @@ func (r *ProcessRegistry) removeBPFMap(ctx context.Context, pi *processInfo, m p
 		return err
 	}
 
-	delete(pi.registeredmaps, m.begin())
+	delete(pi.registeredmaps, m.Begin())
 	return nil
 }
 
@@ -1185,7 +1217,7 @@ func (r *ProcessRegistry) removeProcessMappings(ctx context.Context, pi *process
 }
 
 func iterateMappingLPMSegments(m Mapping, callback func(address uint64, prefix uint32) error) error {
-	addr := m.begin()
+	addr := m.Begin()
 
 	for addr < m.end() {
 		for bits := min(63, bits.TrailingZeros64(addr)); bits >= 0; bits-- {
@@ -1202,7 +1234,7 @@ func iterateMappingLPMSegments(m Mapping, callback func(address uint64, prefix u
 		}
 	}
 	if addr != m.end() {
-		return fmt.Errorf("BUG: invalid LPM segment set, got %x final address for [%x, %x) mapping", addr, m.begin(), m.end())
+		return fmt.Errorf("BUG: invalid LPM segment set, got %x final address for [%x, %x) mapping", addr, m.Begin(), m.end())
 	}
 
 	return nil
