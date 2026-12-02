@@ -8,6 +8,8 @@ type Config struct {
 	PingPeriod  time.Duration `yaml:"ping_period"`
 	PingTimeout time.Duration `yaml:"ping_timeout"`
 	MaxAttempts int           `yaml:"max_attempts"`
+
+	UnfinishedTasksPerUserLimit uint32 `yaml:"-"`
 }
 
 func (c *Config) fillDefault() {

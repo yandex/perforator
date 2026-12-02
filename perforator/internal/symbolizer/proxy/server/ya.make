@@ -15,6 +15,8 @@ SRCS(
     tasks.go
 )
 
+GO_TEST_SRCS(tasks_test.go)
+
 IF (OPENSOURCE)
     SRCS(
         auth.go

@@ -1052,6 +1052,9 @@ func (s *PerforatorServer) DiffProfiles(
 	})
 	err = errg.Wait()
 	if err != nil {
+		if status.Code(err) == codes.ResourceExhausted {
+			return nil, err
+		}
 		return nil, status.Errorf(codes.Internal, "failed to process diff profiles: %v", err)
 	}
 

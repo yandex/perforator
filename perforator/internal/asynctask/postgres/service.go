@@ -208,9 +208,62 @@ func (s *TaskService) AddTask(
 		return "", fmt.Errorf("failed to marshal row: %w", err)
 	}
 
-	// get or insert logic
-	err = primary.DBx().GetContext(
+	if limit := s.config.UnfinishedTasksPerUserLimit; limit > 0 {
+		return addTaskWithLimit(ctx, primary.DBx(), row, meta.GetAuthor(), limit)
+	}
+	return insertTask(ctx, primary.DBx(), row)
+}
+
+func addTaskWithLimit(ctx context.Context, db *sqlx.DB, row *TaskRow, author string, limit uint32) (asynctask.TaskID, error) {
+	tx, err := db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return "", fmt.Errorf("failed to start task admission transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Serialize submissions from the same author across proxies.
+	_, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "perforator:task-admission:"+author)
+	if err != nil {
+		return "", fmt.Errorf("failed to lock task admission for author: %w", err)
+	}
+
+	var existingID sql.NullString
+	var unfinished int64
+	err = tx.QueryRowContext(
 		ctx,
+		`SELECT
+			(SELECT id FROM tasks WHERE idempotency_key = $2),
+			(SELECT count(*) FROM tasks
+			 WHERE COALESCE(meta->>'Author', '') = $1
+			 AND status->>'State' IN ('Created', 'Running'))`,
+		author,
+		row.IdempotencyKey,
+	).Scan(&existingID, &unfinished)
+	if err != nil {
+		return "", fmt.Errorf("failed to check task admission: %w", err)
+	}
+	if existingID.Valid {
+		return asynctask.TaskID(existingID.String), nil
+	}
+	if unfinished >= int64(limit) {
+		return "", &asynctask.UnfinishedTaskLimitError{Author: author, Unfinished: unfinished, Limit: limit}
+	}
+
+	id, err := insertTask(ctx, tx, row)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("failed to commit task admission: %w", err)
+	}
+	return id, nil
+}
+
+func insertTask(ctx context.Context, db sqlx.QueryerContext, row *TaskRow) (asynctask.TaskID, error) {
+	var id asynctask.TaskID
+	err := sqlx.GetContext(
+		ctx,
+		db,
 		&id,
 		// we need DO UPDATE SET for RETURNING to work. It only works for the last inserted row.
 		// If row was not inserted (e.g. DO NOTHING), it will not return any id.
@@ -328,7 +381,7 @@ func (s *TaskService) selectNextTask(ctx context.Context, pool string, tx *sqlx.
 			-- If empty, pick only tasks with empty Pool field or no field at all      
 			($2 = '' AND (meta->>'Pool' IS NULL OR meta->>'Pool' = ''))
 		)
-		ORDER BY status->>'State', (status->>'LastPing')::bigint
+		ORDER BY (meta->>'CreationTime')::bigint, id
 		LIMIT 1
 		FOR UPDATE`,
 		deadline.UnixMicro(),

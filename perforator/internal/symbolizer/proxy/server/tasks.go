@@ -64,6 +64,10 @@ func (s *PerforatorServer) StartTask(
 
 	id, err := s.tasks.AddTask(ctx, meta, req.GetSpec())
 	if err != nil {
+		var limitErr *asynctask.UnfinishedTaskLimitError
+		if errors.As(err, &limitErr) {
+			return nil, status.Error(codes.ResourceExhausted, limitErr.Error())
+		}
 		return nil, status.Errorf(codes.Internal, "failed to add task: %v", err)
 	}
 
@@ -290,6 +294,9 @@ func (s *PerforatorServer) runTaskImpl(ctx context.Context, spec *perforator.Tas
 		release()
 		res, err := s.DiffProfiles(ctx, v.DiffProfiles)
 		if err != nil {
+			if status.Code(err) == codes.ResourceExhausted {
+				return nil, taskUserError{e: err}
+			}
 			return nil, err
 		}
 		result.Kind = &perforator.TaskResult_DiffProfiles{DiffProfiles: res}

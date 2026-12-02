@@ -1,9 +1,11 @@
 package asynctask
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -16,6 +18,17 @@ var (
 	ErrAttemptsLimitReached = errors.New("task too many times")
 	ErrTaskAlreadyFinished  = errors.New("task is already finished")
 )
+
+type UnfinishedTaskLimitError struct {
+	Author     string
+	Unfinished int64
+	Limit      uint32
+}
+
+func (e *UnfinishedTaskLimitError) Error() string {
+	return fmt.Sprintf("unfinished task limit exceeded for user %q: %d / %d tasks queued or running",
+		cmp.Or(e.Author, "anonymous"), e.Unfinished, e.Limit)
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
