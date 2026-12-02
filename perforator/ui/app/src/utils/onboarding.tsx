@@ -1,4 +1,4 @@
-import type { Coordinate } from '@perforator/flamegraph';
+import type { Coordinate } from '#flamegraph';
 
 import type { PresetStep } from '@gravity-ui/onboarding';
 import { createOnboarding, createPreset } from '@gravity-ui/onboarding';

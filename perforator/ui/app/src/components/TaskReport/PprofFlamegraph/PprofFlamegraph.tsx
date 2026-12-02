@@ -3,11 +3,11 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 
-import { prerenderColors, RenderSettings } from '@perforator/flamegraph';
-import { unsupportedPprofWasm } from '@perforator/flamegraph/dist/pprof/capabilities';
-import type { PprofRenderOptions } from '@perforator/flamegraph/dist/pprof/options';
-import { defaultPprofOptions, pprofQueryKeys, readPprofOptions, writePprofOptions } from '@perforator/flamegraph/dist/pprof/options';
-import { usePprofProfile } from '@perforator/flamegraph/dist/pprof/usePprofProfile';
+import { prerenderColors, RenderSettings } from '#flamegraph';
+import { unsupportedPprofWasm } from '#flamegraph/pprof/capabilities';
+import type { PprofRenderOptions } from '#flamegraph/pprof/options';
+import { defaultPprofOptions, pprofQueryKeys, readPprofOptions, writePprofOptions } from '#flamegraph/pprof/options';
+import { usePprofProfile } from '#flamegraph/pprof/usePprofProfile';
 
 import { ArrowDown } from '@gravity-ui/icons';
 import { Alert, Button, Icon, Loader, useThemeType } from '@gravity-ui/uikit';

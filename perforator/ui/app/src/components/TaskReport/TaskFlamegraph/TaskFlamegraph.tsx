@@ -3,8 +3,9 @@ import React, { useCallback, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 
 import { parseFromWebStream } from '@discoveryjs/json-ext';
-import type { QueryKeys } from '@perforator/flamegraph';
-import { prerenderColors as prerenderColorsOriginal } from '@perforator/flamegraph';
+
+import type { QueryKeys } from '#flamegraph';
+import { prerenderColors as prerenderColorsOriginal } from '#flamegraph';
 
 import { useThemeType } from '@gravity-ui/uikit';
 

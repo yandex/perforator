@@ -28,7 +28,7 @@ const expectedSearchParams = {
     maxProfiles: String(mockMaxProfiles),
 };
 
-jest.mock('@perforator/flamegraph', () => ({
+jest.mock('#flamegraph', () => ({
     Hotkey: ({ value }: {value: string}) => <span>{value}</span>,
 }));
 

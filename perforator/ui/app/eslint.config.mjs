@@ -12,6 +12,7 @@ const IMPORT_GROUPS = [
     ['^react$'],
     ['^[a-z]'],
     ['^@'],
+    ['^#'],
     ['^@gravity-ui'],
     ['^@yandex-data-ui'],
     ['^src'],

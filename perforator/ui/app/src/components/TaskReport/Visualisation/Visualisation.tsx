@@ -2,14 +2,14 @@ import React from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
-import type { FlamegraphProps, QueryKeys, TopTableProps } from '@perforator/flamegraph';
+import type { FlamegraphProps, QueryKeys, TopTableProps } from '#flamegraph';
 import {
     calculateTopForTable as calculateTopForTableOriginal,
     Flamegraph,
     SideBySide,
     TopTable,
     useLeftHeavyProfile,
-} from '@perforator/flamegraph';
+} from '#flamegraph';
 
 import { Loader } from '@gravity-ui/uikit';
 import { Tabs } from '@gravity-ui/uikit/legacy';

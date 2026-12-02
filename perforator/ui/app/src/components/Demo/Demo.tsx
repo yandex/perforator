@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 
 import { useSearchParams } from 'react-router-dom';
 
-import { type ExternalFlamegraphApi, prerenderColors } from '@perforator/flamegraph';
+import { type ExternalFlamegraphApi, prerenderColors } from '#flamegraph';
 
 import type { CommonPreset } from '@gravity-ui/onboarding';
 import { useForkRef, useThemeType } from '@gravity-ui/uikit';

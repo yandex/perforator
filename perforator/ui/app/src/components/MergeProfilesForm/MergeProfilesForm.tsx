@@ -2,7 +2,7 @@ import React from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
-import { Hotkey } from '@perforator/flamegraph';
+import { Hotkey } from '#flamegraph';
 
 import { Button, DropdownMenu } from '@gravity-ui/uikit';
 

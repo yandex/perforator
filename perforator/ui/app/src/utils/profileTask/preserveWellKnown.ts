@@ -1,5 +1,5 @@
-import type { QueryKeys } from '@perforator/flamegraph';
-import { pprofQueryKeys } from '@perforator/flamegraph/dist/pprof/options';
+import type { QueryKeys } from '#flamegraph';
+import { pprofQueryKeys } from '#flamegraph/pprof/options';
 
 
 const WELL_KNOWN_QUERY_PARAMS: string[] = [
