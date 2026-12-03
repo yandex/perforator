@@ -94,13 +94,13 @@ ci:
                   arcadia: {}
                 cmd_line: |
                   set -eu
-                  ./ya make perforator/lib/profile/wasm \
+                  ./ya make perforator/lib/profile/wasm/artifact \
                     --target-platform default-emscripten-wasm32 \
-                    '-DUSER_CFLAGS=-fwasm-exceptions -Wno-c23-extensions' \
+                    --target-platform-flag 'USER_CFLAGS=-fwasm-exceptions -Wno-c23-extensions' \
                     -r --no-src-links --output "$TASKLET_RESULT_PATH/wasm-build"
                   stage="$TASKLET_RESULT_PATH/profile-wasm"
                   mkdir -p "$stage/src/generated/wasm"
-                  cp "$TASKLET_RESULT_PATH/wasm-build/perforator/lib/profile/wasm/profile.wasm" \
+                  cp "$TASKLET_RESULT_PATH/wasm-build/perforator/lib/profile/wasm/artifact/profile.wasm" \
                     "$stage/src/generated/wasm/profile.wasm"
                   test -s "$stage/src/generated/wasm/profile.wasm"
                   tar -C "$stage" -cf "$TASKLET_RESULT_PATH/profile-wasm.tar" .
@@ -203,7 +203,7 @@ ci:
               environment_variables:
                 BASE_URL: "https://prestable.perforator.yandex-team.ru"
                 QUOTA: perforator-sw-quota
-                VERSION: "128.0"
+                VERSION: "136.0"
                 LOGIN: robot-perforator-e2e
               secret_environment_variables:
                 YA_TOKEN: ci.token
@@ -352,7 +352,7 @@ ci:
                 BASE_URL: "https://${context.launch_pull_request_info.pull_request.id}.preview.perforator.yandex-team.ru"
                 E2E_DATASET: production
                 QUOTA: perforator-sw-quota
-                VERSION: "128.0"
+                VERSION: "136.0"
                 LOGIN: robot-perforator-e2e
               secret_environment_variables:
                 YA_TOKEN: ci.token

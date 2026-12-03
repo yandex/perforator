@@ -90,6 +90,8 @@ const AdditionalHeaderItems: React.FC<AdditionalHeaderItemsProps> = ({ task, onO
     const spec = task?.Spec?.MergeProfiles;
     const query = spec?.Query;
     const flamegraphOptions = spec?.Format?.JSONFlamegraph ?? spec?.Format?.Flamegraph ?? spec?.Format?.HTMLVisualisation;
+    const canRenderLocally = uiFactory().wasmEnabled() && mergeIntoPprofByDefault && Boolean(query?.Selector)
+        && !flamegraphOptions?.Inverse;
     const navigate = useNavigate();
     const items: DropdownMenuItem[] = [];
 
@@ -97,28 +99,15 @@ const AdditionalHeaderItems: React.FC<AdditionalHeaderItemsProps> = ({ task, onO
         if (isMergeTask && !isRawProfile(task)) {
             items.push(
                 {
-                    text: i18n('getPprof'),
+                    text: i18n(canRenderLocally ? 'renderLocally' : 'getPprof'),
                     action: () => redirectToTaskPage(navigate, {
                         selector: query?.Selector,
-                        maxProfiles: spec?.MaxSamples,
+                        maxProfiles: query?.MaxSamples || spec?.MaxSamples,
                         rawProfile: 'true',
+                        ...(canRenderLocally ? { lineNumbers: flamegraphOptions?.ShowLineNumbers ? 'true' : 'false' } : {}),
                     } as ProfileTaskQuery),
                 },
             );
-        }
-        if (uiFactory().wasmEnabled() && mergeIntoPprofByDefault && isMergeTask && query?.Selector && !isRawProfile(task)
-            && !flamegraphOptions?.Inverse) {
-            items.push({
-                text: i18n('renderLocally'),
-                action: () => {
-                    redirectToTaskPage(navigate, {
-                        selector: query.Selector,
-                        maxProfiles: query.MaxSamples || spec?.MaxSamples,
-                        rawProfile: 'true',
-                        lineNumbers: flamegraphOptions?.ShowLineNumbers ? 'true' : 'false',
-                    } as ProfileTaskQuery);
-                },
-            });
         }
         if (isMergeTask) {
             items.push({

@@ -70,7 +70,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, ...pr
         };
         try {
             const stored = localStorage.getItem('userSettings');
-            return stored ? JSON.parse(stored) : defaults;
+            return stored ? { ...defaults, ...JSON.parse(stored) } : defaults;
         } catch (e) {
             console.error(e);
             return defaults;
