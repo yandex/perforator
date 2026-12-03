@@ -507,19 +507,28 @@ func (cache *snapshotCache) respond(ctx context.Context, watch ResponseWatch, re
 }
 
 func createResponse(ctx context.Context, request *Request, resources map[string]types.ResourceWithTTL, version string, heartbeat bool) Response {
-	filtered := make([]*cachedResource, 0, len(resources))
-	returnedResources := make(map[string]string, len(resources))
+	names := request.GetResourceNames()
+	capacity := len(resources)
+	if len(names) != 0 {
+		capacity = min(capacity, len(names))
+	}
+	filtered := make([]*cachedResource, 0, capacity)
+	returnedResources := make(map[string]string, capacity)
 
 	// Reply only with the requested resources. Envoy may ask each resource
 	// individually in a separate stream. It is ok to reply with the same version
 	// on separate streams since requests do not share their response versions.
-	if len(request.GetResourceNames()) != 0 {
-		set := nameSet(request.GetResourceNames())
-		for name, resource := range resources {
-			if set[name] {
-				filtered = append(filtered, newCachedResourceWithTTL(name, resource, version))
-				returnedResources[name] = version
+	if len(names) != 0 {
+		for _, name := range names {
+			if _, ok := returnedResources[name]; ok {
+				continue
 			}
+			resource, ok := resources[name]
+			if !ok {
+				continue
+			}
+			filtered = append(filtered, newCachedResourceWithTTL(name, resource, version))
+			returnedResources[name] = version
 		}
 	} else {
 		for name, resource := range resources {
