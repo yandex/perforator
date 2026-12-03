@@ -3,6 +3,9 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "imports": {
+    "#flamegraph": "@perforator/flamegraph"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -23,7 +26,7 @@
     "@gravity-ui/i18n": "1.8.0",
     "@gravity-ui/icons": "2.18.0",
     "@gravity-ui/uikit": "7.36.1",
-    "@perforator/flamegraph": "workspace:../packages/flamegraph",
+    "@perforator/flamegraph": "file:../packages/flamegraph",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.22.3"

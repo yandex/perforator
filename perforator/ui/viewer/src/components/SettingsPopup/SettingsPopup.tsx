@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Text, Button, SegmentedRadioGroup, Popup } from '@gravity-ui/uikit';
 import { Gear } from '@gravity-ui/icons';
-import type { UserSettings, ShortenMode, NumTemplatingFormat } from '@perforator/flamegraph';
+import type { UserSettings, ShortenMode, NumTemplatingFormat } from '#flamegraph';
 
 import i18n from './i18n';
 

@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
-import type {  FlamegraphProps, QueryKeys, UserSettings } from '@perforator/flamegraph';
-import { calculateTopForTable, Flamegraph, prerenderColors, SideBySide, TopTable, useLeftHeavyProfile } from '@perforator/flamegraph';
+import type {  FlamegraphProps, QueryKeys, UserSettings } from '#flamegraph';
+import { calculateTopForTable, Flamegraph, prerenderColors, SideBySide, TopTable, useLeftHeavyProfile } from '#flamegraph';
 
 import { Loader, useThemeType } from '@gravity-ui/uikit';
 import { Tabs } from '@gravity-ui/uikit/legacy';
