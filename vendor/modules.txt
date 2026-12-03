@@ -5096,8 +5096,8 @@ github.com/awalterschulze/gographviz/internal/lexer
 github.com/awalterschulze/gographviz/internal/parser
 github.com/awalterschulze/gographviz/internal/token
 github.com/awalterschulze/gographviz/internal/util
-# github.com/aws/aws-lambda-go v1.41.0
-## explicit; go 1.18
+# github.com/aws/aws-lambda-go v1.55.1
+## explicit; go 1.26
 github.com/aws/aws-lambda-go/events
 github.com/aws/aws-lambda-go/events/test
 github.com/aws/aws-lambda-go/lambda
