@@ -12158,16 +12158,22 @@ github.com/iris-contrib/httpexpect/v2
 # github.com/iris-contrib/schema v0.0.6
 ## explicit; go 1.14
 github.com/iris-contrib/schema
-# github.com/itchyny/go-yaml v0.0.0-20251001235044-fca9a0999f15
+# github.com/itchyny/go-yaml v0.0.0-20261030110000-18a91f8189a6
 ## explicit; go 1.18
 github.com/itchyny/go-yaml
+github.com/itchyny/go-yaml/internal/libyaml
+github.com/itchyny/go-yaml/internal/plugin
 github.com/itchyny/go-yaml/internal/testutil/assert
-# github.com/itchyny/gojq v0.12.18
+github.com/itchyny/go-yaml/internal/testutil/datatest
+github.com/itchyny/go-yaml/plugin/errorformat/v3
+github.com/itchyny/go-yaml/plugin/errorformat/v4
+github.com/itchyny/go-yaml/plugin/loaderlimits
+# github.com/itchyny/gojq v0.12.20
 ## explicit; go 1.24.0
 github.com/itchyny/gojq
 github.com/itchyny/gojq/cli
 github.com/itchyny/gojq/cmd/gojq
-# github.com/itchyny/timefmt-go v0.1.7
+# github.com/itchyny/timefmt-go v0.1.9
 ## explicit; go 1.24
 github.com/itchyny/timefmt-go
 # github.com/jackc/chunkreader v1.0.0
@@ -13427,8 +13433,8 @@ github.com/masterzen/winrm/soap
 github.com/mattn/go-colorable
 # github.com/mattn/go-ieproxy v0.0.1
 ## explicit; go 1.14
-# github.com/mattn/go-isatty v0.0.21
-## explicit; go 1.21
+# github.com/mattn/go-isatty v0.0.24
+## explicit; go 1.20
 github.com/mattn/go-isatty
 # github.com/mattn/go-localereader v0.0.1
 ## explicit
@@ -13436,8 +13442,8 @@ github.com/mattn/go-localereader
 # github.com/mattn/go-pointer v0.0.1
 ## explicit
 github.com/mattn/go-pointer
-# github.com/mattn/go-runewidth v0.0.23
-## explicit; go 1.20
+# github.com/mattn/go-runewidth v0.0.31
+## explicit; go 1.23
 github.com/mattn/go-runewidth
 # github.com/mattn/go-shellwords v1.0.12
 ## explicit; go 1.13

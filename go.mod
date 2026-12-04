@@ -624,7 +624,7 @@ require (
 	github.com/intel/govmm v0.0.0-20200602145448-7cc469641b7b
 	github.com/invopop/jsonschema v0.14.0
 	github.com/iovisor/gobpf v0.0.0-20200311173154-8078b203833d
-	github.com/itchyny/gojq v0.12.18
+	github.com/itchyny/gojq v0.12.20
 	github.com/jackc/pgconn v1.14.3
 	github.com/jackc/pgerrcode v0.0.0-20250907135507-afb5586c32a6
 	github.com/jackc/pgio v1.0.0
@@ -691,7 +691,7 @@ require (
 	github.com/masahiro331/go-ext4-filesystem v0.0.0-20260423010602-fe51f5b5e52b
 	github.com/mastercard/oauth1-signer-go v1.1.0
 	github.com/masterzen/winrm v0.0.0-20210623064412-3b76017826b0
-	github.com/mattn/go-isatty v0.0.21
+	github.com/mattn/go-isatty v0.0.24
 	github.com/mattn/go-sqlite3 v2.0.1+incompatible
 	github.com/max-messenger/max-bot-api-client-go v1.6.4
 	github.com/maxence-charriere/go-app/v9 v9.8.0
@@ -2036,8 +2036,8 @@ require (
 	github.com/iris-contrib/jade v1.1.4 // indirect
 	github.com/iris-contrib/pongo2 v0.0.1 // indirect
 	github.com/iris-contrib/schema v0.0.6 // indirect
-	github.com/itchyny/go-yaml v0.0.0-20251001235044-fca9a0999f15 // indirect
-	github.com/itchyny/timefmt-go v0.1.7 // indirect
+	github.com/itchyny/go-yaml v0.0.0-20261030110000-18a91f8189a6 // indirect
+	github.com/itchyny/timefmt-go v0.1.9 // indirect
 	github.com/jackc/chunkreader v1.0.0 // indirect
 	github.com/jackc/chunkreader/v2 v2.0.1 // indirect
 	github.com/jackc/fake v0.0.0-20150926172116-812a484cc733 // indirect
@@ -2179,7 +2179,7 @@ require (
 	github.com/mattn/go-ieproxy v0.0.1 // indirect
 	github.com/mattn/go-localereader v0.0.1 // indirect
 	github.com/mattn/go-pointer v0.0.1 // indirect
-	github.com/mattn/go-runewidth v0.0.23 // indirect
+	github.com/mattn/go-runewidth v0.0.31 // indirect
 	github.com/mattn/go-shellwords v1.0.12 // indirect
 	github.com/mattn/go-tty v0.0.4 // indirect
 	github.com/mattn/go-zglob v0.0.3 // indirect
