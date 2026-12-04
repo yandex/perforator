@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.37.0)
+VERSION(v1.39.1-0.20260819172001-e6e3fd93e4be)
 
 SRCS(
     hash_policy.pb.go
@@ -19,6 +19,8 @@ SRCS(
     ratelimit_strategy.pb.validate.go
     ratelimit_unit.pb.go
     ratelimit_unit.pb.validate.go
+    scope.pb.go
+    scope.pb.validate.go
     semantic_version.pb.go
     semantic_version.pb.validate.go
     token_bucket.pb.go

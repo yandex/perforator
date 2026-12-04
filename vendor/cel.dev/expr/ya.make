@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.25.2)
+VERSION(v0.25.3)
 
 SRCS(
     checked.pb.go

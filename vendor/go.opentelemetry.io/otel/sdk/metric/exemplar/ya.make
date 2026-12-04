@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.44.0)
+VERSION(v1.45.0)
 
 SRCS(
     doc.go
@@ -13,6 +13,7 @@ SRCS(
     filter.go
     fixed_size_reservoir.go
     histogram_reservoir.go
+    next_tracker.go
     reservoir.go
     storage.go
     value.go

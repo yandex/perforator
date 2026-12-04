@@ -95,7 +95,7 @@ carvel.dev/ytt/pkg/yttlibraryext
 carvel.dev/ytt/pkg/yttlibraryext/toml
 carvel.dev/ytt/test/e2e
 carvel.dev/ytt/test/filetests
-# cel.dev/expr v0.25.2
+# cel.dev/expr v0.25.3
 ## explicit; go 1.23.0
 cel.dev/expr
 # charm.land/bubbles/v2 v2.1.0
@@ -4023,7 +4023,7 @@ github.com/GoogleCloudPlatform/grpc-gcp-go/grpcgcp/mocks
 github.com/GoogleCloudPlatform/grpc-gcp-go/grpcgcp/multiendpoint
 # github.com/GoogleCloudPlatform/k8s-cloud-provider v1.20.0
 ## explicit; go 1.13
-# github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.33.0
+# github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp v1.35.0
 ## explicit; go 1.25.0
 github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp
 # github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric v0.55.0
@@ -8117,8 +8117,8 @@ github.com/envoyproxy/go-control-plane/pkg/test/main
 github.com/envoyproxy/go-control-plane/pkg/test/resource/v3
 github.com/envoyproxy/go-control-plane/pkg/test/v3
 github.com/envoyproxy/go-control-plane/pkg/wellknown
-# github.com/envoyproxy/go-control-plane/envoy v1.37.0
-## explicit; go 1.24.0
+# github.com/envoyproxy/go-control-plane/envoy v1.39.1-0.20260819172001-e6e3fd93e4be
+## explicit; go 1.25.0
 github.com/envoyproxy/go-control-plane/envoy
 github.com/envoyproxy/go-control-plane/envoy/admin/v2alpha
 github.com/envoyproxy/go-control-plane/envoy/admin/v3
@@ -8261,6 +8261,9 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/common/dns/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/composite/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/dns/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/dynamic_forward_proxy/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/dynamic_modules/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/mcp_multicluster/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/original_dst/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/redis/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/clusters/reverse_connection/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/common/async_files/v3
@@ -8276,20 +8279,27 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/compression/gzip/decompr
 github.com/envoyproxy/go-control-plane/envoy/extensions/compression/zstd/compressor/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/compression/zstd/decompressor/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/config/validators/minimum_clusters/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/content_parsers/json/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/early_data/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/dependency/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/fault/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/jwks/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/matcher/action/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/set_filter_state/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/a2a/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/adaptive_concurrency/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/admission_control/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ai_protocol_manager/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/alternate_protocols_cache/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/api_key_auth/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/aws_eventstream_parser/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/aws_lambda/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/aws_request_signing/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/bandwidth_limit/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/bandwidth_share/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/basic_auth/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/body_size_limit/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cache/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cache_v2/v3
@@ -8307,7 +8317,9 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/dynamic_mod
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_authz/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/fault/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/file_server/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/file_system_buffer/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/filter_chain/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/gcp_authn/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/geoip/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/grpc_field_extraction/v3
@@ -8328,6 +8340,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/kill_reques
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/lua/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/mcp/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/mcp_json_rest_bridge/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/mcp_router/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/oauth2/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/on_demand/v3
@@ -8340,6 +8353,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_metadata/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/sse_to_metadata/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/stateful_session/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/tap/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/thrift_to_metadata/v3
@@ -8352,6 +8366,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/local_r
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/original_dst/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/original_src/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/proxy_protocol/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/set_filter_state/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/listener/tls_inspector/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/connection_limit/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/direct_response/v3
@@ -8378,6 +8393,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/reverse_
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/set_filter_state/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/sni_cluster/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/sni_dynamic_forward_proxy/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/tcp_bandwidth_limit/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/tcp_proxy/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/thrift_proxy/filters/header_to_metadata/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/thrift_proxy/filters/payload_to_metadata/v3
@@ -8389,9 +8405,13 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/zookeepe
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/dns_filter/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/udp_proxy/session/dynamic_forward_proxy/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/udp_proxy/session/ext_authz/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/udp_proxy/session/http_capsule/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/filters/udp/udp_proxy/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/cel/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/dynamic_modules/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/file_content/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/generic_secret/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/metadata/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/formatter/req_without_query/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/geoip_providers/common/v3
@@ -8409,6 +8429,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/grpc_service/channel_cre
 github.com/envoyproxy/go-control-plane/envoy/extensions/grpc_service/channel_credentials/tls/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/grpc_service/channel_credentials/xds/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/health_check/event_sinks/file/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/health_checkers/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/health_checkers/redis/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/health_checkers/thrift/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/http/cache/file_system_http_cache/v3
@@ -8430,13 +8451,16 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/http/stateful_session/co
 github.com/envoyproxy/go-control-plane/envoy/extensions/http/stateful_session/envelope/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/http/stateful_session/header/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/internal_redirect/allow_listed_routes/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/internal_redirect/filter_state/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/internal_redirect/previous_routes/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/internal_redirect/safe_cross_scheme/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/key_value/file_based/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/client_side_weighted_round_robin/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/cluster_provided/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/common/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/least_request/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/load_aware_locality/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/maglev/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/override_host/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/pick_first/v3
@@ -8447,18 +8471,23 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/subset/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/load_balancing_policies/wrr_locality/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/local_address_selectors/filter_state_override/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/matching/actions/transform_stat/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/common_inputs/environment_variable/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/common_inputs/network/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/common_inputs/ssl/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/common_inputs/stats/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/common_inputs/transport_socket/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/matching/http/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/input_matchers/consistent_hashing/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/matching/input_matchers/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/input_matchers/ip/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/input_matchers/metadata/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/matching/input_matchers/runtime_fraction/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/network/dns_resolver/apple/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/network/dns_resolver/cares/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/network/dns_resolver/getaddrinfo/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/network/dns_resolver/hickory/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/network/socket_interface/sockmap/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/network/socket_interface/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/outlier_detection_monitors/common/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/outlier_detection_monitors/consecutive_errors/v3
@@ -8473,6 +8502,7 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/quic/crypto_stream/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/quic/proof_source/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/quic/server_preferred_address/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/rate_limit_descriptors/expr/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/rate_limit_descriptors/jwt_claim/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/rbac/audit_loggers/stream/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/rbac/matchers/upstream_ip_port/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/rbac/principals/mtls_authenticated/v3
@@ -8489,14 +8519,17 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/retry/host/previous_host
 github.com/envoyproxy/go-control-plane/envoy/extensions/retry/priority/previous_priorities/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/router/cluster_specifiers/lua/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/router/cluster_specifiers/matcher/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/stat_sinks/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/stat_sinks/graphite_statsd/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/stat_sinks/open_telemetry/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/stat_sinks/wasm/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/string_matcher/lua/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/tracers/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/tracers/fluentd/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/tracers/opentelemetry/resource_detectors/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/tracers/opentelemetry/samplers/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/alts/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/http_11_proxy/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/internal_upstream/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/proxy_protocol/v3
@@ -8506,19 +8539,24 @@ github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/s2a/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/starttls/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tap/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tcp_stats/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/cert_mappers/filter_state_override/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/cert_mappers/sni/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/cert_mappers/static_name/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/cert_selectors/on_demand_secret/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/cert_validator/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/udp_packet_writer/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/dynamic_modules/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/generic/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/http/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/reverse_tunnel/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/tcp/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/udp/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/tcp/generic/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/tcp/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/wasm/v3
+github.com/envoyproxy/go-control-plane/envoy/extensions/watchdog/backtrace_action/v3
 github.com/envoyproxy/go-control-plane/envoy/extensions/watchdog/profile_action/v3
 github.com/envoyproxy/go-control-plane/envoy/service/accesslog/v2
 github.com/envoyproxy/go-control-plane/envoy/service/accesslog/v3
@@ -17077,7 +17115,7 @@ github.com/spf13/viper/internal/encoding/toml
 github.com/spf13/viper/internal/encoding/yaml
 github.com/spf13/viper/internal/features
 github.com/spf13/viper/internal/testutil
-# github.com/spiffe/go-spiffe/v2 v2.7.0
+# github.com/spiffe/go-spiffe/v2 v2.8.1
 ## explicit; go 1.24.0
 github.com/spiffe/go-spiffe/v2/bundle/jwtbundle
 github.com/spiffe/go-spiffe/v2/bundle/spiffebundle
@@ -20318,7 +20356,7 @@ go.opentelemetry.io/contrib/bridges/otelzap
 # go.opentelemetry.io/contrib/detectors/aws/ec2 v1.38.0
 ## explicit; go 1.23.0
 go.opentelemetry.io/contrib/detectors/aws/ec2
-# go.opentelemetry.io/contrib/detectors/gcp v1.44.0
+# go.opentelemetry.io/contrib/detectors/gcp v1.45.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/contrib/detectors/gcp
 # go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws v0.68.0
@@ -20755,7 +20793,7 @@ go.opentelemetry.io/otel/exporters/prometheus/internal/x
 # go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.17.0
 ## explicit; go 1.24.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog
-# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.44.0
+# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.45.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal
@@ -20784,14 +20822,15 @@ go.opentelemetry.io/otel/log/logtest
 go.opentelemetry.io/otel/metric
 go.opentelemetry.io/otel/metric/embedded
 go.opentelemetry.io/otel/metric/noop
-# go.opentelemetry.io/otel/metric/x v0.66.0
+# go.opentelemetry.io/otel/metric/x v0.67.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/otel/metric/x
-# go.opentelemetry.io/otel/sdk v1.44.0
+# go.opentelemetry.io/otel/sdk v1.45.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/otel/sdk
 go.opentelemetry.io/otel/sdk/instrumentation
 go.opentelemetry.io/otel/sdk/internal
+go.opentelemetry.io/otel/sdk/internal/attrnorm
 go.opentelemetry.io/otel/sdk/internal/x
 go.opentelemetry.io/otel/sdk/resource
 go.opentelemetry.io/otel/sdk/trace
@@ -20807,12 +20846,13 @@ go.opentelemetry.io/otel/sdk/log/internal/x
 # go.opentelemetry.io/otel/sdk/log/logtest v0.17.0
 ## explicit; go 1.24.0
 go.opentelemetry.io/otel/sdk/log/logtest
-# go.opentelemetry.io/otel/sdk/metric v1.44.0
+# go.opentelemetry.io/otel/sdk/metric v1.45.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/otel/sdk/metric
 go.opentelemetry.io/otel/sdk/metric/exemplar
 go.opentelemetry.io/otel/sdk/metric/internal
 go.opentelemetry.io/otel/sdk/metric/internal/aggregate
+go.opentelemetry.io/otel/sdk/metric/internal/attrnorm
 go.opentelemetry.io/otel/sdk/metric/internal/observ
 go.opentelemetry.io/otel/sdk/metric/internal/reservoir
 go.opentelemetry.io/otel/sdk/metric/internal/x
@@ -20824,8 +20864,8 @@ go.opentelemetry.io/otel/trace
 go.opentelemetry.io/otel/trace/embedded
 go.opentelemetry.io/otel/trace/internal/telemetry
 go.opentelemetry.io/otel/trace/noop
-# go.opentelemetry.io/proto/otlp v1.10.0
-## explicit; go 1.24.0
+# go.opentelemetry.io/proto/otlp v1.11.0
+## explicit; go 1.25.0
 go.opentelemetry.io/proto/otlp
 go.opentelemetry.io/proto/otlp/collector/logs/v1
 go.opentelemetry.io/proto/otlp/collector/metrics/v1
@@ -21655,8 +21695,8 @@ golang.org/x/arch/x86/x86csv
 golang.org/x/arch/x86/x86map
 golang.org/x/arch/x86/x86spec
 golang.org/x/arch/x86/xeddata
-# golang.org/x/crypto v0.55.0
-## explicit; go 1.25.0
+# golang.org/x/crypto v0.57.0
+## explicit; go 1.26.0
 golang.org/x/crypto
 golang.org/x/crypto/acme
 golang.org/x/crypto/acme/autocert
@@ -21784,8 +21824,8 @@ golang.org/x/mod/sumdb/note
 golang.org/x/mod/sumdb/storage
 golang.org/x/mod/sumdb/tlog
 golang.org/x/mod/zip
-# golang.org/x/net v0.58.0
-## explicit; go 1.25.0
+# golang.org/x/net v0.60.0
+## explicit; go 1.26.0
 golang.org/x/net
 golang.org/x/net/bpf
 golang.org/x/net/context
@@ -21801,11 +21841,9 @@ golang.org/x/net/http2
 golang.org/x/net/http2/h2c
 golang.org/x/net/http2/h2i
 golang.org/x/net/http2/hpack
-golang.org/x/net/http3
 golang.org/x/net/icmp
 golang.org/x/net/idna
 golang.org/x/net/internal/gate
-golang.org/x/net/internal/http3
 golang.org/x/net/internal/httpcommon
 golang.org/x/net/internal/httpsfv
 golang.org/x/net/internal/iana
@@ -21883,8 +21921,8 @@ golang.org/x/sync/errgroup
 golang.org/x/sync/semaphore
 golang.org/x/sync/singleflight
 golang.org/x/sync/syncmap
-# golang.org/x/sys v0.47.0
-## explicit; go 1.25.0
+# golang.org/x/sys v0.48.0
+## explicit; go 1.26.0
 golang.org/x/sys
 golang.org/x/sys/cpu
 golang.org/x/sys/execabs
@@ -21909,8 +21947,8 @@ golang.org/x/telemetry/internal/crashmonitor
 golang.org/x/telemetry/internal/mmap
 golang.org/x/telemetry/internal/telemetry
 golang.org/x/telemetry/internal/upload
-# golang.org/x/term v0.45.0
-## explicit; go 1.25.0
+# golang.org/x/term v0.46.0
+## explicit; go 1.26.0
 golang.org/x/term
 # golang.org/x/text v0.42.0
 ## explicit; go 1.26.0
@@ -22518,7 +22556,7 @@ google.golang.org/genproto/protobuf/api
 google.golang.org/genproto/protobuf/field_mask
 google.golang.org/genproto/protobuf/ptype
 google.golang.org/genproto/protobuf/source_context
-# google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa
+# google.golang.org/genproto/googleapis/api v0.0.0-20260817212433-ac3dfec99bb1
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/api
 google.golang.org/genproto/googleapis/api/annotations
@@ -22537,7 +22575,7 @@ google.golang.org/genproto/googleapis/api/visibility
 # google.golang.org/genproto/googleapis/bytestream v0.0.0-20260311181403-84a4fc48630c
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/bytestream
-# google.golang.org/genproto/googleapis/rpc v0.0.0-20260720211330-0afa2a65878a
+# google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/rpc
 google.golang.org/genproto/googleapis/rpc/code
@@ -22546,8 +22584,8 @@ google.golang.org/genproto/googleapis/rpc/context/attribute_context
 google.golang.org/genproto/googleapis/rpc/errdetails
 google.golang.org/genproto/googleapis/rpc/http
 google.golang.org/genproto/googleapis/rpc/status
-# google.golang.org/grpc v1.83.2
-## explicit; go 1.25.0
+# google.golang.org/grpc v1.85.0
+## explicit; go 1.26.0
 google.golang.org/grpc
 google.golang.org/grpc/admin
 google.golang.org/grpc/admin/test
@@ -22557,6 +22595,7 @@ google.golang.org/grpc/authz/audit
 google.golang.org/grpc/authz/audit/stdout
 google.golang.org/grpc/backoff
 google.golang.org/grpc/balancer
+google.golang.org/grpc/balancer/autosharding
 google.golang.org/grpc/balancer/base
 google.golang.org/grpc/balancer/endpointsharding
 google.golang.org/grpc/balancer/grpclb
@@ -22566,7 +22605,6 @@ google.golang.org/grpc/balancer/lazy
 google.golang.org/grpc/balancer/leastrequest
 google.golang.org/grpc/balancer/pickfirst
 google.golang.org/grpc/balancer/pickfirst/internal
-google.golang.org/grpc/balancer/pickfirst/pickfirstleaf
 google.golang.org/grpc/balancer/randomsubsetting
 google.golang.org/grpc/balancer/ringhash
 google.golang.org/grpc/balancer/rls
@@ -22726,8 +22764,12 @@ google.golang.org/grpc/internal/xds/clients/xdsclient/metrics
 google.golang.org/grpc/internal/xds/clients/xdsclient/test
 google.golang.org/grpc/internal/xds/clusterspecifier
 google.golang.org/grpc/internal/xds/clusterspecifier/rls
+google.golang.org/grpc/internal/xds/credentials
+google.golang.org/grpc/internal/xds/grpcservice
 google.golang.org/grpc/internal/xds/httpfilter
+google.golang.org/grpc/internal/xds/httpfilter/ext_authz
 google.golang.org/grpc/internal/xds/httpfilter/extproc
+google.golang.org/grpc/internal/xds/httpfilter/extproc/internal
 google.golang.org/grpc/internal/xds/httpfilter/fault
 google.golang.org/grpc/internal/xds/httpfilter/gcp_authn
 google.golang.org/grpc/internal/xds/httpfilter/rbac
@@ -22828,7 +22870,7 @@ google.golang.org/grpc/security/advancedtls/testdata
 # google.golang.org/grpc/stats/opencensus v1.0.0
 ## explicit; go 1.17
 google.golang.org/grpc/stats/opencensus
-# google.golang.org/protobuf v1.36.12-0.20260120151049-f2248ac996af
+# google.golang.org/protobuf v1.36.12
 ## explicit; go 1.23
 google.golang.org/protobuf
 google.golang.org/protobuf/cmd/protoc-gen-go

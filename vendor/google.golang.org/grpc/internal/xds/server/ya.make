@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.83.2)
+VERSION(v1.85.0)
 
 SRCS(
     conn_wrapper.go
@@ -10,6 +10,7 @@ SRCS(
     listener_wrapper.go
     rds_handler.go
     routing.go
+    server_options.go
 )
 
 GO_TEST_SRCS(

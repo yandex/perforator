@@ -283,6 +283,19 @@ func TestPidfd(t *testing.T) {
 	}
 	defer unix.Close(fd)
 
+	info := unix.PidfdInfo{
+		Mask: unix.PIDFD_INFO_PID,
+	}
+	if err := unix.IoctlPidfdInfo(fd, &info); err != nil {
+		if err != unix.ENOSYS && err != unix.ENOTTY && err != unix.EINVAL {
+			t.Errorf("PIDFD_INFO_PID ioctl failed: %v", err)
+		}
+	} else {
+		if int(info.Pid) != cmd.Process.Pid {
+			t.Errorf("got pid %d, want %d", info.Pid, cmd.Process.Pid)
+		}
+	}
+
 	// Child is running but not terminated.
 	if err := unix.Waitid(unix.P_PIDFD, fd, nil, unix.WEXITED|unix.WNOHANG, nil); err != nil {
 		if errors.Is(err, unix.EINVAL) {
@@ -1175,7 +1188,7 @@ func TestIoctlFileDedupeRange(t *testing.T) {
 	// Test deduplication with two blocks of zeros
 	data := make([]byte, 4096)
 
-	for i := 0; i < 2; i += 1 {
+	for range 2 {
 		_, err = f1.Write(data)
 		if err != nil {
 			t.Fatal(err)
@@ -1188,7 +1201,7 @@ func TestIoctlFileDedupeRange(t *testing.T) {
 	}
 	defer f2.Close()
 
-	for i := 0; i < 2; i += 1 {
+	for i := range 2 {
 		// Make the 2nd block different
 		if i == 1 {
 			data[1] = 1

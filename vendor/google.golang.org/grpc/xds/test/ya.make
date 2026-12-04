@@ -2,7 +2,7 @@ GO_TEST()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.83.2)
+VERSION(v1.85.0)
 
 DATA(
     arcadia/vendor/google.golang.org/grpc/testdata/x509

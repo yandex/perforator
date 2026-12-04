@@ -2,13 +2,13 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.58.0)
+VERSION(v0.60.0)
 
 SRCS(
     ascii.go
     ciphers.go
     client_conn_pool.go
-    client_priority_go126.go
+    client_priority_go127.go
     clientconn.go
     config.go
     config_go126.go

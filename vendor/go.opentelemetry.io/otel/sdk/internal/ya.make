@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.44.0)
+VERSION(v1.45.0)
 
 SRCS(
     gen.go
@@ -14,5 +14,6 @@ SRCS(
 END()
 
 RECURSE(
+    attrnorm
     x
 )
