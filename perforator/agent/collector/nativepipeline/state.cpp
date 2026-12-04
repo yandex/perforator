@@ -376,14 +376,13 @@ void TStateStore::ReplaceCgroups(const TPerforatorCgroupSnapshot& snapshot) {
     Global_.Cgroups = std::move(cgroups);
 }
 
-void TStateStore::ReplaceTargets(const TPerforatorTargetSnapshot& snapshot) {
-    auto targets = BuildProfilingTargetState(snapshot);
-
+void TStateStore::SetTargetSnapshot(std::shared_ptr<const TProfilingTargetState> targets) {
     std::unique_lock guard{Mutex_};
-    if (Global_.Targets->Version >= snapshot.Version) {
-        return;
-    }
     Global_.Targets = std::move(targets);
+}
+
+std::shared_ptr<const TProfilingTargetState> TStateStore::PrepareTargets(const TPerforatorTargetSnapshot& snapshot) {
+    return BuildProfilingTargetState(snapshot);
 }
 
 void TStateStore::ReplacePerfEvents(const TPerforatorPerfEventSnapshot& snapshot) {
@@ -487,18 +486,6 @@ TPerforatorError PerforatorNativeStateReplaceCgroups(
         Y_ENSURE(state, "expected a non-null native state");
         Y_ENSURE(snapshot, "expected a non-null cgroup snapshot");
         UnwrapState(state)->ReplaceCgroups(*snapshot);
-    });
-}
-
-TPerforatorError PerforatorNativeStateReplaceTargets(
-    TPerforatorNativeState state,
-    const TPerforatorTargetSnapshot* snapshot
-)
-{
-    return InterceptExceptions([&] {
-        Y_ENSURE(state, "expected a non-null native state");
-        Y_ENSURE(snapshot, "expected a non-null target snapshot");
-        UnwrapState(state)->ReplaceTargets(*snapshot);
     });
 }
 

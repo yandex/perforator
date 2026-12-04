@@ -23,8 +23,10 @@ import (
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/dso/bpf/binary"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/dso/bpf/unwindtable"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/machine"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/nativepipeline"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/perfmap"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/process"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/profileresult"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/profilerext"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/storage/client"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/uprobe"
@@ -1181,16 +1183,34 @@ drainloop:
 	}
 }
 
-func (p *Profiler) flushProfile(profile client.LabeledProfile) bool {
+var _ nativepipeline.PipelineSink = (*Profiler)(nil)
+
+func (p *Profiler) EnqueueNativeProfile(profile *profileresult.Result, targetLabels []nativepipeline.StringLabel) error {
+	labels := make(map[string]string, len(targetLabels))
+	for _, label := range targetLabels {
+		labels[label.Key] = label.Value
+	}
+	p.flushProfile(client.LabeledProfile{Profile: profile, Labels: labels})
+	return nil
+}
+
+func (p *Profiler) ObserveNativeProcessSample(ctx context.Context, pid uint32, startTime uint64, needsRescan bool) {
+	processID := linux.CurrentNamespacePID(pid)
+	p.procs.ObserveProcessSample(ctx, linux.ProcessKey{Pid: processID, ProcessStartTime: startTime})
+	if needsRescan {
+		p.procs.MaybeRescanProcess(ctx, processID)
+	}
+}
+
+func (p *Profiler) flushProfile(profile client.LabeledProfile) {
 	p.log.Debug("Flushing profile",
 		log.Any("labels", profile.Labels),
 		log.Int("samples", profile.Profile.Meta.SampleCount),
 	)
 	select {
 	case p.profileChan <- profile:
-		return true
 	default:
-		return false
+		p.metrics.droppedProfiles.Inc()
 	}
 }
 

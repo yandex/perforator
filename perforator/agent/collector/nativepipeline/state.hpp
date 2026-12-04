@@ -150,7 +150,6 @@ public:
     void RemoveProcess(TPerforatorProcessKey key, ui64 version);
     void ReplaceKernelSymbols(const TPerforatorKernelSymbolSnapshot& snapshot);
     void ReplaceCgroups(const TPerforatorCgroupSnapshot& snapshot);
-    void ReplaceTargets(const TPerforatorTargetSnapshot& snapshot);
     void ReplacePerfEvents(const TPerforatorPerfEventSnapshot& snapshot);
 
     // Captured immutable objects may outlive subsequent publications and the store.
@@ -158,6 +157,13 @@ public:
     std::shared_ptr<const TProfilingTargetState> GetTargets() const;
 
 private:
+    friend class TPipeline;
+
+    void SetTargetSnapshot(std::shared_ptr<const TProfilingTargetState> targets);
+    static std::shared_ptr<const TProfilingTargetState> PrepareTargets(
+        const TPerforatorTargetSnapshot& snapshot
+    );
+
     mutable std::shared_mutex Mutex_;
     std::shared_ptr<TProcessStates> Processes_ = std::make_shared<TProcessStates>();
     TGlobalProfilingState Global_{

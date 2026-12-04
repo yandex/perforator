@@ -934,13 +934,10 @@ func (c *oneShotSampleConsumer) maybeFlushProfile() {
 	if time.Since(c.profileBuilder.ProfileStartTime()) >= c.p.conf.Egress.Interval {
 		labeledProfiles := c.profileBuilder.RestartProfiles()
 		for _, profile := range labeledProfiles.Profiles {
-			flushed := c.p.flushProfile(client.LabeledProfile{
+			c.p.flushProfile(client.LabeledProfile{
 				Profile: profile,
 				Labels:  labeledProfiles.Labels,
 			})
-			if !flushed {
-				c.p.metrics.droppedProfiles.Inc()
-			}
 		}
 	}
 }

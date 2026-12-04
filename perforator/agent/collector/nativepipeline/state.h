@@ -115,6 +115,8 @@ typedef struct {
 } TPerforatorTargetUprobe;
 
 typedef struct {
+    // Use a fresh nonzero ID for each registration during the pipeline lifetime.
+    // Updates to the same registration keep its ID.
     uint64_t Id;
     TPerforatorTargetKind Kind;
     // PID for PROCESS, cgroup id for CGROUP, zero for WHOLE_SYSTEM.
@@ -188,11 +190,6 @@ TPerforatorError PerforatorNativeStateReplaceKernelSymbols(
 TPerforatorError PerforatorNativeStateReplaceCgroups(
     TPerforatorNativeState state,
     const TPerforatorCgroupSnapshot* snapshot
-);
-
-TPerforatorError PerforatorNativeStateReplaceTargets(
-    TPerforatorNativeState state,
-    const TPerforatorTargetSnapshot* snapshot
 );
 
 TPerforatorError PerforatorNativeStateReplacePerfEvents(

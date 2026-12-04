@@ -1,22 +1,14 @@
 #include "profile_accumulator.h"
 
-#include "signals.h"
-
 #include <perforator/lib/profile/builder.h>
 #include <perforator/lib/profile/well_known.h>
 #include <perforator/proto/profile/profile.pb.h>
 
-#include <library/cpp/int128/int128.h>
-
 #include <util/generic/strbuf.h>
 #include <util/generic/yexception.h>
-#include <util/string/cast.h>
 
-#include <array>
 #include <cstdint>
 #include <cstring>
-#include <limits>
-#include <optional>
 #include <utility>
 
 namespace NPerforator::NAgent::NNativePipeline {
@@ -28,17 +20,6 @@ using NProto::NProfile::WellKnownLabel;
 
 constexpr ui64 KernelAddressAdjustment = 0xffffffffffff0000ull;
 
-ui64 ScalePerfCounterDelta(const perf_event_value& delta) {
-    const ui64 counter = delta.counter;
-    const ui64 enabled = delta.enabled;
-    const ui64 running = delta.running;
-    const ui128 product = ui128{counter} * enabled;
-    // Match the Go consumer's overflow sentinel and preserve the value bits otherwise.
-    if (GetHigh(product) >= running) {
-        return std::numeric_limits<i64>::max();
-    }
-    return GetLow(product / running);
-}
 
 TStringBuf Comm(const std::uint8_t (&value)[16]) {
     const auto* begin = reinterpret_cast<const char*>(value);
@@ -52,72 +33,6 @@ size_t WorkloadCgroupCount(const TRawSample& sample) {
         --count;
     }
     return count;
-}
-
-// The returned view borrows variable or formattedNumber.
-std::optional<TStringBuf> FormatTLSValue(const thread_local_variable_collect_result& variable, TString& formattedNumber) {
-    switch (variable.type) {
-        case THREAD_LOCAL_UINT64_TYPE:
-            formattedNumber = ToString(variable.value.number);
-            return TStringBuf{formattedNumber};
-        case THREAD_LOCAL_STRING_TYPE:
-            if (variable.value.string.len > sizeof(variable.value.string.string)) {
-                return std::nullopt;
-            }
-            return TStringBuf{variable.value.string.string, variable.value.string.len};
-        default:
-            return std::nullopt;
-    }
-}
-
-const TPerfEventInfo* FindPerfEvent(const TStateSnapshot& state, ui64 id) {
-    Y_ENSURE(state.Global.PerfEvents, "perf sample requires an event snapshot");
-    const auto& events = state.Global.PerfEvents->Events;
-    if (auto it = events.find(id); it != events.end()) {
-        return &it->second;
-    }
-    if (state.Global.Targets) {
-        const auto& custom = state.Global.Targets->CustomPerfEvents;
-        if (auto it = custom.find(id); it != custom.end()) {
-            return &it->second;
-        }
-    }
-    return nullptr;
-}
-
-TRuntimeFrameBatch ResolveRuntimeFrames(const TRawSample& sample, IRuntimeResolver& resolver) {
-    const auto nativeStack = sample.UserStack();
-    TVector<ui64> nativeAddresses;
-    nativeAddresses.reserve(nativeStack.Count());
-    bool hasNonzeroNativeAddresses = false;
-    for (size_t i = 0; i < nativeStack.Count(); ++i) {
-        const auto address = nativeStack.Read(i);
-        nativeAddresses.push_back(address);
-        hasNonzeroNativeAddresses |= address != 0;
-    }
-
-    const size_t languageCount = sample.LanguageSectionCount();
-    if (!hasNonzeroNativeAddresses && languageCount == 0) {
-        return {};
-    }
-
-    std::array<TPerforatorLanguageSection, PERFORATOR_LANGUAGE_COUNT> languageSections{};
-    for (size_t i = 0; i < languageCount; ++i) {
-        const auto& section = sample.LanguageSectionAt(i);
-        languageSections[i] = {
-            .Data = section.Element(0).data(),
-            .Size = section.Count() * section.ElementSize(),
-            .FrameSize = static_cast<ui16>(section.ElementSize()),
-            .Language = static_cast<EPerforatorLanguage>(section.Language()),
-        };
-    }
-    return resolver.ResolveRuntimeFrames({
-        .Key = {.Pid = sample.Header().pid, .StartTime = sample.Header().starttime},
-        .NativeStack = nativeAddresses.data(),
-        .NativeStackSize = nativeAddresses.size(),
-        .Languages = languageSections.data(),
-        .LanguagesSize = languageCount,
-    });
 }
 
 TSampleTimestamp NormalizeTimestamp(i64 timestampNanos) {
@@ -306,68 +221,63 @@ TStackFrameId TProfileStackWriter::AddFrame(
 } // namespace
 
 TSampleAccumulator::TSampleAccumulator(
-    NProfile::TProfileBuilder& builder,
-    TMonotonicClockConverter& clock,
-    TProfileOutput output,
+    EProfileOutput output,
+    TConstArrayRef<TSampleValueType> valueTypes,
     TProfileOptions options,
     bool emitPerSampleTimestamps
 )
-    : Output_{std::move(output)}
+    : Output_{output}
     , Options_{std::move(options)}
     , EmitPerSampleTimestamps_{emitPerSampleTimestamps}
-    , Builder_{builder}
-    , Clock_{clock}
 {
-    Y_ENSURE(Output_.Kind != EProfileOutput::LastBranchRecords ||
-                 (!Output_.IncludeWallTime && Output_.UprobeSampleKind.empty()),
-             "LBR output cannot contain wall values or uprobe configuration");
+    ValueTypeIds_.reserve(valueTypes.size());
+    for (const auto& type : valueTypes) {
+        ValueTypeIds_.push_back(Builder_.AddValueType(type.Kind, type.Unit));
+    }
 }
 
-bool TSampleAccumulator::Accumulate(
-    const TStateSnapshot& state,
-    IRuntimeResolver& resolver,
-    const TRawSample& sample
+void TSampleAccumulator::Accumulate(
+    const TGlobalProfilingState& state,
+    const TProcessState* process,
+    const TRawSample& sample,
+    i64 timestampNanos,
+    const TRuntimeFrameBatch* runtimeFrames,
+    TConstArrayRef<ui64> values,
+    TConstArrayRef<TStringLabel> tlsLabels,
+    TStringBuf signalName
 )
 {
     Y_ENSURE(!Finished_, "sample accumulator has already been finished");
-    Y_ENSURE(state.Global.Cgroups, "sample writing requires a cgroup snapshot");
+    Y_ENSURE(state.Cgroups, "sample writing requires a cgroup snapshot");
     const auto& header = sample.Header();
-    const auto values = BuildSampleValues(header, state);
     if (values.empty()) {
-        return false;
+        return;
     }
-    CheckValueTypes(values);
+    Y_ENSURE(values.size() == ValueTypeIds_.size(), "sample values do not match the profile schema");
 
-    const auto process = state.FindProcess({header.pid, header.starttime});
-    const auto signalName = header.sample_type == SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER
-                                ? std::optional<TString>{GetSignalName(header.sample_config.sig)}
-                                : std::nullopt;
-    const auto timestampNanos = Clock_.MonotonicToUnixNanos(header.collection_time);
-    const bool isFullStack = Output_.Kind == EProfileOutput::Event;
-    const auto runtimeFrames = isFullStack ? ResolveRuntimeFrames(sample, resolver) : TRuntimeFrameBatch{};
+    const bool isFullStack = Output_ == EProfileOutput::Event;
 
     auto sampleKeyBuilder = Builder_.AddSimpleSampleKey();
     TProfileStackWriter stackWriter{Builder_};
     const bool hasFrames = isFullStack
                                ? stackWriter.AppendStack(
                                      sampleKeyBuilder,
-                                     runtimeFrames,
+                                     *runtimeFrames,
                                      sample.KernelStack(),
-                                     state.Global.KernelSymbols.get(),
-                                     process.get())
-                               : stackWriter.AppendLbrStack(sampleKeyBuilder, sample.Lbr(), process.get());
-    InitializeValueTypes(values);
+                                     state.KernelSymbols.get(),
+                                     process)
+                               : stackWriter.AppendLbrStack(sampleKeyBuilder, sample.Lbr(), process);
     if (!hasFrames) {
         FeedTimestamp(timestampNanos);
-        return false;
+        return;
     }
 
-    AddCommonLabels(sampleKeyBuilder, state, process.get(), sample);
+    AddCommonLabels(sampleKeyBuilder, state, process, sample, tlsLabels);
     if (isFullStack && Options_.EnableAbsoluteTimestampLabel) {
         sampleKeyBuilder.AddLabel(Builder_.AddNumericLabel(GetWellKnownLabelKey(WellKnownLabel::AbsoluteTimestamp), timestampNanos));
     }
-    if (signalName) {
-        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::SignalName), *signalName));
+    if (header.sample_type == SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER) {
+        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::SignalName), signalName));
     }
 
     TSampleInfo output{
@@ -377,14 +287,15 @@ bool TSampleAccumulator::Accumulate(
         output.Timestamp = NormalizeTimestamp(timestampNanos);
     }
     for (size_t i = 0; i < values.size(); ++i) {
-        output.Values.push_back({ValueTypeIds_[i], values[i].Value});
+        output.Values.push_back({ValueTypeIds_[i], values[i]});
     }
     Builder_.AddSample(output);
+    ++Result_.PIDSampleCounts[header.pid];
+    ++Result_.SampleCount;
     FeedTimestamp(timestampNanos);
-    return true;
 }
 
-void TSampleAccumulator::Finish() {
+TCompletedProfile TSampleAccumulator::Finish() {
     Y_ENSURE(!Finished_, "sample accumulator has already been finished");
     Finished_ = true;
     for (const auto& label : Options_.Labels) {
@@ -400,67 +311,8 @@ void TSampleAccumulator::Finish() {
         profileMetadata.set_duration_nanoseconds(MaxTimestampNanos_ - MinTimestampNanos_);
     }
     std::move(Builder_).Finish();
-}
-
-TVector<TSampleAccumulator::TSampleValue> TSampleAccumulator::BuildSampleValues(
-    const record_sample_header& header,
-    const TStateSnapshot& state
-) const
-{
-    if (Output_.Kind != EProfileOutput::Event) {
-        if (header.sample_type != SAMPLE_TYPE_PERF_EVENT) {
-            return {};
-        }
-        return {{{"lbr", "stacks"}, ScalePerfCounterDelta(header.value)}};
-    }
-
-    TVector<TSampleValue> values;
-    switch (header.sample_type) {
-        case SAMPLE_TYPE_PERF_EVENT: {
-            const auto* event = FindPerfEvent(state, header.sample_config.perf_event.id);
-            if (!event) {
-                return {};
-            }
-            values = {{{event->Kind, event->Unit}, ScalePerfCounterDelta(header.value)}};
-            break;
-        }
-        case SAMPLE_TYPE_KPROBE_FINISH_TASK_SWITCH:
-            values = {{{"cpu", "cycles"}, ScalePerfCounterDelta(header.value)}};
-            break;
-        case SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER:
-            return {{{"signal", "count"}, 1}};
-        case SAMPLE_TYPE_UPROBE:
-            return {{{Output_.UprobeSampleKind.empty() ? "uprobe" : Output_.UprobeSampleKind, "count"}, 1}};
-        default:
-            return {};
-    }
-    if (Output_.IncludeWallTime) {
-        values.push_back({{"wall", "seconds"}, header.timedelta});
-    }
-    return values;
-}
-
-void TSampleAccumulator::CheckValueTypes(TConstArrayRef<TSampleValue> values) const {
-    if (ValueTypes_.empty()) {
-        return;
-    }
-    Y_ENSURE(ValueTypes_.size() == values.size(), "sample value types do not match the selected builder");
-    for (size_t i = 0; i < values.size(); ++i) {
-        Y_ENSURE(ValueTypes_[i] == values[i].Type, "sample value types do not match the selected builder");
-    }
-}
-
-void TSampleAccumulator::InitializeValueTypes(TConstArrayRef<TSampleValue> values) {
-    if (!ValueTypes_.empty()) {
-        return;
-    }
-    ValueTypes_.reserve(values.size());
-    ValueTypeIds_.reserve(values.size());
-    for (const auto& value : values) {
-        const auto& [kind, unit] = value.Type;
-        ValueTypes_.push_back(value.Type);
-        ValueTypeIds_.push_back(Builder_.AddValueType(kind, unit));
-    }
+    Result_.TargetLabels = std::move(Options_.Labels);
+    return std::move(Result_);
 }
 
 void TSampleAccumulator::FeedTimestamp(i64 timestampNanos) {
@@ -476,9 +328,10 @@ void TSampleAccumulator::FeedTimestamp(i64 timestampNanos) {
 
 void TSampleAccumulator::AddCommonLabels(
     TLowLevelProfileBuilder::TSimpleSampleKeyBuilder& sampleKeyBuilder,
-    const TStateSnapshot& state,
+    const TGlobalProfilingState& state,
     const TProcessState* process,
-    const TRawSample& sample
+    const TRawSample& sample,
+    TConstArrayRef<TStringLabel> tlsLabels
 )
 {
     const auto& header = sample.Header();
@@ -488,7 +341,7 @@ void TSampleAccumulator::AddCommonLabels(
     sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::ProcessCommand), Comm(header.process_comm)));
     sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::ThreadCommand), Comm(header.thread_comm)));
 
-    const auto& cgroupNames = state.Global.Cgroups->Names;
+    const auto& cgroupNames = state.Cgroups->Names;
     TStringBuf parentCgroupName;
     if (auto it = cgroupNames.find(header.parent_cgroup); it != cgroupNames.end()) {
         parentCgroupName = it->second.FullName;
@@ -501,7 +354,7 @@ void TSampleAccumulator::AddCommonLabels(
     }
 
     const auto cgroupIds = sample.Cgroups();
-    const auto& workloads = state.Global.Cgroups->Workloads;
+    const auto& workloads = state.Cgroups->Workloads;
     const size_t cgroupCount = WorkloadCgroupCount(sample);
     for (size_t remainingCgroups = cgroupCount; remainingCgroups != 0; --remainingCgroups) {
         TStringBuf cgroupName = "<unknown cgroup>";
@@ -521,18 +374,9 @@ void TSampleAccumulator::AddCommonLabels(
         for (const auto& environment : process->Environment) {
             sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(environment.Key, environment.Value));
         }
-        const auto tls = sample.Tls();
-        for (size_t i = 0; i < tls.Count(); ++i) {
-            const auto variable = tls.Read(i);
-            const auto labelKeyIt = process->TLSLabelKeys.find(variable.offset);
-            if (labelKeyIt == process->TLSLabelKeys.end()) {
-                continue;
-            }
-            TString formattedNumber;
-            if (const auto value = FormatTLSValue(variable, formattedNumber)) {
-                sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(labelKeyIt->second, *value));
-            }
-        }
+    }
+    for (const auto& label : tlsLabels) {
+        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(label.Key, label.Value));
     }
 }
 

@@ -91,7 +91,8 @@ type TargetUprobe struct {
 }
 
 type Target struct {
-	// ID uniquely identifies the target within a snapshot and must be nonzero.
+	// Assign a fresh nonzero ID to each registration during the Pipeline lifetime.
+	// Keep the ID when updating the same registration.
 	ID   uint64
 	Kind TargetKind
 	// Key is an agent-namespace PID for TargetProcess, a cgroup ID for
@@ -478,8 +479,7 @@ func boolByte(value bool) C.uint8_t {
 	return 0
 }
 
-// ReplaceTargets replaces all targets and base uprobes. Stale versions return nil without changes.
-func (s *State) ReplaceTargets(snapshot *TargetSnapshot) error {
+func withTargetSnapshot(snapshot *TargetSnapshot, f func(*C.TPerforatorTargetSnapshot) error) error {
 	if snapshot == nil {
 		return errors.New("target snapshot is nil")
 	}
@@ -569,9 +569,7 @@ func (s *State) ReplaceTargets(snapshot *TargetSnapshot) error {
 		csnapshot.Targets = &targets[0]
 	}
 	strings.finish()
-	return s.withHandle(func(handle C.TPerforatorNativeState) C.TPerforatorError {
-		return C.PerforatorNativeStateReplaceTargets(handle, &csnapshot)
-	})
+	return f(&csnapshot)
 }
 
 // ReplacePerfEvents replaces all perf events. Stale versions return nil without changes.

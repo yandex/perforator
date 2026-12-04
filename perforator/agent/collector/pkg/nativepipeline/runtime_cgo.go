@@ -46,7 +46,7 @@ func PerforatorGoResolveRuntimeFrames(
 	request C.TPerforatorRuntimeRequestPtr,
 	output *C.TPerforatorRuntimeResult,
 	errorMessage **C.char,
-) C.int {
+) (status C.int) {
 	if errorMessage != nil {
 		*errorMessage = nil
 	}
@@ -56,6 +56,11 @@ func PerforatorGoResolveRuntimeFrames(
 		}
 		return C.PerforatorResolveFailed
 	}
+	defer func() {
+		if value := recover(); value != nil {
+			status = fail(fmt.Errorf("runtime resolver panic: %v", value))
+		}
+	}()
 	if output == nil {
 		return fail(fmt.Errorf("missing runtime output"))
 	}
