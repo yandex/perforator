@@ -86,6 +86,7 @@ type DenyListEntry struct {
 	Reason  string `yaml:"reason"`
 }
 
+// PodProfileOptions matches service names. For Kubernetes this is the workload owner's name, falling back to the pod name for standalone pods.
 type PodProfileOptions struct {
 	AllowList []AllowListEntry `yaml:"allowlist,omitempty"`
 	DenyList  []DenyListEntry  `yaml:"denylist,omitempty"`

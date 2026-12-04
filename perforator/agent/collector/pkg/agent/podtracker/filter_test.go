@@ -23,7 +23,9 @@ func (f snapshotSourceFunc) Snapshot(ctx context.Context) (deploysystem.Snapshot
 func TestPodFilteringSourceSnapshot(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	raw := deploysystem.Snapshot{Host: "node", ObservedAt: time.Now(), Pods: []deploysystem.Pod{{Name: "deny"}, {Name: "keep"}}}
+	denied := deploysystem.Pod{Name: "replica-one", ServiceName: "deny"}
+	kept := deploysystem.Pod{Name: "deny", ServiceName: "keep"}
+	raw := deploysystem.Snapshot{Host: "node", ObservedAt: time.Now(), Pods: []deploysystem.Pod{denied, kept}}
 	var sourceErr error
 	source := snapshotSourceFunc(func(got context.Context) (deploysystem.Snapshot, error) {
 		require.Equal(t, ctx, got)
@@ -35,8 +37,8 @@ func TestPodFilteringSourceSnapshot(t *testing.T) {
 	})
 	got, err := filter.Snapshot(ctx)
 	require.NoError(t, err)
-	require.Equal(t, deploysystem.Snapshot{Host: raw.Host, ObservedAt: raw.ObservedAt, Pods: []deploysystem.Pod{{Name: "keep"}}}, got)
-	require.Equal(t, []deploysystem.Pod{{Name: "deny"}, {Name: "keep"}}, raw.Pods)
+	require.Equal(t, deploysystem.Snapshot{Host: raw.Host, ObservedAt: raw.ObservedAt, Pods: []deploysystem.Pod{kept}}, got)
+	require.Equal(t, []deploysystem.Pod{denied, kept}, raw.Pods)
 
 	sourceErr = errors.New("source unavailable")
 	_, err = filter.Snapshot(ctx)
@@ -49,12 +51,12 @@ func TestPodFilterPriority(t *testing.T) {
 blacklist:
   - pattern: '^blocked'
 whitelist:
-  - pattern: '^redis-0$'
+  - pattern: '^redis$'
   - pattern: '-allowed$'
 `), &options))
-	first := deploysystem.Pod{Name: "redis-0", CgroupPath: "pods/a"}
-	second := deploysystem.Pod{Name: "redis-0", CgroupPath: "pods/b"}
-	raw := deploysystem.Snapshot{Pods: []deploysystem.Pod{{Name: "blocked-allowed"}, first, second, {Name: "other"}}}
+	first := deploysystem.Pod{Name: "redis-0", ServiceName: "redis", CgroupPath: "pods/a"}
+	second := deploysystem.Pod{Name: "redis-1", ServiceName: "redis", CgroupPath: "pods/b"}
+	raw := deploysystem.Snapshot{Pods: []deploysystem.Pod{{Name: "replica", ServiceName: "blocked-allowed"}, first, second, {Name: "redis", ServiceName: "other"}}}
 	source := snapshotSourceFunc(func(context.Context) (deploysystem.Snapshot, error) { return raw, nil })
 	filter := newFilteringSource(source, &nop.Logger{}, options)
 	got, err := filter.Snapshot(context.Background())

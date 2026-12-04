@@ -15,7 +15,7 @@ type podFilterRule struct {
 	reason  string
 }
 
-// filteringSource matches pod names against deny rules first, then allow rules.
+// filteringSource matches service names against deny rules first, then allow rules.
 // The first match wins. Unmatched pods follow the configured default.
 type filteringSource struct {
 	source         deploysystem.Source
@@ -44,9 +44,9 @@ func newFilteringSource(source deploysystem.Source, l log.Logger, options config
 	return filter
 }
 
-func (f *filteringSource) skip(podName string) (bool, string) {
+func (f *filteringSource) skip(serviceName string) (bool, string) {
 	for _, rule := range f.rules {
-		if rule.pattern.MatchString(podName) {
+		if rule.pattern.MatchString(serviceName) {
 			return rule.skip, rule.reason
 		}
 	}
@@ -63,8 +63,8 @@ func (f *filteringSource) Snapshot(ctx context.Context) (deploysystem.Snapshot, 
 	}
 	selected := make([]deploysystem.Pod, 0, len(snapshot.Pods))
 	for _, pod := range snapshot.Pods {
-		if skip, reason := f.skip(pod.Name); skip {
-			f.log.Info("Filtered pod", log.String("pod_name", pod.Name), log.String("reason", reason))
+		if skip, reason := f.skip(pod.ServiceName); skip {
+			f.log.Info("Filtered pod", log.String("pod_name", pod.Name), log.String("service_name", pod.ServiceName), log.String("reason", reason))
 			continue
 		}
 		selected = append(selected, pod)

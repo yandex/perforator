@@ -80,28 +80,31 @@ func TestPodRefreshPreservesLastSuccessfulSnapshot(t *testing.T) {
 
 func TestPodOptionsSelectBothLookupAndContinuousTargets(t *testing.T) {
 	snapshot := deploysystem.Snapshot{ObservedAt: time.Now(), Pods: []deploysystem.Pod{
-		{Name: "allow-a", CgroupPath: "pods/a", Metadata: map[string]string{"pod": "name-denied"}},
-		{Name: "allow-b", CgroupPath: "pods/b"},
-		{Name: "allow-denied", CgroupPath: "pods/c", Metadata: map[string]string{"pod": "allow-name"}},
-		{Name: "other", CgroupPath: "pods/d", Metadata: map[string]string{"pod": "allow-name"}},
+		{Name: "replica-0", ServiceName: "allow-service", CgroupPath: "pods/a", Metadata: map[string]string{"pod": "name-denied"}},
+		{Name: "replica-1", ServiceName: "allow-service", CgroupPath: "pods/b"},
+		{Name: "replica-2", ServiceName: "allow-denied", CgroupPath: "pods/c", Metadata: map[string]string{"pod": "allow-name"}},
+		{Name: "allow-by-name", ServiceName: "other", CgroupPath: "pods/d", Metadata: map[string]string{"pod": "allow-name"}},
 	}}
 	source := &fakePodSource{snapshot: func(context.Context) (deploysystem.Snapshot, error) { return snapshot, nil }}
 	targets := &fakePodTargets{}
-	options := config.PodProfileOptions{
-		DenyList:  []config.DenyListEntry{{Pattern: "denied$"}},
-		AllowList: []config.AllowListEntry{{Pattern: "^allow-"}},
+	agentConfig := &config.PodsDeploySystemConfig{
+		PodOptions: &config.PodProfileOptions{
+			AllowList: []config.AllowListEntry{{Pattern: "^allow-"}},
+			DenyList:  []config.DenyListEntry{{Pattern: "denied$"}},
+		},
+		Labels: map[string]string{"pod": "override"},
 	}
-	tracker := New(&nop.Logger{}, metricsnop.Registry{}, source, targets, &config.PodsDeploySystemConfig{PodOptions: &options, Labels: map[string]string{"pod": "override"}}, nil)
+	tracker := New(&nop.Logger{}, metricsnop.Registry{}, source, targets, agentConfig, nil)
 	require.NoError(t, tracker.refresh(context.Background()))
 	require.Len(t, targets.configs, 2)
 	require.Equal(t, "pods/a", targets.configs[0].Name)
 	require.Equal(t, "pods/b", targets.configs[1].Name)
-	for _, name := range []string{"allow-a", "allow-b"} {
+	for _, name := range []string{"replica-0", "replica-1"} {
 		pods, err := tracker.cache.FindPodsByName(name)
 		require.NoError(t, err)
 		require.Len(t, pods, 1)
 	}
-	for _, name := range []string{"allow-denied", "other"} {
+	for _, name := range []string{"replica-2", "allow-by-name"} {
 		pods, err := tracker.cache.FindPodsByName(name)
 		require.NoError(t, err)
 		require.Empty(t, pods)
@@ -110,7 +113,7 @@ func TestPodOptionsSelectBothLookupAndContinuousTargets(t *testing.T) {
 	snapshot.Pods = snapshot.Pods[2:]
 	require.NoError(t, tracker.refresh(context.Background()))
 	require.Empty(t, targets.configs)
-	pods, err := tracker.cache.FindPodsByName("allow-a")
+	pods, err := tracker.cache.FindPodsByName("replica-0")
 	require.NoError(t, err)
 	require.Empty(t, pods)
 }
