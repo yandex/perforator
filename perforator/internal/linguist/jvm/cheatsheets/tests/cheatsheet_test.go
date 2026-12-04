@@ -21,6 +21,7 @@ var supportedVersions = []string{
 	"24",
 	"25-0-5",
 	"25",
+	"26",
 }
 
 func TestKeys(t *testing.T) {
