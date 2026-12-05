@@ -8941,8 +8941,8 @@ github.com/fsnotify/fsnotify/internal/ztest
 ## explicit; go 1.20
 github.com/fsouza/go-dockerclient
 github.com/fsouza/go-dockerclient/testing
-# github.com/fullstorydev/grpcurl v1.9.3
-## explicit; go 1.21
+# github.com/fullstorydev/grpcurl v1.9.4
+## explicit; go 1.25.0
 github.com/fullstorydev/grpcurl
 github.com/fullstorydev/grpcurl/cmd/grpcurl
 # github.com/fvbommel/sortorder v1.1.0
@@ -12475,14 +12475,32 @@ github.com/jhump/gopoet
 # github.com/jhump/goprotoc v0.5.0
 ## explicit; go 1.15
 github.com/jhump/goprotoc/plugins
-# github.com/jhump/protoreflect v1.17.0
-## explicit; go 1.21
+# github.com/jhump/protoreflect v1.18.1
+## explicit; go 1.25.0
+github.com/jhump/protoreflect
 github.com/jhump/protoreflect/codec
 github.com/jhump/protoreflect/desc
 github.com/jhump/protoreflect/desc/builder
 github.com/jhump/protoreflect/desc/internal
+github.com/jhump/protoreflect/desc/internal/protoutil
 github.com/jhump/protoreflect/desc/protoparse
 github.com/jhump/protoreflect/desc/protoparse/ast
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/ast
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/cases
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/editions
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/ext/unsafex
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/featuresext
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/messageset
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/internal/prototest
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/linker
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/options
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/parser
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/protoutil
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/reporter
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/sourceinfo
+github.com/jhump/protoreflect/desc/protoparse/internal/protocompile/walk
 github.com/jhump/protoreflect/desc/protoprint
 github.com/jhump/protoreflect/desc/sourceinfo
 github.com/jhump/protoreflect/desc/sourceinfo/cmd/protoc-gen-gosrcinfo
@@ -12498,6 +12516,31 @@ github.com/jhump/protoreflect/internal/testprotos/nopkg
 github.com/jhump/protoreflect/internal/testprotos/pkg
 github.com/jhump/protoreflect/internal/testprotos/proto3_optional
 github.com/jhump/protoreflect/internal/testutil
+# github.com/jhump/protoreflect/v2 v2.0.0-beta.1
+## explicit; go 1.21
+github.com/jhump/protoreflect/v2
+github.com/jhump/protoreflect/v2/grpcdynamic
+github.com/jhump/protoreflect/v2/grpcreflect
+github.com/jhump/protoreflect/v2/internal
+github.com/jhump/protoreflect/v2/internal/fielddefault
+github.com/jhump/protoreflect/v2/internal/pinv1
+github.com/jhump/protoreflect/v2/internal/register
+github.com/jhump/protoreflect/v2/internal/reparse
+github.com/jhump/protoreflect/v2/internal/sort
+github.com/jhump/protoreflect/v2/internal/testdata
+github.com/jhump/protoreflect/v2/internal/testdata/grpc
+github.com/jhump/protoreflect/v2/internal/testdata/nopkg
+github.com/jhump/protoreflect/v2/internal/testdata/pkg
+github.com/jhump/protoreflect/v2/internal/testing
+github.com/jhump/protoreflect/v2/protobuilder
+github.com/jhump/protoreflect/v2/protodescs
+github.com/jhump/protoreflect/v2/protomessage
+github.com/jhump/protoreflect/v2/protoprint
+github.com/jhump/protoreflect/v2/protoresolve
+github.com/jhump/protoreflect/v2/protoresolve/remotereg
+github.com/jhump/protoreflect/v2/sourceinfo
+github.com/jhump/protoreflect/v2/sourceinfo/cmd/protoc-gen-gosrcinfo
+github.com/jhump/protoreflect/v2/sourceloc
 # github.com/jimstudt/http-authentication v0.0.0-20140401203705-3eca13d6893a
 ## explicit
 # github.com/jingyugao/rowserrcheck v1.1.1
@@ -15275,7 +15318,7 @@ github.com/peterbourgon/diskv/v3
 # github.com/peterh/liner v1.2.2
 ## explicit
 github.com/peterh/liner
-# github.com/petermattis/goid v0.0.0-20240813172612-4fcff4a6cae7
+# github.com/petermattis/goid v0.0.0-20260113132338-7c7de50cc741
 ## explicit; go 1.17
 # github.com/pganalyze/pg_query_go/v6 v6.1.0
 ## explicit; go 1.14
@@ -22575,7 +22618,7 @@ google.golang.org/genproto/googleapis/api/visibility
 # google.golang.org/genproto/googleapis/bytestream v0.0.0-20260311181403-84a4fc48630c
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/bytestream
-# google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1
+# google.golang.org/genproto/googleapis/rpc v0.0.0-20260825221802-da73d73af1c5
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/rpc
 google.golang.org/genproto/googleapis/rpc/code

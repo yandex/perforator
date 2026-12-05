@@ -438,7 +438,7 @@ require (
 	github.com/frederic-arr/ripedb-go v0.7.0
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/fsouza/go-dockerclient v1.10.1
-	github.com/fullstorydev/grpcurl v1.9.3
+	github.com/fullstorydev/grpcurl v1.9.4
 	github.com/fxamacker/cbor/v2 v2.9.1
 	github.com/gabriel-vasile/mimetype v1.4.13
 	github.com/gaissmai/bart v0.26.1
@@ -641,7 +641,8 @@ require (
 	github.com/jcmturner/gokrb5/v8 v8.4.4
 	github.com/jensneuse/abstractlogger v0.0.4
 	github.com/jessevdk/go-flags v1.6.1
-	github.com/jhump/protoreflect v1.17.0
+	github.com/jhump/protoreflect v1.18.1
+	github.com/jhump/protoreflect/v2 v2.0.0-beta.1
 	github.com/jingyugao/rowserrcheck v1.1.1
 	github.com/jinzhu/inflection v1.0.0
 	github.com/jlaffaye/ftp v0.2.0
@@ -1202,7 +1203,7 @@ require (
 	google.golang.org/genai v1.40.0
 	google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
 	google.golang.org/genproto/googleapis/api v0.0.0-20260817212433-ac3dfec99bb1
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260825221802-da73d73af1c5
 	google.golang.org/grpc v1.85.0
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.5.1
 	google.golang.org/grpc/examples v0.0.0-20250407062114-b368379ef8f6
@@ -2356,7 +2357,7 @@ require (
 	github.com/petar/GoLLRB v0.0.0-20130427215148-53be0d36a84c // indirect
 	github.com/peterbourgon/diskv v2.0.1+incompatible // indirect
 	github.com/peterbourgon/diskv/v3 v3.0.1 // indirect
-	github.com/petermattis/goid v0.0.0-20240813172612-4fcff4a6cae7 // indirect
+	github.com/petermattis/goid v0.0.0-20260113132338-7c7de50cc741 // indirect
 	github.com/pganalyze/pg_query_go/v6 v6.1.0 // indirect
 	github.com/phayes/freeport v0.0.0-20220201140144-74d24b5ae9f5 // indirect
 	github.com/phayes/permbits v0.0.0-20190612203442-39d7c581d2ee // indirect
