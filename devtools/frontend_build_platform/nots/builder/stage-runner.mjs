@@ -9,7 +9,7 @@ function parseOptions(args) {
     }
 
     const required = [
-        "--bun", "--bsdtar", "--archiver", "--rsync", "--synchronizer",
+        "--bun", "--nots-pack", "--archiver", "--rsync", "--synchronizer",
         "--builder", "--recipe", "--runtime", "--module",
     ];
     for (const name of required) {
@@ -27,8 +27,7 @@ function stageBundle(options, modulePath) {
         const archive = options.get("--archive");
         const output = fs.openSync(modulePath, "w");
         try {
-            // bsdtar treats build/nots.mjs and ./build/nots.mjs as the same path.
-            execFileSync(options.get("--bsdtar"), ["-xOf", archive, "--", "build/nots.mjs"], {
+            execFileSync(options.get("--nots-pack"), ["extract-nots-bundle", archive], {
                 stdio: ["ignore", output, "inherit"],
             });
         } finally {
@@ -55,8 +54,8 @@ function writeLauncher(filename, staged, mode) {
     const contents = `#!/bin/sh
 set -eu
 dir=$(CDPATH= cd -- "\${0%/*}" && pwd)
-export NOTS_BSDTAR_PATH="\${NOTS_BSDTAR_PATH:-$dir/${path.basename(staged.archiver)}}"
 export NOTS_RSYNC_PATH="$dir/${path.basename(staged.synchronizer)}"
+export NOTS_PACK_PATH="\${NOTS_PACK_PATH:-$dir/${path.basename(staged.archiver)}}"
 exec "$dir/${path.basename(staged.runtime)}" --no-env-file --config=/dev/null --no-install -- "$dir/${path.basename(staged.module)}" ${mode} "$@"
 `;
     fs.writeFileSync(filename, contents);
@@ -74,7 +73,7 @@ function main(args) {
 
     stageBundle(options, staged.module);
     stageExecutable(options.get("--bun"), staged.runtime);
-    stageExecutable(options.get("--bsdtar"), staged.archiver);
+    stageExecutable(options.get("--nots-pack"), staged.archiver);
     stageExecutable(options.get("--rsync"), staged.synchronizer);
 
     writeLauncher(options.get("--builder"), staged, "--internal-builder");
