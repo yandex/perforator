@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/yandex/perforator/observability/lib/querylang"
 	parserv2 "github.com/yandex/perforator/observability/lib/querylang/parser/v2"
 	"github.com/yandex/perforator/observability/lib/querylang/querylangopsalpha"
 )
@@ -27,6 +28,96 @@ func TestVerifierEmptySelector(t *testing.T) {
 
 	assert.True(t, verifier.Verify(getter1))
 	assert.True(t, verifier.Verify(getter2))
+}
+
+func TestVerifierWithArrays(t *testing.T) {
+	scalars := map[string]string{
+		"meta.tags": `["Api","slow","Api"]`, "meta.ids": "[80,200]", "meta.empty": "[]",
+		"meta.json": "[101,202]", "meta.scalar": "Api", "service": "backend",
+	}
+	arrays := map[string][]string{
+		"meta.tags": {"Api", "slow", "Api"}, "meta.ids": {"80", "200"}, "meta.empty": {},
+		"meta.mixed": {"invalid", "2.5"}, "meta.invalid": {"invalid"},
+		"meta.literal": {"a|b", "*", "-"},
+	}
+	getString := func(key string) (string, bool) { v, ok := scalars[key]; return v, ok }
+	getArray := func(key string) ([]string, bool) { v, ok := arrays[key]; return v, ok }
+	for _, tc := range []struct {
+		selector string
+		want     bool
+	}{
+		{`{meta.tags="Api",meta.tags="slow",service="backend"}`, true},
+		{`{meta.tags="api"}`, false},
+		{`{meta.tags="fast|sl?w",meta.tags=*"PI"}`, true},
+		{`{meta.tags!="Api|fast"}`, false},
+		{`{meta.tags!="fast",meta.tags!=*"down"}`, true},
+		{`{meta.tags!=*"LOW"}`, false},
+		{`{meta.tags=~"^Api$",meta.ids=200}`, true},
+		{`{meta.tags!~"^Api$"}`, false},
+		{`{meta.tags!~"^other$"}`, true},
+		{`{meta.tags=~"Api.*slow"}`, false},
+		{`{meta.ids>150,meta.ids<100,meta.ids>=200,meta.ids<=80}`, true},
+		{`{meta.ids!=80}`, false},
+		{`{meta.mixed>2.4}`, true},
+		{`{meta.invalid<=100}`, false},
+		{`{meta.empty="*",meta.empty!="-",meta.empty!="x|y"}`, true},
+		{`{meta.empty=~".*"}`, false},
+		{`{meta.empty=-}`, false},
+		{`{meta.missing="*"}`, false},
+		{`{meta.missing="-",meta.missing!="x"}`, true},
+		{`{meta.tags=="Api"}`, true},
+		{`{meta.tags!=="Api"}`, false},
+		{`{meta.tags!=="absent"}`, true},
+		{`{meta.tags=="Api|slow"}`, false},
+		{`{meta.tags=="*"}`, false},
+		{`{meta.literal=="a|b",meta.literal=="*",meta.literal=="-"}`, true},
+		{`{meta.empty=="-"}`, false},
+		{`{meta.empty!=="-"}`, true},
+		{`{meta.missing=="-"}`, false},
+		{`{meta.missing!=="-"}`, true},
+		{`{meta.ids=="[80,200]"}`, false},
+		{`{meta.ids==80}`, true},
+		{`{meta.ids!==80}`, false},
+		{`{meta.ids!==81}`, true},
+		{`{meta.json=="[101,202]",meta.scalar=="Api"}`, true},
+		{`{meta.json="101"}`, false},
+		{`{meta.scalar!=="Api"}`, false},
+	} {
+		t.Run(tc.selector, func(t *testing.T) {
+			selector, err := parserv2.NewParser().ParseSelector(tc.selector)
+			require.NoError(t, err)
+			v, err := querylangopsalpha.NewVerifier(selector.Clone(), nil)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, v.VerifyWithArrays(getString, getArray))
+		})
+	}
+
+	// Export and drop rules use the scalar getter even when the record has a native array.
+	s, err := parserv2.NewParser().ParseSelector(`{meta.ids=="[80,200]"}`)
+	require.NoError(t, err)
+	v, err := querylangopsalpha.NewVerifier(s, nil)
+	require.NoError(t, err)
+	require.True(t, v.Verify(getString))
+	require.False(t, v.VerifyWithArrays(getString, getArray))
+}
+
+// A custom checker can implement different semantics for the same field.
+// It must still see the serialized scalar, even when an array getter is supplied.
+func TestCustomCheckerUsesScalarView(t *testing.T) {
+	s, err := parserv2.NewParser().ParseSelector(`{meta.ids="ignored"}`)
+	require.NoError(t, err)
+	v, err := querylangopsalpha.NewVerifier(s, map[string]querylangopsalpha.CheckBuilder{
+		"meta.ids": func(_ []*querylang.Condition) ([]querylangopsalpha.Checker, error) {
+			return []querylangopsalpha.Checker{func(value string, exists bool) bool {
+				return exists && value == "[80,200]"
+			}}, nil
+		},
+	})
+	require.NoError(t, err)
+	require.True(t, v.VerifyWithArrays(
+		func(string) (string, bool) { return "[80,200]", true },
+		func(string) ([]string, bool) { t.Fatal("array getter called for custom checker"); return nil, false },
+	))
 }
 
 func TestVerifierBasic(t *testing.T) {
