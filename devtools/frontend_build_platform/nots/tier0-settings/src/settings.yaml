@@ -18,9 +18,11 @@ pnpm:
     # Эти настройки действуют и вне проектов со сгенерированным pnpm-workspace.yaml.
     # NOTS уже выбирает pnpm: запрещаем повторное скачивание менеджера
     # из-за devEngines.packageManager.onFail, который записывает pnpm init.
+    # Запуск scripts в Tier 1 раннерах без workspace тоже не должен устанавливать зависимости.
     runtimeEnvSettings:
         - registry
         - pmOnFail
+        - verifyDepsBeforeRun
 
     # Разрешённые пользовательские настройки. Типы используются builder и CLI при чтении YAML.
     supportedCustomSettings:
