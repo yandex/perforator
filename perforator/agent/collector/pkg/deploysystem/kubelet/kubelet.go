@@ -15,6 +15,7 @@ import (
 	"time"
 
 	kube "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	"github.com/yandex/perforator/library/go/core/log"
@@ -328,15 +329,16 @@ func (p *PodsLister) getTopology(ctx context.Context, topologyLableKey string) (
 }
 
 func getOwner(ctx context.Context, logger xlog.Logger, pod *kube.Pod) (string, error) {
-	if len(pod.OwnerReferences) == 0 || !*pod.OwnerReferences[0].Controller {
-		return pod.ObjectMeta.Name, nil
+	owner := metav1.GetControllerOfNoCopy(pod)
+	if owner == nil {
+		return pod.Name, nil
 	}
 
-	switch pod.OwnerReferences[0].Kind {
+	switch owner.Kind {
 	case "ReplicaSet":
 		// Most likely it is replicaSet owned by Deployment, so we trim the end hash of replica set. Example: kube-dns-autoscaler-6c555f9587
 		// There might be a better way with api-server client, see https://stackoverflow.com/questions/67473802/how-can-i-find-a-pods-controller-deployment-daemonset-using-the-kubernetes-go
-		name := pod.OwnerReferences[0].Name
+		name := owner.Name
 		idx := strings.LastIndex(name, "-")
 		if idx == -1 {
 			return name, nil
@@ -356,11 +358,10 @@ func getOwner(ctx context.Context, logger xlog.Logger, pod *kube.Pod) (string, e
 			"unknown resource manager for the pod",
 			log.String("ns", pod.ObjectMeta.Namespace),
 			log.String("pod", pod.ObjectMeta.Name),
-			log.String("kind", pod.OwnerReferences[0].Kind),
+			log.String("kind", owner.Kind),
 		)
 	}
-	return pod.OwnerReferences[0].Name, nil
-
+	return owner.Name, nil
 }
 
 // podInfo is subset of v1.Pod enough to derive cgroup names

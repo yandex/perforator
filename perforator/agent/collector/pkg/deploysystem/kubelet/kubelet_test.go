@@ -8,11 +8,40 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+
+	"github.com/yandex/perforator/perforator/pkg/xlog"
 )
 
 //go:embed kubelet-configz-response.json
 var kubelerConfigzResponse string
+
+func TestGetOwner(t *testing.T) {
+	yes, no := true, false
+	controller := metav1.OwnerReference{Kind: "StatefulSet", Name: "payments", Controller: &yes}
+	other := metav1.OwnerReference{Name: "other", Controller: &no}
+	unmarked := metav1.OwnerReference{Name: "unmarked"}
+
+	for _, tt := range []struct {
+		name   string
+		owners []metav1.OwnerReference
+		want   string
+	}{
+		{"single controller", []metav1.OwnerReference{controller}, "payments"},
+		{"no owners", nil, "payments-0"},
+		{"controller after non-controller", []metav1.OwnerReference{other, controller}, "payments"},
+		{"controller after unmarked owner", []metav1.OwnerReference{unmarked, controller}, "payments"},
+		{"no controller", []metav1.OwnerReference{unmarked, other}, "payments-0"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "payments-0", OwnerReferences: tt.owners}}
+			got, err := getOwner(t.Context(), xlog.ForTest(t), pod)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
 
 func TestParse(t *testing.T) {
 	var conf kubeletConfigWrapper
