@@ -12719,6 +12719,8 @@ github.com/joho/godotenv/cmd/godotenv
 # github.com/jonboulle/clockwork v0.5.0
 ## explicit; go 1.21
 github.com/jonboulle/clockwork
+# github.com/jordanlewis/gcassert v0.0.0-20250430164644-389ef753e22e
+## explicit; go 1.13
 # github.com/josharian/intern v1.0.0
 ## explicit; go 1.5
 github.com/josharian/intern
@@ -16169,47 +16171,39 @@ github.com/quasilyte/regex/syntax
 # github.com/quasilyte/stdinfo v0.0.0-20220114132959-f7386bf02567
 ## explicit; go 1.17
 github.com/quasilyte/stdinfo
+# github.com/quic-go/go-ossfuzz-seeds v0.1.0
+## explicit; go 1.25
+github.com/quic-go/go-ossfuzz-seeds
 # github.com/quic-go/qpack v0.6.0
 ## explicit; go 1.24
 github.com/quic-go/qpack
-# github.com/quic-go/quic-go v0.59.0
-## explicit; go 1.24
+# github.com/quic-go/quic-go v0.66.0
+## explicit; go 1.26.0
 github.com/quic-go/quic-go
 github.com/quic-go/quic-go/example
 github.com/quic-go/quic-go/example/client
 github.com/quic-go/quic-go/example/echo
-github.com/quic-go/quic-go/fuzzing/frames
-github.com/quic-go/quic-go/fuzzing/frames/cmd
-github.com/quic-go/quic-go/fuzzing/handshake
-github.com/quic-go/quic-go/fuzzing/handshake/cmd
-github.com/quic-go/quic-go/fuzzing/header
-github.com/quic-go/quic-go/fuzzing/header/cmd
-github.com/quic-go/quic-go/fuzzing/internal/helper
-github.com/quic-go/quic-go/fuzzing/tokens
-github.com/quic-go/quic-go/fuzzing/transportparameters
-github.com/quic-go/quic-go/fuzzing/transportparameters/cmd
 github.com/quic-go/quic-go/http3
 github.com/quic-go/quic-go/http3/internal/testdata
 github.com/quic-go/quic-go/http3/qlog
 github.com/quic-go/quic-go/integrationtests/self
 github.com/quic-go/quic-go/integrationtests/tools
-github.com/quic-go/quic-go/integrationtests/tools/israce
-github.com/quic-go/quic-go/integrationtests/tools/proxy
 github.com/quic-go/quic-go/integrationtests/versionnegotiation
 github.com/quic-go/quic-go/internal/ackhandler
 github.com/quic-go/quic-go/internal/congestion
-github.com/quic-go/quic-go/internal/flowcontrol
 github.com/quic-go/quic-go/internal/handshake
+github.com/quic-go/quic-go/internal/israce
 github.com/quic-go/quic-go/internal/mocks
 github.com/quic-go/quic-go/internal/mocks/ackhandler
 github.com/quic-go/quic-go/internal/monotime
 github.com/quic-go/quic-go/internal/protocol
 github.com/quic-go/quic-go/internal/qerr
 github.com/quic-go/quic-go/internal/qtls
-github.com/quic-go/quic-go/internal/synctest
 github.com/quic-go/quic-go/internal/testdata
+github.com/quic-go/quic-go/internal/udp
 github.com/quic-go/quic-go/internal/utils
 github.com/quic-go/quic-go/internal/utils/linkedlist
+github.com/quic-go/quic-go/internal/utils/minheap
 github.com/quic-go/quic-go/internal/utils/ringbuffer
 github.com/quic-go/quic-go/internal/wire
 github.com/quic-go/quic-go/interop/client
