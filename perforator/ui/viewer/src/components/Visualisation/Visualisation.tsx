@@ -27,7 +27,8 @@ const b = cn('vis')
 export const Visualisation: React.FC<VisualisationProps> = ({ profileData, ...props }) => {
     const navigate = useNavigate();
     const [getQuery, setQuery] = useTypedQuery<'tab' | QueryKeys>();
-    const tab: Tab = getQuery('tab', 'flame') as Tab;
+    const requestedTab = getQuery('tab', 'flame');
+    const tab: Tab = requestedTab === 'top' || requestedTab === 'sbs' ? requestedTab : 'flame';
     const isLeftHeavy = getQuery('leftHeavy', 'false') === 'true';
     const setIsLeftHeavy = React.useCallback((value: boolean) => {
         setQuery({ 'leftHeavy': value ? 'true' : 'false' });
@@ -58,7 +59,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, ...pr
                   { rootCoords: [0, 0], omitted: [], keepCoords: null }
               )
             : null;
-    }, [profileData, isFirstTopRender]);
+    }, [profileData, isFirstTopRender, newProfileData]);
 
     const [userSettings, setUserSettings] = useState<UserSettings>(() => {
         const defaults: UserSettings = {

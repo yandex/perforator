@@ -40,6 +40,7 @@ export default [
             '@typescript-eslint/no-unused-vars': ['error'],
             'eol-last': 'error',
             'no-unused-vars': 'off',
+            'quotes': ['error', 'single'],
             'react-hooks/exhaustive-deps': 'warn',
             'react-hooks/rules-of-hooks': 'error',
             'react-refresh/only-export-components': [

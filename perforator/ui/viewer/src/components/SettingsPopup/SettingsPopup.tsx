@@ -42,7 +42,7 @@ export const SettingsPopup: React.FC<SettingsPopupProps> = ({ settings, onSettin
     const content = (
         <div className={b()}>
             <div className={b('section')}>
-                <Text variant={"subheader-1"} className={b('label')}>{i18n('monospaceFont')}</Text>
+                <Text variant={'subheader-1'} className={b('label')}>{i18n('monospaceFont')}</Text>
                 <SegmentedRadioGroup
                     name="monospace"
                     value={settings.monospace}
@@ -55,7 +55,7 @@ export const SettingsPopup: React.FC<SettingsPopupProps> = ({ settings, onSettin
             </div>
 
             <div className={b('section')}>
-                <Text variant={"subheader-1"} className={b('label')}>{i18n('numberFormat')}</Text>
+                <Text variant={'subheader-1'} className={b('label')}>{i18n('numberFormat')}</Text>
                 <SegmentedRadioGroup
                     name="numTemplating"
                     value={settings.numTemplating}
@@ -68,7 +68,7 @@ export const SettingsPopup: React.FC<SettingsPopupProps> = ({ settings, onSettin
             </div>
 
             <div className={b('section')}>
-                <Text variant={"subheader-1"} className={b('label')}>{i18n('shortenFrameTexts')}</Text>
+                <Text variant={'subheader-1'} className={b('label')}>{i18n('shortenFrameTexts')}</Text>
                 <SegmentedRadioGroup
                     name="shortenFrameTexts"
                     value={settings.shortenFrameTexts}

@@ -1,3 +1,3 @@
 interface Window {
-    __data__: any;
+    __data__?: string;
 }

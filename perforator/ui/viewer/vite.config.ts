@@ -1,15 +1,37 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import { defineConfig } from 'vite';
+import type { Plugin, UserConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
-import { setupVite } from "./src/vite/setup";
+import { setupVite } from './src/vite/setup';
 
-// https://vitejs.dev/config/
-export default defineConfig(() => {
+// HTML exporters embed only index.js; fail if a build adds another resource.
+function standaloneBundle(): Plugin {
+    return {
+        name: 'standalone-viewer-bundle',
+        apply: 'build',
+        generateBundle(_options, bundle) {
+            const scripts = Object.values(bundle).filter(item => item.type === 'chunk');
+            const entry = scripts[0];
+            if (scripts.length !== 1 || !entry?.isEntry || entry.fileName !== 'assets/index.js' ||
+                entry.imports.length || entry.dynamicImports.length) {
+                throw new Error('The standalone viewer must produce one self-contained assets/index.js.');
+            }
+            for (const item of Object.values(bundle)) {
+                if (item.type === 'asset' && item.fileName !== 'index.html') {
+                    throw new Error(`Unexpected standalone viewer asset: ${item.fileName}`);
+                }
+            }
+        },
+    };
+}
+
+function createViewerConfig(): UserConfig {
     const viteSettings = setupVite();
 
     return {
         plugins: [
             react(),
+            standaloneBundle(),
         ],
         resolve: {
             alias: [
@@ -33,15 +55,18 @@ export default defineConfig(() => {
             ],
         },
         build: {
-            rollupOptions: {
+            outDir: 'dist/json',
+            rolldownOptions: {
                 output: {
-                    entryFileNames: `assets/[name].js`,
-                    chunkFileNames: `assets/[name].js`,
-                    assetFileNames: `assets/[name].[ext]`,
-                    inlineDynamicImports: true,
-                    format: 'iife' as const,
+                    entryFileNames: 'assets/index.js',
+                    chunkFileNames: 'assets/[name].js',
+                    assetFileNames: 'assets/[name].[ext]',
+                    codeSplitting: false,
+                    format: 'iife',
                 },
-            }
+            },
         },
     };
-});
+}
+
+export default defineConfig(() => createViewerConfig());

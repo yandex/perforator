@@ -61,7 +61,8 @@ def main():
     with tarfile.open(os.path.join(args.bindir, 'output.tar'), 'w') as tar:
         tar.add(os.path.join(app, 'dist'), arcname='dist')
 
-    shutil.copyfile(os.path.join(ui, 'viewer', 'dist', 'assets', 'index.js'), os.path.join(args.bindir, 'viewer.js'))
+    shutil.copyfile(os.path.join(ui, 'viewer', 'dist', 'json', 'assets', 'index.js'),
+                    os.path.join(args.bindir, 'viewer.js'))
 
 if __name__ == '__main__':
     main()

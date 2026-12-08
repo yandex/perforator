@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "nots:build": "vite build",
+    "build": "tsc && vite build --mode json",
+    "nots:build": "vite build --mode json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"**/*.{ts,tsx}\" --report-unused-disable-directives",
     "lint:css": "stylelint src/**/*.css",
@@ -26,7 +26,7 @@
     "@gravity-ui/i18n": "1.8.0",
     "@gravity-ui/icons": "2.18.0",
     "@gravity-ui/uikit": "7.36.1",
-    "@perforator/flamegraph": "file:../packages/flamegraph",
+    "@perforator/flamegraph": "workspace:../packages/flamegraph",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "6.22.3"

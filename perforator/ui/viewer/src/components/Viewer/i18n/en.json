@@ -1,0 +1,16 @@
+{
+    "processing": "Processing pprof…",
+    "processingPrevious": "Processing pprof… Showing the previous render.",
+    "cancelledPrevious": "Local rendering cancelled. Showing the previous render.",
+    "cancelled": "Local rendering cancelled.",
+    "previousRender": "Showing the previous render.",
+    "downloadPprof": "Download pprof",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "renderError": "Could not render locally",
+    "resetOptions": "Reset render options",
+    "loadError": "Could not load profile",
+    "noProfile": "No embedded profile",
+    "generateProfile": "Generate a standalone HTML profile with Perforator to view it here.",
+    "downloadHint": " Download the embedded pprof to inspect it with another profile tool."
+}
