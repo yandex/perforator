@@ -13011,6 +13011,11 @@ github.com/klauspost/pgzip
 # github.com/klauspost/reedsolomon v1.10.1-0.20220820100202-797d62e03058
 ## explicit; go 1.15
 github.com/klauspost/reedsolomon
+# github.com/kljensen/snowball v0.10.0
+## explicit; go 1.19
+github.com/kljensen/snowball/romance
+github.com/kljensen/snowball/russian
+github.com/kljensen/snowball/snowballword
 # github.com/knadh/koanf/maps v0.1.2
 ## explicit; go 1.18
 github.com/knadh/koanf/maps

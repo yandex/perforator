@@ -667,6 +667,7 @@ require (
 	github.com/klauspost/compress v1.19.0
 	github.com/klauspost/cpuid/v2 v2.3.0
 	github.com/klauspost/reedsolomon v1.10.1-0.20220820100202-797d62e03058
+	github.com/kljensen/snowball v0.10.0
 	github.com/kolesa-team/go-webp v1.0.5
 	github.com/kolide/osquery-go v0.0.0-20190113061206-be0a8de4cf1d
 	github.com/kr/pretty v0.3.1
