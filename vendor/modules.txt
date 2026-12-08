@@ -19238,7 +19238,7 @@ github.com/ydb-platform/ydb-go-sdk-zap/internal/cmd/bench
 ## explicit; go 1.22.5
 github.com/ydb-platform/ydb-go-sdk-zerolog
 github.com/ydb-platform/ydb-go-sdk-zerolog/internal/cmd/bench
-# github.com/ydb-platform/ydb-go-sdk/v3 v3.158.15
+# github.com/ydb-platform/ydb-go-sdk/v3 v3.159.0
 ## explicit; go 1.24.0
 github.com/ydb-platform/ydb-go-sdk/v3
 github.com/ydb-platform/ydb-go-sdk/v3/balancers
@@ -19302,11 +19302,11 @@ github.com/ydb-platform/ydb-go-sdk/v3/internal/query/options
 github.com/ydb-platform/ydb-go-sdk/v3/internal/query/result
 github.com/ydb-platform/ydb-go-sdk/v3/internal/query/scanner
 github.com/ydb-platform/ydb-go-sdk/v3/internal/query/test
+github.com/ydb-platform/ydb-go-sdk/v3/internal/querytimestamp
 github.com/ydb-platform/ydb-go-sdk/v3/internal/ratelimiter
 github.com/ydb-platform/ydb-go-sdk/v3/internal/ratelimiter/config
 github.com/ydb-platform/ydb-go-sdk/v3/internal/ratelimiter/errors
 github.com/ydb-platform/ydb-go-sdk/v3/internal/ratelimiter/gtrace
-github.com/ydb-platform/ydb-go-sdk/v3/internal/repeater
 github.com/ydb-platform/ydb-go-sdk/v3/internal/retry/gtrace
 github.com/ydb-platform/ydb-go-sdk/v3/internal/safe
 github.com/ydb-platform/ydb-go-sdk/v3/internal/scanner
