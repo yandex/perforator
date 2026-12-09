@@ -987,7 +987,7 @@ require (
 	github.com/xitongsys/parquet-go v1.6.2
 	github.com/xlab/treeprint v1.2.0
 	github.com/xuri/excelize/v2 v2.10.0
-	github.com/yandex-cloud/go-genproto v0.121.0
+	github.com/yandex-cloud/go-genproto v0.130.0
 	github.com/yandex-cloud/go-sdk v0.35.0
 	github.com/yandex-cloud/go-sdk/services/marketplace/stacklandlicenseapi v0.0.20
 	github.com/yandex-cloud/go-sdk/v2 v2.94.0
