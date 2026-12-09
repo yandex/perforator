@@ -13,7 +13,6 @@ import { PageLayoutAside } from '@gravity-ui/navigation';
 import PerforatorLogo from 'src/assets/perforator.svg?raw';
 import { Link } from 'src/components/Link/Link';
 import { Tutorials } from 'src/components/Tutorials/Tutorials';
-import { LocalStorageKey } from 'src/const/localStorage';
 import { routes } from 'src/const/routes';
 import { uiFactory } from 'src/factory';
 
@@ -30,23 +29,21 @@ interface MenuLink {
     link: string;
 }
 
-const isClusterTopEnabled = Boolean(localStorage.getItem(LocalStorageKey.ClusterTop));
-
 const menuLinks: MenuLink[] = [
     {
         title: i18n('profiles'),
         icon: BarsDescendingAlignLeftIcon,
         link: generatePath(routes.home),
     },
-    ...(isClusterTopEnabled ? [{
-        title: i18n('clusterTop'),
-        icon: ServerIcon,
-        link: generatePath(routes.clusterTop),
-    }] : []),
     {
         title: i18n('history'),
         icon: ClockArrowRotateLeftIcon,
         link: generatePath(routes.tasks),
+    },
+    {
+        title: i18n('clusterTop'),
+        icon: ServerIcon,
+        link: generatePath(routes.clusterTop),
     },
     {
         title: i18n('diff'),
