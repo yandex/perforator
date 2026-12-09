@@ -2,17 +2,14 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v2.19.0)
+VERSION(v2.27.0)
 
 SRCS(
     apierror.go
 )
 
-GO_TEST_SRCS(apierror_test.go)
-
 END()
 
 RECURSE(
-    gotest
     internal
 )

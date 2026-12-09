@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.45.0)
+VERSION(v1.47.0)
 
 SRCS(
     gen.go
@@ -17,6 +17,7 @@ END()
 RECURSE(
     aggregate
     attrnorm
+    finish
     observ
     reservoir
     x

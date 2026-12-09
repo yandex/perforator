@@ -36,10 +36,16 @@ import (
 	gtransport "google.golang.org/api/transport/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 )
 
 var cidGen = newClientIDGenerator()
+
+const (
+	routedKeepaliveTime    = 2 * time.Second
+	routedKeepaliveTimeout = 20 * time.Second
+)
 
 type clientIDGenerator struct {
 	mu  sync.Mutex
@@ -93,6 +99,7 @@ type sessionClient struct {
 	disableRouteToLeader bool
 
 	connPool             gtransport.ConnPool
+	dynamicPool          *dynamicChannelPool
 	database             string
 	id                   string
 	userAgent            string
@@ -105,6 +112,13 @@ type sessionClient struct {
 	otConfig             *openTelemetryConfig
 	metricsTracerFactory *builtinMetricsTracerFactory
 	channelIDMap         map[*grpc.ClientConn]uint64
+
+	// baseClientOpts holds the client options used for creating endpoint-specific
+	// gRPC connections in location-aware routing.
+	baseClientOpts []option.ClientOption
+	// endpointAuthority preserves the default endpoint authority for routed
+	// endpoint clients so TLS/SNI continues to use the original host identity.
+	endpointAuthority string
 
 	// These fields are for request-id propagation.
 	nthClient int
@@ -165,7 +179,7 @@ func (sc *sessionClient) createSession(ctx context.Context) (*session, error) {
 	sid, err := client.CreateSession(contextWithOutgoingMetadata(ctx, sc.md, sc.disableRouteToLeader), &sppb.CreateSessionRequest{
 		Database: sc.database,
 		Session:  &sppb.Session{Labels: sc.sessionLabels, CreatorRole: sc.databaseRole},
-	}, gax.WithGRPCOptions(grpc.Header(&md)))
+	}, gfeLatencyHeaderOptions(&md, true, sc.otConfig)...)
 
 	if getGFELatencyMetricsFlag() && md != nil {
 		_, instance, database, err := parseDatabaseName(sc.database)
@@ -205,6 +219,7 @@ func (sc *sessionClient) executeCreateMultiplexedSession(ctx context.Context, cl
 	if closed {
 		err := spannerErrorf(codes.Canceled, "Session client closed")
 		trace.TracePrintf(ctx, nil, "Session client closed while creating a multiplexed session: %v", err)
+		consumer.sessionCreationFailed(ctx, err)
 		return
 	}
 	if ctx.Err() != nil {
@@ -217,7 +232,7 @@ func (sc *sessionClient) executeCreateMultiplexedSession(ctx context.Context, cl
 		Database: sc.database,
 		// Multiplexed sessions do not support labels.
 		Session: &sppb.Session{CreatorRole: sc.databaseRole, Multiplexed: true},
-	}, gax.WithGRPCOptions(grpc.Header(&mdForGFELatency)))
+	}, gfeLatencyHeaderOptions(&mdForGFELatency, true, sc.otConfig)...)
 
 	if getGFELatencyMetricsFlag() && mdForGFELatency != nil {
 		_, instance, database, err := parseDatabaseName(sc.database)
@@ -266,10 +281,19 @@ func (sc *sessionClient) sessionWithID(id string) (*session, error) {
 // session. Using the same channel for all gRPC calls for a session ensures the
 // optimal usage of server side caches.
 func (sc *sessionClient) nextClient() (spannerClient, error) {
+	if sc.dynamicPool != nil {
+		entry, err := sc.dynamicPool.pick(context.Background())
+		if err != nil {
+			return nil, err
+		}
+		return entry.client, nil
+	}
 	var clientOpt option.ClientOption
 	var channelID uint64
 	if _, ok := sc.connPool.(*gmeWrapper); ok {
 		// Pass GCPMultiEndpoint as a pool.
+		clientOpt = gtransport.WithConnPool(sc.connPool)
+	} else if _, ok := sc.connPool.(*fallbackWrapper); ok {
 		clientOpt = gtransport.WithConnPool(sc.connPool)
 	} else {
 		// Pick a grpc.ClientConn from a regular pool.
@@ -296,6 +320,26 @@ func (sc *sessionClient) nextClient() (spannerClient, error) {
 	}
 
 	return client, nil
+}
+
+// createEndpointClient creates a new spannerClient for a specific server endpoint
+// address. This is used by the location-aware routing feature to create direct
+// connections to Spanner servers.
+func (sc *sessionClient) createEndpointClient(ctx context.Context, address string) (spannerClient, error) {
+	opts := make([]option.ClientOption, len(sc.baseClientOpts))
+	copy(opts, sc.baseClientOpts)
+	if sc.endpointAuthority != "" {
+		opts = append(opts, option.WithGRPCDialOption(grpc.WithAuthority(sc.endpointAuthority)))
+	}
+	opts = append(opts, option.WithEndpoint(address))
+	// Routed endpoint clients should keep a single connection per endpoint so
+	// bypass traffic does not fan out into the parent's broader pool sizing.
+	opts = append(opts, option.WithGRPCConnectionPool(1))
+	opts = append(opts, option.WithGRPCDialOption(grpc.WithKeepaliveParams(keepalive.ClientParameters{
+		Time:    routedKeepaliveTime,
+		Timeout: routedKeepaliveTimeout,
+	})))
+	return newGRPCSpannerClient(ctx, sc, 0, opts...)
 }
 
 // mergeCallOptions merges two CallOptions into one and the first argument has

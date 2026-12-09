@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.46.0)
+VERSION(v1.47.0)
 
 SRCS(
     baggage.go
@@ -30,4 +30,5 @@ END()
 
 RECURSE(
     gotest
+    internal
 )

@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.57.0)
+VERSION(v0.58.0)
 
 SRCS(
     buffer.go
@@ -20,6 +20,7 @@ SRCS(
     keys.go
     mac.go
     messages.go
+    mldsa.go
     mlkem.go
     mux.go
     server.go
@@ -45,11 +46,13 @@ GO_TEST_SRCS(
     keys_test.go
     mempipe_test.go
     messages_test.go
+    mldsa_test.go
     mux_test.go
     server_multi_auth_test.go
     server_test.go
     session_test.go
     ssh_gss_test.go
+    ssh_test.go
     tcpip_test.go
     testdata_test.go
     transport_test.go

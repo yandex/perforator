@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.61.3)
+VERSION(v1.62.3)
 
 SRCS(
     acl.go
@@ -30,6 +30,8 @@ SRCS(
     reader.go
     storage.go
     trace.go
+    tracked_features.go
+    tracker.go
     writer.go
 )
 
@@ -57,8 +59,10 @@ GO_TEST_SRCS(
     post_policy_v4_test.go
     reader_test.go
     retry_conformance_test.go
+    retry_context_test.go
     storage_test.go
     trace_test.go
+    tracker_test.go
     writer_test.go
 )
 

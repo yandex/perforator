@@ -97,9 +97,7 @@ func (sh *sessionHandle) recycle() {
 	sh.client = nil
 	sh.mu.Unlock()
 	if p != nil {
-		p.mu.Lock()
-		p.decNumMultiplexedInUseLocked(context.Background())
-		p.mu.Unlock()
+		p.decNumMultiplexedInUse(context.Background())
 	}
 }
 
@@ -224,9 +222,11 @@ var DefaultSessionPoolConfig = SessionPoolConfig{
 	MultiplexSessionCheckInterval: 10 * time.Minute,
 }
 
-type muxSessionCreateRequest struct {
-	ctx   context.Context
-	force bool
+type multiplexedSessionCreation struct {
+	done   chan struct{}
+	cancel context.CancelFunc
+	once   sync.Once
+	err    error
 }
 
 // sessionManager manages multiplexed sessions for a database.
@@ -235,12 +235,14 @@ type sessionManager struct {
 	valid bool
 	sc    *sessionClient
 
-	multiplexSessionClientCounter   int
-	clientPool                      []spannerClient
-	multiplexedSession              *session
-	multiplexedSessionReq           chan muxSessionCreateRequest
-	mayGetMultiplexedSession        chan bool
-	multiplexedSessionCreationError error
+	multiplexSessionClientCounter int
+	clientPool                    []spannerClient
+	multiplexedSession            *session
+	multiplexedSessionCreation    *multiplexedSessionCreation
+
+	// locationAwareState is set when the experimental location API is enabled.
+	// It owns the shared routing, lifecycle, and cooldown state for the client.
+	locationAwareState *locationAwareState
 
 	// SessionPoolConfig is kept for backward compatibility.
 	SessionPoolConfig
@@ -253,20 +255,19 @@ type sessionManager struct {
 }
 
 // newSessionManager creates a new sessionManager for multiplexed sessions.
-func newSessionManager(sc *sessionClient, config SessionPoolConfig) (*sessionManager, error) {
+func newSessionManager(sc *sessionClient, config SessionPoolConfig, locationAwareState *locationAwareState) (*sessionManager, error) {
 	if config.MultiplexSessionCheckInterval == 0 {
 		config.MultiplexSessionCheckInterval = 10 * time.Minute
 	}
 
 	sm := &sessionManager{
-		sc:                       sc,
-		valid:                    true,
-		mayGetMultiplexedSession: make(chan bool),
-		multiplexedSessionReq:    make(chan muxSessionCreateRequest),
-		SessionPoolConfig:        config,
-		rand:                     rand.New(rand.NewSource(time.Now().UnixNano())),
-		otConfig:                 sc.otConfig,
-		done:                     make(chan struct{}),
+		sc:                 sc,
+		valid:              true,
+		locationAwareState: locationAwareState,
+		SessionPoolConfig:  config,
+		rand:               rand.New(rand.NewSource(time.Now().UnixNano())),
+		otConfig:           sc.otConfig,
+		done:               make(chan struct{}),
 	}
 
 	_, instance, database, err := parseDatabaseName(sc.database)
@@ -284,21 +285,9 @@ func newSessionManager(sc *sessionClient, config SessionPoolConfig) (*sessionMan
 	}
 	sm.tagMap = tag.FromContext(ctx)
 
-	// Start the multiplexed session creation goroutine
-	go sm.createMultiplexedSession()
-
-	// Create the initial multiplexed session
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	sm.multiplexedSessionReq <- muxSessionCreateRequest{force: true, ctx: ctx}
-	go func() {
-		select {
-		case <-ctx.Done():
-			cancel()
-			return
-		case <-sm.mayGetMultiplexedSession:
-			cancel()
-		}
-	}()
+	sm.mu.Lock()
+	sm.ensureMultiplexedSessionCreationLocked(true)
+	sm.mu.Unlock()
 
 	// Start the multiplexed session refresh worker
 	go sm.multiplexSessionWorker()
@@ -338,73 +327,75 @@ func (p *sessionManager) recordOTStat(ctx context.Context, m metric.Int64Counter
 	}
 }
 
-func (p *sessionManager) createMultiplexedSession() {
-	for c := range p.multiplexedSessionReq {
+func (p *sessionManager) ensureMultiplexedSessionCreationLocked(force bool) *multiplexedSessionCreation {
+	if p.multiplexedSessionCreation != nil {
+		return p.multiplexedSessionCreation
+	}
+	if !force && p.multiplexedSession != nil {
+		return nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	creation := &multiplexedSessionCreation{
+		done:   make(chan struct{}),
+		cancel: cancel,
+	}
+	p.multiplexedSessionCreation = creation
+	go p.runMultiplexedSessionCreation(ctx, creation)
+	return creation
+}
+
+func (p *sessionManager) runMultiplexedSessionCreation(ctx context.Context, creation *multiplexedSessionCreation) {
+	defer creation.cancel()
+
+	p.mu.Lock()
+	p.sc.mu.Lock()
+	client, err := p.sc.nextClient()
+	p.sc.mu.Unlock()
+	p.mu.Unlock()
+	if err != nil {
+		p.finishMultiplexedSessionCreation(creation, nil, err)
+		return
+	}
+
+	p.sc.executeCreateMultiplexedSession(ctx, client, p.sc.md, &multiplexedSessionCreationConsumer{
+		manager:  p,
+		creation: creation,
+	})
+}
+
+func (p *sessionManager) finishMultiplexedSessionCreation(creation *multiplexedSessionCreation, s *session, err error) {
+	creation.once.Do(func() {
 		p.mu.Lock()
-		sess := p.multiplexedSession
-		p.mu.Unlock()
-		if c.force || sess == nil {
-			p.mu.Lock()
-			p.sc.mu.Lock()
-			client, err := p.sc.nextClient()
-			p.sc.mu.Unlock()
-			p.mu.Unlock()
-			if err != nil {
-				p.mu.Lock()
-				p.multiplexedSessionCreationError = err
-				p.mu.Unlock()
-				select {
-				case p.mayGetMultiplexedSession <- true:
-				case <-c.ctx.Done():
+		if p.multiplexedSessionCreation == creation {
+			p.multiplexedSessionCreation = nil
+			if p.valid && s != nil {
+				s.sm = p
+				p.multiplexedSession = s
+				if p.sc.dynamicPool != nil {
+					p.sc.dynamicPool.setPrimeSession(s.id)
 				}
-				continue
+				p.recordStat(context.Background(), OpenSessionCount, int64(1), tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
+				p.recordStat(context.Background(), SessionsCount, 1, tagNumSessions, tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
 			}
-			p.sc.executeCreateMultiplexedSession(c.ctx, client, p.sc.md, p)
-			continue
 		}
-		select {
-		case p.mayGetMultiplexedSession <- true:
-		case <-c.ctx.Done():
-			return
-		}
-	}
+		p.mu.Unlock()
+
+		creation.err = err
+		close(creation.done)
+	})
 }
 
-// sessionReady is called when a session has been created and is ready for use.
-func (p *sessionManager) sessionReady(ctx context.Context, s *session) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	s.sm = p
-	p.multiplexedSession = s
-	p.multiplexedSessionCreationError = nil
-	p.recordStat(context.Background(), OpenSessionCount, int64(1), tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
-	p.recordStat(context.Background(), SessionsCount, 1, tagNumSessions, tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
-	select {
-	case p.mayGetMultiplexedSession <- true:
-	case <-ctx.Done():
-	}
+type multiplexedSessionCreationConsumer struct {
+	manager  *sessionManager
+	creation *multiplexedSessionCreation
 }
 
-// sessionCreationFailed is called when session creation fails.
-func (p *sessionManager) sessionCreationFailed(ctx context.Context, err error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.multiplexedSession != nil {
-		p.multiplexedSessionCreationError = nil
-		select {
-		case p.mayGetMultiplexedSession <- true:
-		case <-ctx.Done():
-			return
-		}
-		return
-	}
-	p.recordStat(context.Background(), OpenSessionCount, int64(0), tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
-	p.multiplexedSessionCreationError = err
-	select {
-	case p.mayGetMultiplexedSession <- true:
-	case <-ctx.Done():
-		return
-	}
+func (c *multiplexedSessionCreationConsumer) sessionReady(_ context.Context, s *session) {
+	c.manager.finishMultiplexedSessionCreation(c.creation, s, nil)
+}
+
+func (c *multiplexedSessionCreationConsumer) sessionCreationFailed(_ context.Context, err error) {
+	c.manager.finishMultiplexedSessionCreation(c.creation, nil, err)
 }
 
 // isValid checks if the session pool is still valid.
@@ -434,41 +425,74 @@ func (p *sessionManager) close(ctx context.Context) {
 			logf(p.sc.logger, "Failed to unregister callback from the OpenTelemetry meter, error : %v", err)
 		}
 	}
-	p.mu.Unlock()
 	p.once.Do(func() { close(p.done) })
-	close(p.multiplexedSessionReq)
+	creation := p.multiplexedSessionCreation
+	p.multiplexedSessionCreation = nil
+	p.mu.Unlock()
+	if creation != nil {
+		creation.cancel()
+		p.finishMultiplexedSessionCreation(creation, nil, errInvalidSession)
+	}
 }
 
 // errInvalidSession is the error for using an invalid session.
 var errInvalidSession = spannerErrorf(codes.InvalidArgument, "invalid session")
 
-// newSessionHandle creates a new session handle for the given session.
-func (p *sessionManager) newSessionHandle(s *session) (sh *sessionHandle) {
-	sh = &sessionHandle{session: s}
-	p.mu.Lock()
-	sh.client = p.getRoundRobinClient()
-	p.mu.Unlock()
-	return sh
+// newSessionHandleLocked creates a new session handle for the given session.
+// The caller must hold p.mu.
+func (p *sessionManager) newSessionHandleLocked(ctx context.Context, s *session) (*sessionHandle, error) {
+	sh := &sessionHandle{session: s}
+	if p.sc.dynamicPool != nil && p.locationAwareState == nil {
+		entry, err := p.sc.dynamicPool.pick(ctx)
+		if err != nil {
+			return nil, err
+		}
+		sh.client = newDCPResolvingSpannerClient(p.sc.dynamicPool, entry)
+		return sh, nil
+	}
+	client, idx := p.getRoundRobinClientLocked()
+	if p.locationAwareState != nil && p.locationAwareState.endpointCache != nil {
+		client = newIndexedLocationAwareSpannerClient(p.locationAwareState, idx)
+	}
+	sh.client = client
+	return sh, nil
 }
 
-func (p *sessionManager) getRoundRobinClient() spannerClient {
-	p.sc.mu.Lock()
-	defer func() {
-		p.multiplexSessionClientCounter++
-		p.sc.mu.Unlock()
-	}()
+func (p *sessionManager) getRoundRobinClientLocked() (spannerClient, int) {
 	if len(p.clientPool) == 0 {
+		p.sc.mu.Lock()
 		p.clientPool = make([]spannerClient, p.sc.connPool.Num())
 		for i := 0; i < p.sc.connPool.Num(); i++ {
 			c, err := p.sc.nextClient()
 			if err != nil {
-				return nil
+				p.sc.mu.Unlock()
+				return nil, -1
 			}
 			p.clientPool[i] = c
 		}
+		p.sc.mu.Unlock()
+		if p.locationAwareState != nil {
+			p.locationAwareState.clientPool = p.clientPool
+		}
 	}
-	p.multiplexSessionClientCounter = p.multiplexSessionClientCounter % len(p.clientPool)
-	return p.clientPool[p.multiplexSessionClientCounter]
+	idx := p.multiplexSessionClientCounter % len(p.clientPool)
+	p.multiplexSessionClientCounter++
+	return p.clientPool[idx], idx
+}
+
+func (p *sessionManager) setLocationAwareState(router *locationRouter, cooldowns *endpointOverloadCooldownTracker) {
+	if p == nil {
+		return
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	var endpointCache channelEndpointCache
+	if router != nil {
+		endpointCache = router.endpointCache
+	}
+	p.locationAwareState = newLocationAwareState(p.clientPool, router, endpointCache, cooldowns)
 }
 
 // errGetSessionTimeout returns error for context timeout during session acquisition.
@@ -487,6 +511,7 @@ func (p *sessionManager) takeMultiplexed(ctx context.Context) (*sessionHandle, e
 	trace.TracePrintf(ctx, nil, "Acquiring a multiplexed session")
 	for {
 		var s *session
+		var creation *multiplexedSessionCreation
 		p.mu.Lock()
 		if !p.valid {
 			p.mu.Unlock()
@@ -496,13 +521,17 @@ func (p *sessionManager) takeMultiplexed(ctx context.Context) (*sessionHandle, e
 			s = p.multiplexedSession
 			trace.TracePrintf(ctx, map[string]interface{}{"sessionID": s.getID()},
 				"Acquired multiplexed session")
+			sh, err := p.newSessionHandleLocked(ctx, s)
+			if err != nil {
+				p.mu.Unlock()
+				return nil, err
+			}
 			p.mu.Unlock()
 			p.incNumMultiplexedInUse(ctx)
-			return p.newSessionHandle(s), nil
+			return sh, nil
 		}
-		mayGetSession := p.mayGetMultiplexedSession
+		creation = p.ensureMultiplexedSessionCreationLocked(false)
 		p.mu.Unlock()
-		p.multiplexedSessionReq <- muxSessionCreateRequest{force: false, ctx: ctx}
 		select {
 		case <-ctx.Done():
 			trace.TracePrintf(ctx, nil, "Context done waiting for multiplexed session")
@@ -511,15 +540,11 @@ func (p *sessionManager) takeMultiplexed(ctx context.Context) (*sessionHandle, e
 				p.recordOTStat(ctx, p.otConfig.getSessionTimeoutsCount, 1, recordOTStatOption{attr: p.otConfig.attributeMapWithMultiplexed})
 			}
 			return nil, p.errGetSessionTimeout(ctx)
-		case <-mayGetSession:
-			p.mu.Lock()
-			if p.multiplexedSessionCreationError != nil {
-				trace.TracePrintf(ctx, nil, "Error creating multiplexed session: %v", p.multiplexedSessionCreationError)
-				err := p.multiplexedSessionCreationError
-				p.mu.Unlock()
-				return nil, err
+		case <-creation.done:
+			if creation.err != nil {
+				trace.TracePrintf(ctx, nil, "Error creating multiplexed session: %v", creation.err)
+				return nil, creation.err
 			}
-			p.mu.Unlock()
 		}
 	}
 }
@@ -531,7 +556,7 @@ func (p *sessionManager) incNumMultiplexedInUse(ctx context.Context) {
 	}
 }
 
-func (p *sessionManager) decNumMultiplexedInUseLocked(ctx context.Context) {
+func (p *sessionManager) decNumMultiplexedInUse(ctx context.Context) {
 	p.recordStat(ctx, ReleasedSessionsCount, 1, tag.Tag{Key: tagKeyIsMultiplexed, Value: "true"})
 	if p.otConfig != nil {
 		p.recordOTStat(ctx, p.otConfig.releasedSessionsCount, 1, recordOTStatOption{attr: p.otConfig.attributeMapWithMultiplexed})
@@ -554,19 +579,26 @@ func (p *sessionManager) multiplexSessionWorker() {
 		}
 		p.mu.Unlock()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		if createTime.Add(multiplexSessionRefreshInterval).Before(time.Now()) {
 			// Multiplexed session is idle for more than 7 days, replace it.
-			p.multiplexedSessionReq <- muxSessionCreateRequest{force: true, ctx: ctx}
+			p.mu.Lock()
+			creation := p.ensureMultiplexedSessionCreationLocked(true)
+			p.mu.Unlock()
 			// wait for the new multiplexed session to be created.
 			select {
-			case <-p.mayGetMultiplexedSession:
+			case <-creation.done:
 			case <-p.done:
-				cancel()
 				return
 			}
 		}
-		cancel()
+
+		p.mu.Lock()
+		locationAwareState := p.locationAwareState
+		p.mu.Unlock()
+		if locationAwareState != nil && locationAwareState.endpointCooldowns != nil {
+			cooldowns := locationAwareState.endpointCooldowns
+			cooldowns.pruneStaleEntries(2 * cooldowns.resetAfter)
+		}
 
 		// Sleep for a while to avoid burning CPU.
 		select {

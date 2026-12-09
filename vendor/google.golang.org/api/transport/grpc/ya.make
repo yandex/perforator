@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.272.0)
+VERSION(v0.304.0)
 
 GO_SKIP_TESTS(
     TestLogDirectPathMisconfigAttrempDirectPathNotSet

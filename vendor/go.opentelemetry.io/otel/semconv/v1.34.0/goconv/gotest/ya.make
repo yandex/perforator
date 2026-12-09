@@ -1,0 +1,10 @@
+GO_TEST_FOR(vendor/go.opentelemetry.io/otel/semconv/v1.34.0/goconv)
+
+LICENSE(
+    Apache-2.0 AND
+    BSD-3-Clause
+)
+
+VERSION(v1.47.0)
+
+END()

@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.49.0)
+VERSION(v0.51.0)
 
 SRCS(
     assignedaddress.go
@@ -16,7 +16,6 @@ SRCS(
     recv.go
     toonew.go
     types.go
-    varkind.go
     zerovalue.go
 )
 

@@ -2,7 +2,7 @@ GO_TEST_FOR(vendor/golang.org/x/sys/unix)
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.48.0)
+VERSION(v0.49.0)
 
 DATA(
     arcadia/vendor/golang.org/x/sys/unix

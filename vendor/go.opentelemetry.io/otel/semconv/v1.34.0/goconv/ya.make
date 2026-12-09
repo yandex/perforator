@@ -5,10 +5,16 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.46.0)
+VERSION(v1.47.0)
+
+ALL_GO_TEST_SRCS()
 
 SRCS(
     metric.go
 )
 
 END()
+
+RECURSE(
+    gotest
+)

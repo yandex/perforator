@@ -2,14 +2,14 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.42.0)
+VERSION(v0.43.0)
 
 SRCS(
     bidi.go
     bracket.go
     core.go
     prop.go
-    tables15.0.0.go
+    tables17.0.0.go
     trieval.go
 )
 

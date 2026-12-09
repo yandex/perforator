@@ -16,24 +16,24 @@ require (
 	cloud.google.com/go v0.123.0
 	cloud.google.com/go/accessapproval v1.8.8
 	cloud.google.com/go/accesscontextmanager v1.9.7
-	cloud.google.com/go/aiplatform v1.120.0
+	cloud.google.com/go/aiplatform v1.127.0
 	cloud.google.com/go/analytics v0.30.1
 	cloud.google.com/go/apigateway v1.7.7
 	cloud.google.com/go/apigeeconnect v1.7.7
 	cloud.google.com/go/apigeeregistry v0.10.0
 	cloud.google.com/go/apikeys v0.6.0
-	cloud.google.com/go/appengine v1.9.7
+	cloud.google.com/go/appengine v1.16.0
 	cloud.google.com/go/area120 v0.10.0
 	cloud.google.com/go/artifactregistry v1.20.0
 	cloud.google.com/go/asset v1.22.1
 	cloud.google.com/go/assuredworkloads v1.13.0
-	cloud.google.com/go/auth v0.18.2
-	cloud.google.com/go/auth/oauth2adapt v0.2.8
+	cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a
+	cloud.google.com/go/auth/oauth2adapt v0.3.0
 	cloud.google.com/go/automl v1.15.0
 	cloud.google.com/go/baremetalsolution v1.4.0
 	cloud.google.com/go/batch v1.14.0
 	cloud.google.com/go/beyondcorp v1.2.0
-	cloud.google.com/go/bigquery v1.74.0
+	cloud.google.com/go/bigquery v1.85.0
 	cloud.google.com/go/bigtable v1.42.0
 	cloud.google.com/go/billing v1.21.0
 	cloud.google.com/go/binaryauthorization v1.10.0
@@ -41,28 +41,28 @@ require (
 	cloud.google.com/go/channel v1.21.0
 	cloud.google.com/go/cloudbuild v1.25.0
 	cloud.google.com/go/clouddms v1.8.8
-	cloud.google.com/go/cloudtasks v1.13.7
+	cloud.google.com/go/cloudtasks v1.20.0
 	cloud.google.com/go/compute v1.54.0
-	cloud.google.com/go/compute/metadata v0.9.0
+	cloud.google.com/go/compute/metadata v0.10.0
 	cloud.google.com/go/contactcenterinsights v1.17.4
-	cloud.google.com/go/container v1.46.0
-	cloud.google.com/go/containeranalysis v0.14.2
-	cloud.google.com/go/datacatalog v1.26.1
-	cloud.google.com/go/dataflow v0.11.1
+	cloud.google.com/go/container v1.55.0
+	cloud.google.com/go/containeranalysis v0.20.0
+	cloud.google.com/go/datacatalog v1.32.0
+	cloud.google.com/go/dataflow v0.17.0
 	cloud.google.com/go/dataform v0.13.0
 	cloud.google.com/go/datafusion v1.8.7
 	cloud.google.com/go/datalabeling v0.9.7
 	cloud.google.com/go/dataplex v1.28.0
 	cloud.google.com/go/dataproc v1.12.0
-	cloud.google.com/go/dataproc/v2 v2.16.0
+	cloud.google.com/go/dataproc/v2 v2.26.0
 	cloud.google.com/go/dataqna v0.9.8
 	cloud.google.com/go/datastore v1.22.0
 	cloud.google.com/go/datastream v1.15.1
 	cloud.google.com/go/deploy v1.27.3
 	cloud.google.com/go/dialogflow v1.76.0
 	cloud.google.com/go/dlp v1.28.0
-	cloud.google.com/go/documentai v1.42.0
-	cloud.google.com/go/domains v0.10.7
+	cloud.google.com/go/documentai v1.50.0
+	cloud.google.com/go/domains v0.17.0
 	cloud.google.com/go/edgecontainer v1.4.4
 	cloud.google.com/go/errorreporting v0.4.0
 	cloud.google.com/go/essentialcontacts v1.7.7
@@ -75,23 +75,23 @@ require (
 	cloud.google.com/go/gkeconnect v0.12.5
 	cloud.google.com/go/gkehub v0.16.0
 	cloud.google.com/go/gkemulticloud v1.6.0
-	cloud.google.com/go/grafeas v0.3.16
+	cloud.google.com/go/grafeas v0.5.0
 	cloud.google.com/go/gsuiteaddons v1.7.8
-	cloud.google.com/go/iam v1.5.3
+	cloud.google.com/go/iam v1.14.0
 	cloud.google.com/go/iap v1.11.3
 	cloud.google.com/go/ids v1.5.7
 	cloud.google.com/go/iot v1.8.7
 	cloud.google.com/go/kms v1.26.0
-	cloud.google.com/go/language v1.14.6
+	cloud.google.com/go/language v1.19.0
 	cloud.google.com/go/lifesciences v0.10.7
-	cloud.google.com/go/logging v1.13.2
-	cloud.google.com/go/longrunning v0.8.0
+	cloud.google.com/go/logging v1.20.0
+	cloud.google.com/go/longrunning v1.3.0
 	cloud.google.com/go/managedidentities v1.7.7
 	cloud.google.com/go/maps v1.29.0
 	cloud.google.com/go/mediatranslation v0.9.7
 	cloud.google.com/go/memcache v1.11.7
 	cloud.google.com/go/metastore v1.14.8
-	cloud.google.com/go/monitoring v1.24.3
+	cloud.google.com/go/monitoring v1.30.0
 	cloud.google.com/go/networkconnectivity v1.21.0
 	cloud.google.com/go/networkmanagement v1.23.0
 	cloud.google.com/go/networksecurity v0.11.0
@@ -110,7 +110,7 @@ require (
 	cloud.google.com/go/recaptchaenterprise v1.3.1
 	cloud.google.com/go/recaptchaenterprise/v2 v2.21.0
 	cloud.google.com/go/recommendationengine v0.9.7
-	cloud.google.com/go/recommender v1.13.6
+	cloud.google.com/go/recommender v1.20.0
 	cloud.google.com/go/redis v1.18.3
 	cloud.google.com/go/resourcemanager v1.10.7
 	cloud.google.com/go/resourcesettings v1.8.3
@@ -119,23 +119,23 @@ require (
 	cloud.google.com/go/scheduler v1.11.8
 	cloud.google.com/go/secretmanager v1.16.0
 	cloud.google.com/go/security v1.19.2
-	cloud.google.com/go/securitycenter v1.38.1
+	cloud.google.com/go/securitycenter v1.47.0
 	cloud.google.com/go/servicecontrol v1.11.1
-	cloud.google.com/go/servicedirectory v1.12.7
+	cloud.google.com/go/servicedirectory v1.18.0
 	cloud.google.com/go/servicemanagement v1.8.0
 	cloud.google.com/go/serviceusage v1.6.0
 	cloud.google.com/go/shell v1.8.7
-	cloud.google.com/go/spanner v1.88.0
+	cloud.google.com/go/spanner v1.96.1
 	cloud.google.com/go/speech v1.30.0
-	cloud.google.com/go/storage v1.61.3
+	cloud.google.com/go/storage v1.62.3
 	cloud.google.com/go/storagetransfer v1.13.1
 	cloud.google.com/go/talent v1.8.4
 	cloud.google.com/go/texttospeech v1.16.0
 	cloud.google.com/go/tpu v1.8.4
 	cloud.google.com/go/trace v1.11.7
 	cloud.google.com/go/translate v1.12.7
-	cloud.google.com/go/video v1.27.1
-	cloud.google.com/go/videointelligence v1.12.7
+	cloud.google.com/go/video v1.34.0
+	cloud.google.com/go/videointelligence v1.18.0
 	cloud.google.com/go/vision v1.2.0
 	cloud.google.com/go/vision/v2 v2.9.6
 	cloud.google.com/go/vmmigration v1.10.0
@@ -559,7 +559,7 @@ require (
 	github.com/google/tink/go v1.7.0
 	github.com/google/uuid v1.6.0
 	github.com/googleapis/api-linter v1.71.0
-	github.com/googleapis/gax-go/v2 v2.19.0
+	github.com/googleapis/gax-go/v2 v2.27.0
 	github.com/gordonklaus/ineffassign v0.0.0-20230107090616-13ace0543b28
 	github.com/gorilla/csrf v1.7.3
 	github.com/gorilla/css v1.0.1
@@ -1124,7 +1124,7 @@ require (
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0
 	go.opentelemetry.io/contrib/propagators/b3 v1.41.0
 	go.opentelemetry.io/contrib/propagators/jaeger v1.41.0
-	go.opentelemetry.io/otel v1.46.0
+	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/bridge/opencensus v0.45.0
 	go.opentelemetry.io/otel/bridge/opentracing v1.28.0
 	go.opentelemetry.io/otel/exporters/jaeger v1.17.0
@@ -1139,17 +1139,17 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.43.0
 	go.opentelemetry.io/otel/exporters/prometheus v0.63.0
 	go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.17.0
-	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.45.0
+	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.47.0
 	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.41.0
-	go.opentelemetry.io/otel/log v0.19.0
+	go.opentelemetry.io/otel/log v1.47.0
 	go.opentelemetry.io/otel/log/logtest v0.16.0
-	go.opentelemetry.io/otel/metric v1.46.0
-	go.opentelemetry.io/otel/metric/x v0.67.0
-	go.opentelemetry.io/otel/sdk v1.45.0
+	go.opentelemetry.io/otel/metric v1.47.0
+	go.opentelemetry.io/otel/metric/x v0.69.0
+	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/sdk/log v0.19.0
 	go.opentelemetry.io/otel/sdk/log/logtest v0.17.0
-	go.opentelemetry.io/otel/sdk/metric v1.45.0
-	go.opentelemetry.io/otel/trace v1.46.0
+	go.opentelemetry.io/otel/sdk/metric v1.47.0
+	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.0
 	go.starlark.net v0.0.0-20260210143700-b62fd896b91b
 	go.step.sm/cli-utils v0.8.0
@@ -1177,18 +1177,18 @@ require (
 	gocloud.dev v0.46.0
 	gocv.io/x/gocv v0.39.0
 	golang.org/x/arch v0.28.0
-	golang.org/x/crypto v0.57.0
+	golang.org/x/crypto v0.58.0
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
 	golang.org/x/image v0.32.0
-	golang.org/x/mod v0.41.0
-	golang.org/x/net v0.60.0
-	golang.org/x/oauth2 v0.36.0
-	golang.org/x/sync v0.23.0
-	golang.org/x/sys v0.48.0
-	golang.org/x/term v0.46.0
-	golang.org/x/text v0.42.0
-	golang.org/x/time v0.15.0
-	golang.org/x/tools v0.49.0
+	golang.org/x/mod v0.42.0
+	golang.org/x/net v0.61.0
+	golang.org/x/oauth2 v0.37.0
+	golang.org/x/sync v0.24.0
+	golang.org/x/sys v0.49.0
+	golang.org/x/term v0.47.0
+	golang.org/x/text v0.43.0
+	golang.org/x/time v0.16.0
+	golang.org/x/tools v0.51.0
 	golang.org/x/tools/go/expect v0.1.1-deprecated
 	golang.org/x/tools/go/packages/packagestest v0.1.1-deprecated
 	golang.org/x/tools/godoc v0.1.0-deprecated
@@ -1200,11 +1200,11 @@ require (
 	golang.yandex/linters v1.3.3
 	gomodules.xyz/jsonpatch/v2 v2.4.0
 	gonum.org/v1/gonum v0.17.0
-	google.golang.org/api v0.272.0
+	google.golang.org/api v0.304.0
 	google.golang.org/genai v1.40.0
-	google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
-	google.golang.org/genproto/googleapis/api v0.0.0-20260817212433-ac3dfec99bb1
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20260825221802-da73d73af1c5
+	google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941
+	google.golang.org/genproto/googleapis/api v0.0.0-20261012220534-4341edf3f941
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
 	google.golang.org/grpc v1.85.0
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.5.1
 	google.golang.org/grpc/examples v0.0.0-20250407062114-b368379ef8f6
@@ -1792,7 +1792,7 @@ require (
 	github.com/fclairamb/afero-s3 v0.3.1 // indirect
 	github.com/fclairamb/afero-snd v0.1.0 // indirect
 	github.com/fclairamb/ftpserverlib v0.24.0 // indirect
-	github.com/felixge/httpsnoop v1.0.4 // indirect
+	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/flopp/go-findfont v0.1.0 // indirect
 	github.com/flosch/pongo2 v0.0.0-20200913210552-0d938eb266f3 // indirect
 	github.com/flowstack/go-jsonschema v0.1.1 // indirect
@@ -1933,13 +1933,13 @@ require (
 	github.com/google/martian/v3 v3.3.3 // indirect
 	github.com/google/renameio v1.0.1 // indirect
 	github.com/google/rpmpack v0.6.0 // indirect
-	github.com/google/s2a-go v0.1.9 // indirect
+	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/google/subcommands v1.2.0 // indirect
 	github.com/google/tiff v0.0.0-20161109161721-4b31f3041d9a // indirect
 	github.com/google/wire v0.7.0 // indirect
 	github.com/google/wycheproof v0.0.0-20191219022705-2196000605e4 // indirect
 	github.com/googleapis/cloud-bigtable-clients-test v0.0.4 // indirect
-	github.com/googleapis/enterprise-certificate-proxy v0.3.14 // indirect
+	github.com/googleapis/enterprise-certificate-proxy v0.3.23 // indirect
 	github.com/googleapis/gax-go v2.0.2+incompatible // indirect
 	github.com/googleapis/gnostic v0.5.5 // indirect
 	github.com/googleapis/go-type-adapters v1.0.0 // indirect
@@ -2702,13 +2702,13 @@ require (
 	golang.org/x/lint v0.0.0-20241112194109-818c5a804067 // indirect
 	golang.org/x/mobile v0.0.0-20231127183840-76ac6878050a // indirect
 	golang.org/x/perf v0.0.0-20250813145418-2f7363a06fe1 // indirect
-	golang.org/x/telemetry v0.0.0-20260811182544-a038080d80e5 // indirect
+	golang.org/x/telemetry v0.0.0-20260924152758-ed294f943157 // indirect
 	golang.org/x/vuln v1.3.0 // indirect
 	gonum.org/v1/netlib v0.0.0-20230729102104-8b8060e7531f // indirect
 	gonum.org/v1/plot v0.15.2 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/cloud v0.0.0-20151119220103-975617b05ea8 // indirect
-	google.golang.org/genproto/googleapis/bytestream v0.0.0-20260311181403-84a4fc48630c // indirect
+	google.golang.org/genproto/googleapis/bytestream v0.0.0-20261005182115-fad411399dd8 // indirect
 	gopkg.in/Acconut/lockfile.v1 v1.1.0 // indirect
 	gopkg.in/DataDog/dd-trace-go.v1 v1.74.7-rc.1 // indirect
 	gopkg.in/airbrake/gobrake.v2 v2.0.9 // indirect
@@ -2853,6 +2853,10 @@ exclude (
 	github.com/docker/docker/api v1.54.1
 	github.com/docker/docker/api v1.54.2
 )
+
+// Yo's OpenTelemetry package scan picks up this legacy transitive test helper,
+// which imports packages removed from the supported OpenTelemetry versions.
+exclude go.opentelemetry.io/otel/oteltest v0.20.0
 
 replace github.com/insomniacslk/dhcp => github.com/insomniacslk/dhcp v0.0.0-20210120172423-cc9239ac6294
 
@@ -3008,6 +3012,16 @@ replace k8s.io/kube-openapi => k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9
 replace k8s.io/kubectl => k8s.io/kubectl v0.26.0
 
 replace github.com/go-resty/resty/v2 => github.com/go-resty/resty/v2 v2.16.3
+
+// The stable log API changed Record attributes and is incompatible with the
+// existing SDK and log bridges. Keep the matching pre-stable API until those
+// consumers can migrate together.
+replace go.opentelemetry.io/otel/log v1.47.0 => go.opentelemetry.io/otel/log v0.19.0
+
+// Keep the root genproto revision that still exports the Compute aliases
+// required by the Arcadia vendor policy. The API and RPC submodules retain
+// their independently selected versions.
+replace google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941 => google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
 
 // Workaround weird go.mod shipped with k8s.io submodules.
 // For the reasoning see

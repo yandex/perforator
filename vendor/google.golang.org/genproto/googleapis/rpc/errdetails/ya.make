@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.0.0-20260825221802-da73d73af1c5)
+VERSION(v0.0.0-20261012220534-4341edf3f941)
 
 SRCS(
     error_details.pb.go

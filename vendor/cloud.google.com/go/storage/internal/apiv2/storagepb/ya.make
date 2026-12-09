@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.61.3)
+VERSION(v1.62.3)
 
 SRCS(
     storage.pb.go

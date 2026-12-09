@@ -2,14 +2,12 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v1.88.0)
+VERSION(v1.96.1)
 
 SRCS(
     auxiliary.go
-    auxiliary_go123.go
     doc.go
     helpers.go
-    info.go
     path_funcs.go
     spanner_client.go
     spanner_client_options.go

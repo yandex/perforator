@@ -2,9 +2,7 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v2.19.0)
-
-GO_SKIP_TESTS(TestNoSDKImport)
+VERSION(v2.27.0)
 
 SRCS(
     call_option.go
@@ -13,28 +11,16 @@ SRCS(
     gax.go
     header.go
     invoke.go
-    proto_json_stream.go
+    proto_json_stream_go127.go
     telemetry.go
+    validator.go
 )
-
-GO_TEST_SRCS(
-    call_option_test.go
-    content_type_test.go
-    feature_test.go
-    header_test.go
-    invoke_test.go
-    proto_json_stream_test.go
-    telemetry_test.go
-)
-
-GO_XTEST_SRCS(example_test.go)
 
 END()
 
 RECURSE(
     apierror
     callctx
-    gotest
     internal
     internallog
     iterator

@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.2.8)
+VERSION(v0.3.0)
 
 SRCS(
     oauth2adapt.go
@@ -14,4 +14,5 @@ END()
 
 RECURSE(
     gotest
+    internal
 )

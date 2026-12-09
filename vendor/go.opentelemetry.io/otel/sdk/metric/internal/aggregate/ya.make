@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.45.0)
+VERSION(v1.47.0)
 
 SRCS(
     aggregate.go
@@ -15,8 +15,10 @@ SRCS(
     exemplar.go
     exponential_histogram.go
     filtered_reservoir.go
+    finish_sum.go
     histogram.go
     lastvalue.go
+    lazy_attributes.go
     limit.go
     sum.go
 )
@@ -28,8 +30,10 @@ GO_TEST_SRCS(
     exemplar_test.go
     exponential_histogram_test.go
     filtered_reservoir_test.go
+    finish_sum_test.go
     histogram_test.go
     lastvalue_test.go
+    lazy_attributes_test.go
     limit_test.go
     sum_test.go
 )

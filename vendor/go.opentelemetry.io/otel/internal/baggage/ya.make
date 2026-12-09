@@ -5,7 +5,7 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.46.0)
+VERSION(v1.47.0)
 
 SRCS(
     baggage.go
@@ -13,6 +13,8 @@ SRCS(
 )
 
 GO_TEST_SRCS(context_test.go)
+
+GO_XTEST_SRCS(baggage_test.go)
 
 END()
 

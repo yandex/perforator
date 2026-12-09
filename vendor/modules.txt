@@ -175,8 +175,8 @@ cloud.google.com/go/accesscontextmanager
 cloud.google.com/go/accesscontextmanager/apiv1
 cloud.google.com/go/accesscontextmanager/apiv1/accesscontextmanagerpb
 cloud.google.com/go/accesscontextmanager/internal
-# cloud.google.com/go/aiplatform v1.120.0
-## explicit; go 1.25.0
+# cloud.google.com/go/aiplatform v1.127.0
+## explicit; go 1.26.0
 cloud.google.com/go/aiplatform
 cloud.google.com/go/aiplatform/apiv1
 cloud.google.com/go/aiplatform/apiv1/aiplatformpb
@@ -212,8 +212,8 @@ cloud.google.com/go/apigeeregistry/internal
 cloud.google.com/go/apikeys/apiv2
 cloud.google.com/go/apikeys/apiv2/apikeyspb
 cloud.google.com/go/apikeys/internal
-# cloud.google.com/go/appengine v1.9.7
-## explicit; go 1.23.0
+# cloud.google.com/go/appengine v1.16.0
+## explicit; go 1.26.0
 cloud.google.com/go/appengine
 cloud.google.com/go/appengine/apiv1
 cloud.google.com/go/appengine/apiv1/appenginepb
@@ -250,8 +250,8 @@ cloud.google.com/go/assuredworkloads/apiv1/assuredworkloadspb
 cloud.google.com/go/assuredworkloads/apiv1beta1
 cloud.google.com/go/assuredworkloads/apiv1beta1/assuredworkloadspb
 cloud.google.com/go/assuredworkloads/internal
-# cloud.google.com/go/auth v0.18.2
-## explicit; go 1.24.0
+# cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a
+## explicit; go 1.26.0
 cloud.google.com/go/auth
 cloud.google.com/go/auth/credentials
 cloud.google.com/go/auth/credentials/downscope
@@ -270,6 +270,7 @@ cloud.google.com/go/auth/internal
 cloud.google.com/go/auth/internal/compute
 cloud.google.com/go/auth/internal/credsfile
 cloud.google.com/go/auth/internal/jwt
+cloud.google.com/go/auth/internal/regionalaccessboundary
 cloud.google.com/go/auth/internal/retry
 cloud.google.com/go/auth/internal/testutil
 cloud.google.com/go/auth/internal/testutil/testdns
@@ -278,10 +279,10 @@ cloud.google.com/go/auth/internal/transport
 cloud.google.com/go/auth/internal/transport/cert
 cloud.google.com/go/auth/internal/transport/cert/cmd
 cloud.google.com/go/auth/internal/transport/headers
-cloud.google.com/go/auth/internal/trustboundary
-# cloud.google.com/go/auth/oauth2adapt v0.2.8
-## explicit; go 1.23.0
+# cloud.google.com/go/auth/oauth2adapt v0.3.0
+## explicit; go 1.26.0
 cloud.google.com/go/auth/oauth2adapt
+cloud.google.com/go/auth/oauth2adapt/internal
 # cloud.google.com/go/automl v1.15.0
 ## explicit; go 1.24.0
 cloud.google.com/go/automl
@@ -316,8 +317,8 @@ cloud.google.com/go/beyondcorp/clientconnectorservices/apiv1/clientconnectorserv
 cloud.google.com/go/beyondcorp/clientgateways/apiv1
 cloud.google.com/go/beyondcorp/clientgateways/apiv1/clientgatewayspb
 cloud.google.com/go/beyondcorp/internal
-# cloud.google.com/go/bigquery v1.74.0
-## explicit; go 1.25.0
+# cloud.google.com/go/bigquery v1.85.0
+## explicit; go 1.26.0
 cloud.google.com/go/bigquery
 cloud.google.com/go/bigquery/analyticshub/apiv1
 cloud.google.com/go/bigquery/analyticshub/apiv1/analyticshubpb
@@ -421,8 +422,8 @@ cloud.google.com/go/clouddms
 cloud.google.com/go/clouddms/apiv1
 cloud.google.com/go/clouddms/apiv1/clouddmspb
 cloud.google.com/go/clouddms/internal
-# cloud.google.com/go/cloudtasks v1.13.7
-## explicit; go 1.24.0
+# cloud.google.com/go/cloudtasks v1.20.0
+## explicit; go 1.26.0
 cloud.google.com/go/cloudtasks
 cloud.google.com/go/cloudtasks/apiv2
 cloud.google.com/go/cloudtasks/apiv2/cloudtaskspb
@@ -439,8 +440,8 @@ cloud.google.com/go/compute/apiv1/computepb
 cloud.google.com/go/compute/apiv1beta
 cloud.google.com/go/compute/apiv1beta/computepb
 cloud.google.com/go/compute/internal
-# cloud.google.com/go/compute/metadata v0.9.0
-## explicit; go 1.24.0
+# cloud.google.com/go/compute/metadata v0.10.0
+## explicit; go 1.26.0
 cloud.google.com/go/compute/metadata
 cloud.google.com/go/compute/metadata/internal
 # cloud.google.com/go/contactcenterinsights v1.17.4
@@ -449,22 +450,22 @@ cloud.google.com/go/contactcenterinsights
 cloud.google.com/go/contactcenterinsights/apiv1
 cloud.google.com/go/contactcenterinsights/apiv1/contactcenterinsightspb
 cloud.google.com/go/contactcenterinsights/internal
-# cloud.google.com/go/container v1.46.0
-## explicit; go 1.24.0
+# cloud.google.com/go/container v1.55.0
+## explicit; go 1.26.0
 cloud.google.com/go/container
 cloud.google.com/go/container/apiv1
 cloud.google.com/go/container/apiv1/containerpb
 cloud.google.com/go/container/internal
-# cloud.google.com/go/containeranalysis v0.14.2
-## explicit; go 1.24.0
+# cloud.google.com/go/containeranalysis v0.20.0
+## explicit; go 1.26.0
 cloud.google.com/go/containeranalysis
 cloud.google.com/go/containeranalysis/apiv1
 cloud.google.com/go/containeranalysis/apiv1beta1
 cloud.google.com/go/containeranalysis/apiv1beta1/containeranalysispb
 cloud.google.com/go/containeranalysis/apiv1beta1/grafeas/grafeaspb
 cloud.google.com/go/containeranalysis/internal
-# cloud.google.com/go/datacatalog v1.26.1
-## explicit; go 1.24.0
+# cloud.google.com/go/datacatalog v1.32.0
+## explicit; go 1.25.0
 cloud.google.com/go/datacatalog
 cloud.google.com/go/datacatalog/apiv1
 cloud.google.com/go/datacatalog/apiv1/datacatalogpb
@@ -473,8 +474,10 @@ cloud.google.com/go/datacatalog/apiv1beta1/datacatalogpb
 cloud.google.com/go/datacatalog/internal
 cloud.google.com/go/datacatalog/lineage/apiv1
 cloud.google.com/go/datacatalog/lineage/apiv1/lineagepb
-# cloud.google.com/go/dataflow v0.11.1
-## explicit; go 1.24.0
+cloud.google.com/go/datacatalog/lineage/configmanagement/apiv1
+cloud.google.com/go/datacatalog/lineage/configmanagement/apiv1/configmanagementpb
+# cloud.google.com/go/dataflow v0.17.0
+## explicit; go 1.26.0
 cloud.google.com/go/dataflow
 cloud.google.com/go/dataflow/apiv1beta3
 cloud.google.com/go/dataflow/apiv1beta3/dataflowpb
@@ -510,8 +513,8 @@ cloud.google.com/go/dataplex/internal
 cloud.google.com/go/dataproc/apiv1
 cloud.google.com/go/dataproc/apiv1/dataprocpb
 cloud.google.com/go/dataproc/internal
-# cloud.google.com/go/dataproc/v2 v2.16.0
-## explicit; go 1.24.0
+# cloud.google.com/go/dataproc/v2 v2.26.0
+## explicit; go 1.26.0
 cloud.google.com/go/dataproc/v2
 cloud.google.com/go/dataproc/v2/apiv1
 cloud.google.com/go/dataproc/v2/apiv1/dataprocpb
@@ -562,16 +565,16 @@ cloud.google.com/go/dlp
 cloud.google.com/go/dlp/apiv2
 cloud.google.com/go/dlp/apiv2/dlppb
 cloud.google.com/go/dlp/internal
-# cloud.google.com/go/documentai v1.42.0
-## explicit; go 1.25.0
+# cloud.google.com/go/documentai v1.50.0
+## explicit; go 1.26.0
 cloud.google.com/go/documentai
 cloud.google.com/go/documentai/apiv1
 cloud.google.com/go/documentai/apiv1/documentaipb
 cloud.google.com/go/documentai/apiv1beta3
 cloud.google.com/go/documentai/apiv1beta3/documentaipb
 cloud.google.com/go/documentai/internal
-# cloud.google.com/go/domains v0.10.7
-## explicit; go 1.24.0
+# cloud.google.com/go/domains v0.17.0
+## explicit; go 1.26.0
 cloud.google.com/go/domains
 cloud.google.com/go/domains/apiv1beta1
 cloud.google.com/go/domains/apiv1beta1/domainspb
@@ -661,8 +664,8 @@ cloud.google.com/go/gkemulticloud
 cloud.google.com/go/gkemulticloud/apiv1
 cloud.google.com/go/gkemulticloud/apiv1/gkemulticloudpb
 cloud.google.com/go/gkemulticloud/internal
-# cloud.google.com/go/grafeas v0.3.16
-## explicit; go 1.23.0
+# cloud.google.com/go/grafeas v0.5.0
+## explicit; go 1.25.0
 cloud.google.com/go/grafeas
 cloud.google.com/go/grafeas/apiv1
 cloud.google.com/go/grafeas/internal
@@ -672,8 +675,8 @@ cloud.google.com/go/gsuiteaddons
 cloud.google.com/go/gsuiteaddons/apiv1
 cloud.google.com/go/gsuiteaddons/apiv1/gsuiteaddonspb
 cloud.google.com/go/gsuiteaddons/internal
-# cloud.google.com/go/iam v1.5.3
-## explicit; go 1.24.0
+# cloud.google.com/go/iam v1.14.0
+## explicit; go 1.26.0
 cloud.google.com/go/iam
 cloud.google.com/go/iam/admin/apiv1
 cloud.google.com/go/iam/admin/apiv1/adminpb
@@ -714,8 +717,8 @@ cloud.google.com/go/kms/apiv1/kmspb
 cloud.google.com/go/kms/internal
 cloud.google.com/go/kms/inventory/apiv1
 cloud.google.com/go/kms/inventory/apiv1/inventorypb
-# cloud.google.com/go/language v1.14.6
-## explicit; go 1.24.0
+# cloud.google.com/go/language v1.19.0
+## explicit; go 1.26.0
 cloud.google.com/go/language
 cloud.google.com/go/language/apiv1
 cloud.google.com/go/language/apiv1/languagepb
@@ -730,16 +733,16 @@ cloud.google.com/go/lifesciences
 cloud.google.com/go/lifesciences/apiv2beta
 cloud.google.com/go/lifesciences/apiv2beta/lifesciencespb
 cloud.google.com/go/lifesciences/internal
-# cloud.google.com/go/logging v1.13.2
-## explicit; go 1.24.0
+# cloud.google.com/go/logging v1.20.0
+## explicit; go 1.26.0
 cloud.google.com/go/logging
 cloud.google.com/go/logging/apiv2
 cloud.google.com/go/logging/apiv2/loggingpb
 cloud.google.com/go/logging/internal
 cloud.google.com/go/logging/internal/testing
 cloud.google.com/go/logging/logadmin
-# cloud.google.com/go/longrunning v0.8.0
-## explicit; go 1.24.0
+# cloud.google.com/go/longrunning v1.3.0
+## explicit; go 1.26.0
 cloud.google.com/go/longrunning
 cloud.google.com/go/longrunning/autogen
 cloud.google.com/go/longrunning/autogen/longrunningpb
@@ -794,8 +797,8 @@ cloud.google.com/go/metastore/apiv1alpha/metastorepb
 cloud.google.com/go/metastore/apiv1beta
 cloud.google.com/go/metastore/apiv1beta/metastorepb
 cloud.google.com/go/metastore/internal
-# cloud.google.com/go/monitoring v1.24.3
-## explicit; go 1.24.0
+# cloud.google.com/go/monitoring v1.30.0
+## explicit; go 1.25.0
 cloud.google.com/go/monitoring
 cloud.google.com/go/monitoring/apiv3
 cloud.google.com/go/monitoring/apiv3/v2
@@ -955,8 +958,8 @@ cloud.google.com/go/recommendationengine
 cloud.google.com/go/recommendationengine/apiv1beta1
 cloud.google.com/go/recommendationengine/apiv1beta1/recommendationenginepb
 cloud.google.com/go/recommendationengine/internal
-# cloud.google.com/go/recommender v1.13.6
-## explicit; go 1.24.0
+# cloud.google.com/go/recommender v1.20.0
+## explicit; go 1.26.0
 cloud.google.com/go/recommender
 cloud.google.com/go/recommender/apiv1
 cloud.google.com/go/recommender/apiv1/recommenderpb
@@ -1028,8 +1031,8 @@ cloud.google.com/go/security/publicca/apiv1
 cloud.google.com/go/security/publicca/apiv1/publiccapb
 cloud.google.com/go/security/publicca/apiv1beta1
 cloud.google.com/go/security/publicca/apiv1beta1/publiccapb
-# cloud.google.com/go/securitycenter v1.38.1
-## explicit; go 1.24.0
+# cloud.google.com/go/securitycenter v1.47.0
+## explicit; go 1.26.0
 cloud.google.com/go/securitycenter
 cloud.google.com/go/securitycenter/apiv1
 cloud.google.com/go/securitycenter/apiv1/securitycenterpb
@@ -1047,8 +1050,8 @@ cloud.google.com/go/securitycenter/settings/apiv1beta1/settingspb
 cloud.google.com/go/servicecontrol/apiv1
 cloud.google.com/go/servicecontrol/apiv1/servicecontrolpb
 cloud.google.com/go/servicecontrol/internal
-# cloud.google.com/go/servicedirectory v1.12.7
-## explicit; go 1.24.0
+# cloud.google.com/go/servicedirectory v1.18.0
+## explicit; go 1.26.0
 cloud.google.com/go/servicedirectory
 cloud.google.com/go/servicedirectory/apiv1
 cloud.google.com/go/servicedirectory/apiv1/servicedirectorypb
@@ -1071,8 +1074,8 @@ cloud.google.com/go/shell
 cloud.google.com/go/shell/apiv1
 cloud.google.com/go/shell/apiv1/shellpb
 cloud.google.com/go/shell/internal
-# cloud.google.com/go/spanner v1.88.0
-## explicit; go 1.24.0
+# cloud.google.com/go/spanner v1.96.1
+## explicit; go 1.26.0
 cloud.google.com/go/spanner
 cloud.google.com/go/spanner/adapter/apiv1
 cloud.google.com/go/spanner/adapter/apiv1/adapterpb
@@ -1088,6 +1091,8 @@ cloud.google.com/go/spanner/internal
 cloud.google.com/go/spanner/internal/benchwrapper
 cloud.google.com/go/spanner/internal/benchwrapper/proto
 cloud.google.com/go/spanner/internal/testutil
+cloud.google.com/go/spanner/internal/vtpb
+cloud.google.com/go/spanner/omni
 cloud.google.com/go/spanner/spannertest
 cloud.google.com/go/spanner/spansql
 cloud.google.com/go/spanner/test/cloudexecutor
@@ -1096,6 +1101,7 @@ cloud.google.com/go/spanner/test/cloudexecutor/executor/actions
 cloud.google.com/go/spanner/test/cloudexecutor/executor/internal/inputstream
 cloud.google.com/go/spanner/test/cloudexecutor/executor/internal/outputstream
 cloud.google.com/go/spanner/test/cloudexecutor/executor/internal/utility
+cloud.google.com/go/spanner/test/proto/locationpb
 cloud.google.com/go/spanner/testdata/protos
 # cloud.google.com/go/speech v1.30.0
 ## explicit; go 1.25.0
@@ -1107,7 +1113,7 @@ cloud.google.com/go/speech/apiv1p1beta1/speechpb
 cloud.google.com/go/speech/apiv2
 cloud.google.com/go/speech/apiv2/speechpb
 cloud.google.com/go/speech/internal
-# cloud.google.com/go/storage v1.61.3
+# cloud.google.com/go/storage v1.62.3
 ## explicit; go 1.25.0
 cloud.google.com/go/storage
 cloud.google.com/go/storage/control/apiv2
@@ -1159,8 +1165,8 @@ cloud.google.com/go/translate
 cloud.google.com/go/translate/apiv3
 cloud.google.com/go/translate/apiv3/translatepb
 cloud.google.com/go/translate/internal
-# cloud.google.com/go/video v1.27.1
-## explicit; go 1.24.0
+# cloud.google.com/go/video v1.34.0
+## explicit; go 1.26.0
 cloud.google.com/go/video
 cloud.google.com/go/video/internal
 cloud.google.com/go/video/livestream/apiv1
@@ -1169,8 +1175,8 @@ cloud.google.com/go/video/stitcher/apiv1
 cloud.google.com/go/video/stitcher/apiv1/stitcherpb
 cloud.google.com/go/video/transcoder/apiv1
 cloud.google.com/go/video/transcoder/apiv1/transcoderpb
-# cloud.google.com/go/videointelligence v1.12.7
-## explicit; go 1.24.0
+# cloud.google.com/go/videointelligence v1.18.0
+## explicit; go 1.26.0
 cloud.google.com/go/videointelligence
 cloud.google.com/go/videointelligence/apiv1
 cloud.google.com/go/videointelligence/apiv1/videointelligencepb
@@ -8854,8 +8860,8 @@ github.com/fclairamb/go-log/zerolog
 ## explicit; go 1.14
 github.com/felixge/fgprof
 github.com/felixge/fgprof/example
-# github.com/felixge/httpsnoop v1.0.4
-## explicit; go 1.13
+# github.com/felixge/httpsnoop v1.1.0
+## explicit; go 1.25
 github.com/felixge/httpsnoop
 # github.com/fergusstrange/embedded-postgres v1.23.0
 ## explicit; go 1.18
@@ -10882,7 +10888,7 @@ github.com/google/renameio/v2
 github.com/google/renameio/v2/maybe
 # github.com/google/rpmpack v0.6.0
 ## explicit; go 1.18
-# github.com/google/s2a-go v0.1.9
+# github.com/google/s2a-go v0.1.11
 ## explicit; go 1.20
 github.com/google/s2a-go
 github.com/google/s2a-go/fallback
@@ -11064,14 +11070,14 @@ github.com/googleapis/api-linter/rules/internal/utils
 # github.com/googleapis/cloud-bigtable-clients-test v0.0.4
 ## explicit; go 1.23.0
 github.com/googleapis/cloud-bigtable-clients-test/testproxypb
-# github.com/googleapis/enterprise-certificate-proxy v0.3.14
-## explicit; go 1.24.11
+# github.com/googleapis/enterprise-certificate-proxy v0.3.23
+## explicit; go 1.25.0
 github.com/googleapis/enterprise-certificate-proxy/client
 github.com/googleapis/enterprise-certificate-proxy/client/util
 # github.com/googleapis/gax-go v2.0.2+incompatible
 ## explicit
-# github.com/googleapis/gax-go/v2 v2.19.0
-## explicit; go 1.25.0
+# github.com/googleapis/gax-go/v2 v2.27.0
+## explicit; go 1.26.0
 github.com/googleapis/gax-go/v2
 github.com/googleapis/gax-go/v2/apierror
 github.com/googleapis/gax-go/v2/apierror/internal/proto
@@ -20452,8 +20458,8 @@ go.opentelemetry.io/contrib/propagators/jaeger
 ## explicit; go 1.23.0
 go.opentelemetry.io/contrib/zpages
 go.opentelemetry.io/contrib/zpages/internal
-# go.opentelemetry.io/otel v1.46.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel
 go.opentelemetry.io/otel/attribute
 go.opentelemetry.io/otel/attribute/internal
@@ -20465,6 +20471,7 @@ go.opentelemetry.io/otel/internal/errorhandler
 go.opentelemetry.io/otel/internal/global
 go.opentelemetry.io/otel/internal/internaltest
 go.opentelemetry.io/otel/propagation
+go.opentelemetry.io/otel/propagation/internal/hextable
 go.opentelemetry.io/otel/semconv/internal
 go.opentelemetry.io/otel/semconv/internal/metricpool
 go.opentelemetry.io/otel/semconv/internal/v2
@@ -20840,8 +20847,8 @@ go.opentelemetry.io/otel/exporters/prometheus/internal/x
 # go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.17.0
 ## explicit; go 1.24.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog
-# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.45.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal/counter
@@ -20854,7 +20861,7 @@ go.opentelemetry.io/otel/exporters/stdout/stdouttrace/internal
 go.opentelemetry.io/otel/exporters/stdout/stdouttrace/internal/counter
 go.opentelemetry.io/otel/exporters/stdout/stdouttrace/internal/observ
 go.opentelemetry.io/otel/exporters/stdout/stdouttrace/internal/x
-# go.opentelemetry.io/otel/log v0.19.0
+# go.opentelemetry.io/otel/log v1.47.0 => go.opentelemetry.io/otel/log v0.19.0
 ## explicit; go 1.25.0
 go.opentelemetry.io/otel/log
 go.opentelemetry.io/otel/log/embedded
@@ -20864,16 +20871,16 @@ go.opentelemetry.io/otel/log/noop
 # go.opentelemetry.io/otel/log/logtest v0.16.0
 ## explicit; go 1.24.0
 go.opentelemetry.io/otel/log/logtest
-# go.opentelemetry.io/otel/metric v1.46.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/metric v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/metric
 go.opentelemetry.io/otel/metric/embedded
 go.opentelemetry.io/otel/metric/noop
-# go.opentelemetry.io/otel/metric/x v0.67.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/metric/x v0.69.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/metric/x
-# go.opentelemetry.io/otel/sdk v1.45.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/sdk v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/sdk
 go.opentelemetry.io/otel/sdk/instrumentation
 go.opentelemetry.io/otel/sdk/internal
@@ -20893,20 +20900,21 @@ go.opentelemetry.io/otel/sdk/log/internal/x
 # go.opentelemetry.io/otel/sdk/log/logtest v0.17.0
 ## explicit; go 1.24.0
 go.opentelemetry.io/otel/sdk/log/logtest
-# go.opentelemetry.io/otel/sdk/metric v1.45.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/sdk/metric v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/sdk/metric
 go.opentelemetry.io/otel/sdk/metric/exemplar
 go.opentelemetry.io/otel/sdk/metric/internal
 go.opentelemetry.io/otel/sdk/metric/internal/aggregate
 go.opentelemetry.io/otel/sdk/metric/internal/attrnorm
+go.opentelemetry.io/otel/sdk/metric/internal/finish
 go.opentelemetry.io/otel/sdk/metric/internal/observ
 go.opentelemetry.io/otel/sdk/metric/internal/reservoir
 go.opentelemetry.io/otel/sdk/metric/internal/x
 go.opentelemetry.io/otel/sdk/metric/metricdata
 go.opentelemetry.io/otel/sdk/metric/metricdata/metricdatatest
-# go.opentelemetry.io/otel/trace v1.46.0
-## explicit; go 1.25.0
+# go.opentelemetry.io/otel/trace v1.47.0
+## explicit; go 1.26.0
 go.opentelemetry.io/otel/trace
 go.opentelemetry.io/otel/trace/embedded
 go.opentelemetry.io/otel/trace/internal/telemetry
@@ -21742,7 +21750,7 @@ golang.org/x/arch/x86/x86csv
 golang.org/x/arch/x86/x86map
 golang.org/x/arch/x86/x86spec
 golang.org/x/arch/x86/xeddata
-# golang.org/x/crypto v0.57.0
+# golang.org/x/crypto v0.58.0
 ## explicit; go 1.26.0
 golang.org/x/crypto
 golang.org/x/crypto/acme
@@ -21857,7 +21865,7 @@ golang.org/x/image/webp
 ## explicit; go 1.11
 # golang.org/x/mobile v0.0.0-20231127183840-76ac6878050a
 ## explicit; go 1.18
-# golang.org/x/mod v0.41.0
+# golang.org/x/mod v0.42.0
 ## explicit; go 1.26.0
 golang.org/x/mod
 golang.org/x/mod/gosumcheck
@@ -21871,7 +21879,7 @@ golang.org/x/mod/sumdb/note
 golang.org/x/mod/sumdb/storage
 golang.org/x/mod/sumdb/tlog
 golang.org/x/mod/zip
-# golang.org/x/net v0.60.0
+# golang.org/x/net v0.61.0
 ## explicit; go 1.26.0
 golang.org/x/net
 golang.org/x/net/bpf
@@ -21915,8 +21923,8 @@ golang.org/x/net/webdav
 golang.org/x/net/webdav/internal/xml
 golang.org/x/net/websocket
 golang.org/x/net/xsrftoken
-# golang.org/x/oauth2 v0.36.0
-## explicit; go 1.25.0
+# golang.org/x/oauth2 v0.37.0
+## explicit; go 1.26.0
 golang.org/x/oauth2
 golang.org/x/oauth2/amazon
 golang.org/x/oauth2/authhandler
@@ -21961,14 +21969,14 @@ golang.org/x/oauth2/yahoo
 golang.org/x/oauth2/yandex
 # golang.org/x/perf v0.0.0-20250813145418-2f7363a06fe1
 ## explicit; go 1.24.0
-# golang.org/x/sync v0.23.0 => golang.org/x/sync v0.15.0
+# golang.org/x/sync v0.24.0 => golang.org/x/sync v0.15.0
 ## explicit; go 1.23.0
 golang.org/x/sync
 golang.org/x/sync/errgroup
 golang.org/x/sync/semaphore
 golang.org/x/sync/singleflight
 golang.org/x/sync/syncmap
-# golang.org/x/sys v0.48.0
+# golang.org/x/sys v0.49.0
 ## explicit; go 1.26.0
 golang.org/x/sys
 golang.org/x/sys/cpu
@@ -21983,8 +21991,8 @@ golang.org/x/sys/windows/svc/debug
 golang.org/x/sys/windows/svc/eventlog
 golang.org/x/sys/windows/svc/example
 golang.org/x/sys/windows/svc/mgr
-# golang.org/x/telemetry v0.0.0-20260811182544-a038080d80e5
-## explicit; go 1.25.0
+# golang.org/x/telemetry v0.0.0-20260924152758-ed294f943157
+## explicit; go 1.26.0
 golang.org/x/telemetry
 golang.org/x/telemetry/counter
 golang.org/x/telemetry/internal/config
@@ -21994,10 +22002,10 @@ golang.org/x/telemetry/internal/crashmonitor
 golang.org/x/telemetry/internal/mmap
 golang.org/x/telemetry/internal/telemetry
 golang.org/x/telemetry/internal/upload
-# golang.org/x/term v0.46.0
+# golang.org/x/term v0.47.0
 ## explicit; go 1.26.0
 golang.org/x/term
-# golang.org/x/text v0.42.0
+# golang.org/x/text v0.43.0
 ## explicit; go 1.26.0
 golang.org/x/text
 golang.org/x/text/cases
@@ -22062,12 +22070,12 @@ golang.org/x/text/unicode/norm
 golang.org/x/text/unicode/rangetable
 golang.org/x/text/unicode/runenames
 golang.org/x/text/width
-# golang.org/x/time v0.15.0
-## explicit; go 1.25.0
+# golang.org/x/time v0.16.0
+## explicit; go 1.26.0
 golang.org/x/time
 golang.org/x/time/rate
-# golang.org/x/tools v0.49.0
-## explicit; go 1.25.0
+# golang.org/x/tools v0.51.0
+## explicit; go 1.26.0
 golang.org/x/tools
 golang.org/x/tools/benchmark/parse
 golang.org/x/tools/blog
@@ -22214,10 +22222,10 @@ golang.org/x/tools/go/types/internal/play
 golang.org/x/tools/go/types/objectpath
 golang.org/x/tools/go/types/typeutil
 golang.org/x/tools/imports
-golang.org/x/tools/internal/aliases
 golang.org/x/tools/internal/analysis/analyzerutil
 golang.org/x/tools/internal/analysis/driverutil
 golang.org/x/tools/internal/analysis/generated
+golang.org/x/tools/internal/analysis/intconv
 golang.org/x/tools/internal/analysis/typeindex
 golang.org/x/tools/internal/astutil
 golang.org/x/tools/internal/astutil/free
@@ -22486,8 +22494,8 @@ gonum.org/v1/plot/vg/vgimg
 gonum.org/v1/plot/vg/vgpdf
 gonum.org/v1/plot/vg/vgsvg
 gonum.org/v1/plot/vg/vgtex
-# google.golang.org/api v0.272.0
-## explicit; go 1.25.0
+# google.golang.org/api v0.304.0
+## explicit; go 1.26.0
 google.golang.org/api/admin/directory/v1
 google.golang.org/api/androidpublisher/v3
 google.golang.org/api/bigquery/v2
@@ -22533,7 +22541,7 @@ google.golang.org/api/transport/http
 ## explicit; go 1.24
 google.golang.org/genai
 google.golang.org/genai/tokenizer
-# google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
+# google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941 => google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
 ## explicit; go 1.25.0
 google.golang.org/genproto/googleapis/appengine/logging/v1
 google.golang.org/genproto/googleapis/apps/script/type
@@ -22544,7 +22552,6 @@ google.golang.org/genproto/googleapis/apps/script/type/gmail
 google.golang.org/genproto/googleapis/apps/script/type/sheets
 google.golang.org/genproto/googleapis/apps/script/type/slides
 google.golang.org/genproto/googleapis/cloud/audit
-google.golang.org/genproto/googleapis/cloud/bigquery/storage/v1
 google.golang.org/genproto/googleapis/cloud/common
 google.golang.org/genproto/googleapis/cloud/compute/v1
 google.golang.org/genproto/googleapis/cloud/extendedops
@@ -22603,8 +22610,8 @@ google.golang.org/genproto/protobuf/api
 google.golang.org/genproto/protobuf/field_mask
 google.golang.org/genproto/protobuf/ptype
 google.golang.org/genproto/protobuf/source_context
-# google.golang.org/genproto/googleapis/api v0.0.0-20260817212433-ac3dfec99bb1
-## explicit; go 1.25.0
+# google.golang.org/genproto/googleapis/api v0.0.0-20261012220534-4341edf3f941
+## explicit; go 1.26.0
 google.golang.org/genproto/googleapis/api
 google.golang.org/genproto/googleapis/api/annotations
 google.golang.org/genproto/googleapis/api/configchange
@@ -22619,11 +22626,11 @@ google.golang.org/genproto/googleapis/api/metric
 google.golang.org/genproto/googleapis/api/monitoredres
 google.golang.org/genproto/googleapis/api/serviceconfig
 google.golang.org/genproto/googleapis/api/visibility
-# google.golang.org/genproto/googleapis/bytestream v0.0.0-20260311181403-84a4fc48630c
-## explicit; go 1.25.0
+# google.golang.org/genproto/googleapis/bytestream v0.0.0-20261005182115-fad411399dd8
+## explicit; go 1.26.0
 google.golang.org/genproto/googleapis/bytestream
-# google.golang.org/genproto/googleapis/rpc v0.0.0-20260825221802-da73d73af1c5
-## explicit; go 1.25.0
+# google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
+## explicit; go 1.26.0
 google.golang.org/genproto/googleapis/rpc
 google.golang.org/genproto/googleapis/rpc/code
 google.golang.org/genproto/googleapis/rpc/context

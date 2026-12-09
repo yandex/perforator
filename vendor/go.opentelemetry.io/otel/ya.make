@@ -5,13 +5,14 @@ LICENSE(
     BSD-3-Clause
 )
 
-VERSION(v1.46.0)
+VERSION(v1.47.0)
 
 SRCS(
     doc.go
     error_handler.go
     handler.go
     internal_logging.go
+    log.go
     metric.go
     propagation.go
     trace.go
@@ -20,6 +21,7 @@ SRCS(
 
 GO_TEST_SRCS(
     handler_test.go
+    log_test.go
     metric_test.go
     trace_test.go
 )
