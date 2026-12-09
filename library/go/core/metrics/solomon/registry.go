@@ -2,6 +2,7 @@ package solomon
 
 import (
 	"reflect"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -154,13 +155,18 @@ func (r Registry) Timer(name string) metrics.Timer {
 }
 
 func (r Registry) Histogram(name string, buckets metrics.Buckets) metrics.Histogram {
+	return r.HistogramWithOptions(name, buckets)
+}
+
+func (r Registry) HistogramWithOptions(name string, buckets metrics.Buckets, opts ...MetricOpt) metrics.Histogram {
+	opts = slices.Concat(opts, []MetricOpt{WithTags(r.tags), WithNameTag(r.useNameTag)})
+
 	m := NewHistogram(
 		r.newMetricName(name),
 		metricsutil.BucketsBounds(buckets),
 		make([]int64, buckets.Size()),
 		0,
-		WithTags(r.tags),
-		WithNameTag(r.useNameTag),
+		opts...,
 	)
 
 	return r.registerMetric(&m).(metrics.Histogram)
