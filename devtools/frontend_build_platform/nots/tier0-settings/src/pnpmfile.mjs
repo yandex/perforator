@@ -46,8 +46,4 @@ export const hooks = {
             }
         }
     },
-    beforePacking(pkg) {
-        // Allow packing workspace dependencies that are themselves private.
-        return { ...pkg, private: true };
-    },
 };
