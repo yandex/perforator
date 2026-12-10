@@ -4,6 +4,16 @@ LICENSE(Apache-2.0)
 
 VERSION(v1.85.0)
 
+IF (GO_GRPC_NOTRACE)
+    SRCS(
+        trace_notrace.go
+    )
+ELSE()
+    SRCS(
+        trace_withtrace.go
+    )
+ENDIF()
+
 SRCS(
     backoff.go
     balancer_wrapper.go
@@ -23,7 +33,6 @@ SRCS(
     stream.go
     stream_interfaces.go
     trace.go
-    trace_withtrace.go
     version.go
 )
 
