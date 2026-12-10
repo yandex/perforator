@@ -1,0 +1,8 @@
+virtualStoreType: global
+packageExtensions:
+  "@gravity-ui/uikit":
+    peerDependencies:
+      "@types/react": "*"
+  "@gravity-ui/components":
+    peerDependencies:
+      "@types/react": "*"
