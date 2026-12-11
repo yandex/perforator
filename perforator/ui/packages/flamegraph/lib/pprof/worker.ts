@@ -5,7 +5,7 @@ import { PprofRuntime } from './runtime';
 export function installPprofWorker(wasmUrl?: string): void {
     const worker = self as unknown as {
         onmessage: ((event: MessageEvent<PprofWorkerRequest>) => void) | null;
-        postMessage: (message: PprofWorkerResponse) => void;
+        postMessage: (message: PprofWorkerResponse, transfer?: Transferable[]) => void;
     };
     let runtime: PprofRuntime | undefined;
     let running = false;
@@ -34,9 +34,9 @@ export function installPprofWorker(wasmUrl?: string): void {
             if (!runtime) {
                 throw new Error('No profile is loaded.');
             }
-            const result = await runtime.render(data.options);
+            const result = await runtime.renderForTransfer(data.options);
             result.metrics.profileParseMs = profileParseMs;
-            worker.postMessage({ id: data.id, result });
+            worker.postMessage({ id: data.id, result }, [result.json]);
         } catch (error) {
             worker.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) });
         } finally {

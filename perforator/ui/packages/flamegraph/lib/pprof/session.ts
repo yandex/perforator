@@ -1,3 +1,4 @@
+import { parsePprofJson } from './json';
 import type { PprofRenderOptions } from './options';
 import { validatePprofOptions } from './options';
 import type { PprofRenderResult, PprofWorkerRequest, PprofWorkerResponse } from './protocol';
@@ -61,18 +62,32 @@ export class PprofSession {
             if (!this.worker) {
                 const worker = this.createWorker();
                 this.worker = worker;
-                worker.onmessage = ({ data }: MessageEvent<PprofWorkerResponse>) => {
+                worker.onmessage = async ({ data }: MessageEvent<PprofWorkerResponse>) => {
                     if (this.worker !== worker || this.pending?.id !== data.id) {
                         return;
                     }
                     const pending = this.pending;
-                    this.pending = undefined;
-                    if ('error' in data) {
+                    try {
+                        if ('error' in data) {
+                            throw new Error(data.error);
+                        }
+                        const { json, metrics } = data.result;
+                        const started = performance.now();
+                        const profile = await parsePprofJson(new Uint8Array(json));
+                        metrics.jsonParseMs = performance.now() - started;
+                        if (this.worker !== worker || this.pending !== pending) {
+                            return;
+                        }
+                        this.pending = undefined;
+                        pending.resolve({ profile, metrics });
+                    } catch (error) {
+                        if (this.worker !== worker || this.pending !== pending) {
+                            return;
+                        }
                         worker.terminate();
                         this.worker = undefined;
-                        pending.reject(new Error(data.error));
-                    } else {
-                        pending.resolve(data.result);
+                        this.pending = undefined;
+                        pending.reject(error instanceof Error ? error : new Error(String(error)));
                     }
                 };
                 const fail = (event: Event) => {

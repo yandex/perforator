@@ -2,9 +2,19 @@ import { Blob as NodeBlob } from 'node:buffer';
 
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import type * as ProfileJson from './json';
 import { defaultPprofOptions } from './options';
-import type { PprofRenderResult, PprofWorkerRequest, PprofWorkerResponse } from './protocol';
-import { PprofSession } from './session';
+import type { PprofRenderResult, PprofWorkerRenderResult, PprofWorkerRequest, PprofWorkerResponse } from './protocol';
+import type * as Session from './session';
+
+
+jest.mock('./json', () => {
+    const actual = jest.requireActual<typeof ProfileJson>('./json');
+    return { ...actual, parsePprofJson: jest.fn(actual.parsePprofJson) };
+});
+
+const { parsePprofJson } = require('./json') as typeof ProfileJson;
+const { PprofSession } = require('./session') as typeof Session;
 
 
 class ErrorEventStub extends Event {
@@ -13,6 +23,20 @@ class ErrorEventStub extends Event {
         super(type);
         this.message = init.message ?? '';
     }
+}
+
+
+class WorkerStub {
+    onerror?: (event: Event) => void;
+    onmessage?: (event: MessageEvent<PprofWorkerResponse>) => void;
+    terminated = false;
+    transferred: Transferable[] = [];
+    private waiting?: (request: PprofWorkerRequest) => void;
+    next() { return new Promise<PprofWorkerRequest>(resolve => { this.waiting = resolve; }); }
+    postMessage(request: PprofWorkerRequest, transfer: Transferable[]) { this.transferred = transfer; this.waiting!(request); }
+    reply(response: PprofWorkerResponse) { this.onmessage?.({ data: response } as MessageEvent<PprofWorkerResponse>); }
+    terminate() { this.terminated = true; }
+    asWorker() { return this as unknown as Worker; }
 }
 
 
@@ -26,6 +50,7 @@ describe('PprofSession', () => {
     });
     afterEach(() => {
         Object.assign(globalThis, { fetch: originalFetch, Blob: originalBlob, ErrorEvent: originalErrorEvent });
+        jest.mocked(parsePprofJson).mockReset().mockImplementation(jest.requireActual<typeof ProfileJson>('./json').parsePprofJson);
     });
 
     it('should download and parse once across option changes', async () => {
@@ -38,14 +63,14 @@ describe('PprofSession', () => {
         expect(stages).toEqual(['loading', 'processing']);
         expect(Object.prototype.toString.call(load.source)).toBe('[object ArrayBuffer]');
         expect(worker.transferred).toEqual([load.source]);
-        worker.reply({ id: load.id, result: result(100) });
+        worker.reply({ id: load.id, result: workerResult(100) });
         await first;
 
         const next = session.render({ ...defaultPprofOptions, maxDepth: 0 }, stage => stages.push(stage));
         const request = await worker.next();
         expect(stages).toEqual(['loading', 'processing', 'processing']);
         expect(request.source).toBeUndefined();
-        worker.reply({ id: request.id, result: result(200) });
+        worker.reply({ id: request.id, result: workerResult(200) });
         expect((await next).profile.rows[0][0].eventCount).toBe(200);
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
         expect(worker.terminated).toBe(false);
@@ -67,11 +92,80 @@ describe('PprofSession', () => {
 
         const retry = session.render(defaultPprofOptions);
         const newRequest = await newWorker.next();
-        oldWorker.reply({ id: oldRequest.id, result: result(1) });
-        newWorker.reply({ id: newRequest.id, result: result(2) });
+        oldWorker.reply({ id: oldRequest.id, result: workerResult(1) });
+        newWorker.reply({ id: newRequest.id, result: workerResult(2) });
         expect((await retry).profile.rows[0][0].eventCount).toBe(2);
         expect(new Uint8Array(newRequest.source!)).toEqual(new Uint8Array(oldRequest.source!));
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+        session.dispose();
+    });
+
+    it('should decode transferred JSON without changing public result or metric ownership', async () => {
+        const worker = new WorkerStub();
+        const session = new PprofSession('/profile', () => worker.asWorker());
+        const expected = result(123);
+        expected.profile.stringTable = ['профиль 🦄'];
+        const render = session.render(defaultPprofOptions);
+        const request = await worker.next();
+        const json = new TextEncoder().encode(JSON.stringify(expected.profile)).buffer;
+        const metrics = { ...expected.metrics, jsonBytes: json.byteLength, jsonCopyMs: 2 };
+
+        worker.reply({ id: request.id, result: { json, metrics } });
+        const actual = await render;
+
+        expect(actual.profile).toEqual(expected.profile);
+        expect(actual.metrics).toBe(metrics);
+        expect(actual.metrics.jsonCopyMs).toBe(2);
+        expect(actual.metrics.jsonParseMs).toEqual(expect.any(Number));
+        session.dispose();
+    });
+
+    it('should reject malformed transferred JSON and retry with the downloaded profile', async () => {
+        const firstWorker = new WorkerStub();
+        const retryWorker = new WorkerStub();
+        const factory = jest.fn<() => Worker>().mockReturnValueOnce(firstWorker.asWorker()).mockReturnValueOnce(retryWorker.asWorker());
+        const session = new PprofSession('/profile', factory);
+        const first = session.render(defaultPprofOptions);
+        const failed = expect(first).rejects.toThrow(SyntaxError);
+        const request = await firstWorker.next();
+        firstWorker.reply({ id: request.id, result: { json: new TextEncoder().encode('broken').buffer, metrics: result(0).metrics } });
+        await failed;
+        expect(firstWorker.terminated).toBe(true);
+
+        const retry = session.render(defaultPprofOptions);
+        const next = await retryWorker.next();
+        retryWorker.reply({ id: next.id, result: workerResult(10) });
+        expect((await retry).profile.rows[0][0].eventCount).toBe(10);
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+        session.dispose();
+    });
+
+    it.each(['success', 'failure'])('should ignore old parser %s after cancellation while a retry is waiting', async outcome => {
+        const oldWorker = new WorkerStub();
+        const newWorker = new WorkerStub();
+        const factory = jest.fn<() => Worker>().mockReturnValueOnce(oldWorker.asWorker()).mockReturnValueOnce(newWorker.asWorker());
+        const session = new PprofSession('/profile', factory);
+        let finishParse: () => void;
+        const parsing = new Promise<PprofRenderResult['profile']>((resolve, reject) => {
+            finishParse = () => outcome === 'success' ? resolve(result(1).profile) : reject(new Error('old parse failed'));
+        });
+        jest.mocked(parsePprofJson).mockReturnValueOnce(parsing);
+        const old = session.render(defaultPprofOptions);
+        const rejected = expect(old).rejects.toMatchObject({ name: 'AbortError' });
+        const oldRequest = await oldWorker.next();
+        oldWorker.reply({ id: oldRequest.id, result: workerResult(1) });
+
+        session.cancel();
+        await rejected;
+        const retry = session.render(defaultPprofOptions);
+        const next = await newWorker.next();
+        finishParse!();
+        await Promise.resolve();
+        newWorker.reply({ id: next.id, result: workerResult(2) });
+
+        expect((await retry).profile.rows[0][0].eventCount).toBe(2);
+        expect(oldWorker.terminated).toBe(true);
+        expect(newWorker.terminated).toBe(false);
         session.dispose();
     });
 
@@ -86,7 +180,7 @@ describe('PprofSession', () => {
         await failed;
         const retry = session.render(defaultPprofOptions);
         const next = await workers[1].next();
-        workers[1].reply({ id: next.id, result: result(100) });
+        workers[1].reply({ id: next.id, result: workerResult(100) });
         await retry;
         expect(globalThis.fetch).toHaveBeenCalledTimes(1);
         session.dispose();
@@ -112,7 +206,7 @@ describe('PprofSession', () => {
         expect(new Uint8Array(next.source!)).toEqual(new Uint8Array(load.source!));
         expect(new Uint8Array(next.engine!)).toEqual(new Uint8Array(load.engine!));
         expect(retryWorker.transferred).toEqual([next.source, next.engine]);
-        retryWorker.reply({ id: next.id, result: result(100) });
+        retryWorker.reply({ id: next.id, result: workerResult(100) });
         await retry;
         expect(globalThis.fetch).not.toHaveBeenCalled();
         session.dispose();
@@ -141,22 +235,14 @@ describe('PprofSession', () => {
     });
 });
 
-// Helpers
-class WorkerStub {
-    onerror?: (event: Event) => void;
-    onmessage?: (event: MessageEvent<PprofWorkerResponse>) => void;
-    terminated = false;
-    transferred: Transferable[] = [];
-    private waiting?: (request: PprofWorkerRequest) => void;
-    next() { return new Promise<PprofWorkerRequest>(resolve => { this.waiting = resolve; }); }
-    postMessage(request: PprofWorkerRequest, transfer: Transferable[]) { this.transferred = transfer; this.waiting!(request); }
-    reply(response: PprofWorkerResponse) { this.onmessage?.({ data: response } as MessageEvent<PprofWorkerResponse>); }
-    terminate() { this.terminated = true; }
-    asWorker() { return this as unknown as Worker; }
-}
-
 function result(eventCount: number): PprofRenderResult {
     return { profile: { rows: [[{ parentIndex: -1, textId: 0, sampleCount: 1, eventCount }]],
         stringTable: ['root'], meta: { version: 1, eventType: 0, frameType: 0 } },
     metrics: { profileParseMs: 0, renderMs: 0, jsonParseMs: 0, jsonBytes: 100, wasmMemoryBytes: 1024 } };
+}
+
+function workerResult(eventCount: number): PprofWorkerRenderResult {
+    const { profile, metrics } = result(eventCount);
+    const json = new TextEncoder().encode(JSON.stringify(profile)).buffer;
+    return { json, metrics: { ...metrics, jsonBytes: json.byteLength } };
 }

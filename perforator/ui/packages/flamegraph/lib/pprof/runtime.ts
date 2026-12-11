@@ -1,12 +1,9 @@
 /* eslint-disable camelcase, new-cap -- These names are fixed by the native C and WASI ABIs. */
-import { parseChunked } from '@discoveryjs/json-ext';
-
-import type { ProfileData } from '../models/Profile';
-
 import { supportsPprofWasm, unsupportedPprofWasm } from './capabilities';
+import { parsePprofJson } from './json';
 import type { PprofRenderOptions } from './options';
 import { validatePprofOptions } from './options';
-import type { PprofRenderResult } from './protocol';
+import type { PprofRenderMetrics, PprofRenderResult, PprofWorkerRenderResult } from './protocol';
 
 
 type Pointer = number;
@@ -137,6 +134,26 @@ export class PprofRuntime {
     }
 
     async render(options: PprofRenderOptions): Promise<PprofRenderResult> {
+        return this.withJson(options, parseResult);
+    }
+
+    async renderForTransfer(options: PprofRenderOptions): Promise<PprofWorkerRenderResult> {
+        return this.withJson(options, (bytes, metrics) => {
+            const started = performance.now();
+            const json = bytes.slice().buffer;
+            return { json, metrics: { ...metrics, jsonCopyMs: performance.now() - started } };
+        });
+    }
+
+    dispose(): void {
+        if (this.profile !== 0) {
+            this.native.PerforatorProfileDispose(this.profile);
+            this.profile = 0;
+        }
+    }
+
+    private async withJson<T>(options: PprofRenderOptions,
+        consume: (bytes: Uint8Array, metrics: PprofRenderMetrics) => T | Promise<T>): Promise<T> {
         validatePprofOptions(options);
         if (this.profile === 0) {
             throw new Error('No profile is loaded.');
@@ -152,33 +169,15 @@ export class PprofRuntime {
             const start = offset(this.native.PerforatorStringData(json));
             const jsonBytes = offset(this.native.PerforatorStringSize(json));
             const memory = this.native.memory;
-            // The native output stays alive, and no other native call runs until
-            // parsing finishes. Chunks avoid materializing a giant JS string.
-            function* chunks() {
-                for (let position = 0; position < jsonBytes; position += 64 * 1024) {
-                    yield new Uint8Array(memory.buffer, start + position, Math.min(64 * 1024, jsonBytes - position));
-                }
-            }
-            const parseStarted = performance.now();
-            const profile: ProfileData = await parseChunked(chunks());
-            profile.rows = profile.rows.filter(Boolean);
-            return {
-                profile,
-                metrics: { profileParseMs: 0, renderMs, jsonParseMs: performance.now() - parseStarted,
-                    jsonBytes, wasmMemoryBytes: memory.buffer.byteLength },
-            };
+            // Await the consumer before freeing the native output or making another native call.
+            return await consume(new Uint8Array(memory.buffer, start, jsonBytes), {
+                profileParseMs: 0, renderMs, jsonParseMs: 0, jsonBytes, wasmMemoryBytes: memory.buffer.byteLength,
+            });
         } finally {
             if (json !== 0) {
                 this.native.PerforatorStringDispose(json);
             }
             this.native.free(result);
-        }
-    }
-
-    dispose(): void {
-        if (this.profile !== 0) {
-            this.native.PerforatorProfileDispose(this.profile);
-            this.profile = 0;
         }
     }
 
@@ -207,4 +206,10 @@ export class PprofRuntime {
         }
     }
 
+}
+
+async function parseResult(bytes: Uint8Array, metrics: PprofRenderMetrics): Promise<PprofRenderResult> {
+    const started = performance.now();
+    const profile = await parsePprofJson(bytes);
+    return { profile, metrics: { ...metrics, jsonParseMs: performance.now() - started } };
 }

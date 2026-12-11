@@ -14,6 +14,8 @@ export interface PprofRenderMetrics {
     profileParseMs: number;
     renderMs: number;
     jsonParseMs: number;
+    /** Copying native JSON bytes for transferable Worker delivery, before receiver parsing. */
+    jsonCopyMs?: number;
     jsonBytes: number;
     wasmMemoryBytes: number;
 }
@@ -23,6 +25,11 @@ export interface PprofRenderResult {
     metrics: PprofRenderMetrics;
 }
 
+export interface PprofWorkerRenderResult {
+    json: ArrayBuffer;
+    metrics: PprofRenderMetrics;
+}
+
 export type PprofWorkerResponse =
-    | { id: number; result: PprofRenderResult }
+    | { id: number; result: PprofWorkerRenderResult }
     | { id: number; error: string };
