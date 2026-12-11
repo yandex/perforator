@@ -11,15 +11,16 @@ import (
 )
 
 type RegistryOpts struct {
-	Separator          rune
-	Prefix             string
-	Tags               map[string]string
-	Rated              bool
-	TrackRateStartTime bool
-	UseNameTag         bool
-	Collectors         []func(metrics.Registry)
-	StreamFormat       StreamFormat
-	Logger             log.Logger
+	Separator           rune
+	Prefix              string
+	Tags                map[string]string
+	Rated               bool
+	TrackRateStartTime  bool
+	UseNameTag          bool
+	Collectors          []func(metrics.Registry)
+	StreamFormat        StreamFormat
+	SpackEncoderOptions []SpackOpts
+	Logger              log.Logger
 }
 
 // NewRegistryOpts returns new initialized instance of RegistryOpts
@@ -102,5 +103,11 @@ func (o *RegistryOpts) AddCollectors(
 // SetStreamFormat sets default sensors stream format
 func (o *RegistryOpts) SetStreamFormat(format StreamFormat) *RegistryOpts {
 	o.StreamFormat = format
+	return o
+}
+
+// SetSpackEncoderOptions sets the options used by StreamSpack, for example WithVersion14().
+func (o *RegistryOpts) SetSpackEncoderOptions(opts ...SpackOpts) *RegistryOpts {
+	o.SpackEncoderOptions = opts
 	return o
 }

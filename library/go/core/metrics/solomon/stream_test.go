@@ -3,6 +3,7 @@ package solomon
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"net/http/httptest"
 	"testing"
@@ -104,6 +105,34 @@ func Test_streamJson(t *testing.T) {
 
 				sameMap(t, expectedObj, givenObj)
 			}
+		})
+	}
+}
+
+func TestRegistryStreamSpackEncoderOptions(t *testing.T) {
+	opts := NewRegistryOpts().SetSpackEncoderOptions(WithVersion14())
+	registry := NewRegistry(opts)
+	registry.Counter("requests").Inc()
+
+	// Reconfiguring the options must not change an existing registry.
+	opts.SpackEncoderOptions[0] = WithVersion13()
+
+	for _, tc := range []struct {
+		name     string
+		registry *Registry
+		version  spackVersion
+	}{
+		{"default", NewRegistry(nil), version11},
+		{"configured", registry, version14},
+		{"tags and prefix", registry.WithTags(map[string]string{"env": "test"}).WithPrefix("worker").(*Registry), version14},
+		{"rated", registry.Rated(true).(*Registry), version14},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body bytes.Buffer
+			_, err := tc.registry.StreamSpack(t.Context(), &body, CompressionNone)
+			require.NoError(t, err)
+			require.GreaterOrEqual(t, body.Len(), HeaderSize)
+			require.Equal(t, uint16(tc.version), binary.LittleEndian.Uint16(body.Bytes()[2:4]))
 		})
 	}
 }

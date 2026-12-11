@@ -95,5 +95,5 @@ func (r *Registry) StreamSpack(ctx context.Context, w io.Writer, compression Com
 	if err != nil {
 		return 0, err
 	}
-	return NewSpackEncoder(ctx, compression, metrics).Encode(w)
+	return NewSpackEncoder(ctx, compression, metrics, r.spackEncoderOptions...).Encode(w)
 }
