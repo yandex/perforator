@@ -35,8 +35,8 @@ struct {
 
 static NOINLINE void profiler_stage_collect_additional_events(struct record_sample_header* sample) {
 #ifndef PERFORATOR_COMPAT_5_4
-    u32 key = 0;
-    struct additional_event_state* state = bpf_map_lookup_elem(&additional_event_states, &key);
+    u32 zero = 0;
+    struct additional_event_state* state = bpf_map_lookup_elem(&additional_event_states, &zero);
     if (state == NULL) {
         return;
     }
@@ -47,7 +47,7 @@ static NOINLINE void profiler_stage_collect_additional_events(struct record_samp
         struct perf_event_value* out = &sample->additional_events[i];
 
         struct perf_event_value delta = {};
-        key = i;
+        u32 key = i;
         void* map = bpf_map_lookup_elem(&additional_events, &key);
         if (map != NULL) {
             struct bpf_perf_event_value value = {};
@@ -78,7 +78,7 @@ static NOINLINE void profiler_stage_collect_additional_events(struct record_samp
         }
         *out = delta;
     }
-    long err = bpf_map_update_elem(&additional_event_states, &key, state, BPF_ANY);
+    long err = bpf_map_update_elem(&additional_event_states, &zero, state, BPF_ANY);
     if (err != 0) {
         BPF_TRACE("bpf_map_update_elem failed: %d\n", err);
     }
