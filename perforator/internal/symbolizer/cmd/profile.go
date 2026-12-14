@@ -303,7 +303,7 @@ func makeTextFormatCmd() *cobra.Command {
 	}
 
 	textFormatCmd.PersistentFlags().StringVarP(&inputPath, "input", "i", "stdin", "Path to the input")
-	textFormatCmd.PersistentFlags().StringVarP((*string)(&format), "format", "f", "plain", "Render format")
+	textFormatCmd.PersistentFlags().StringVarP((*string)(&format), "format", "f", string(render.PlainTextFormat), "Render format")
 	textFormatCmd.PersistentFlags().BoolVarP(&showLineNumbers, "line-numbers", "l", false, "Show line numbers")
 	textFormatCmd.PersistentFlags().BoolVarP(&showFileNames, "file-names", "n", true, "Show file names")
 	textFormatCmd.PersistentFlags().StringVarP((*string)(&addressPolicy), "address-policy", "a", "never", "Address render policy: never, unsymbolized, always")
