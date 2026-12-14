@@ -376,7 +376,7 @@ func (c *Config) FillDefault() {
 		c.SampleConsumer.EnvWhitelist = []string{"YT_OPERATION_ID"}
 	}
 
-	defaultPointer(&c.SampleConsumer.PerfBufferPerCPUSize, 16*1024*1024)
+	defaultPointer(&c.SampleConsumer.PerfBufferPerCPUSize, 2*1024*1024)
 	defaultPointer(&c.SampleConsumer.PerfBufferWatermark, 8*1024)
 
 	if c.StorageClientConfigDeprecated != nil {
