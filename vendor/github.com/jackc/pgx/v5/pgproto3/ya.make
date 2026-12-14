@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
     authentication_cleartext_password.go
@@ -41,6 +41,7 @@ SRCS(
     function_call_response.go
     gss_enc_request.go
     gss_response.go
+    negotiate_protocol_version.go
     no_data.go
     notice_response.go
     notification_response.go
@@ -64,9 +65,12 @@ SRCS(
 )
 
 GO_TEST_SRCS(
+    backend_key_data_test.go
+    cancel_request_test.go
     chunkreader_test.go
     function_call_test.go
     json_test.go
+    negotiate_protocol_version_test.go
     pgproto3_private_test.go
 )
 
@@ -75,6 +79,8 @@ GO_XTEST_SRCS(
     bind_test.go
     copy_both_response_test.go
     # frontend_test.go
+    function_call_decode_test.go
+    function_call_response_test.go
     fuzz_test.go
     query_test.go
     # trace_test.go

@@ -1,4 +1,5 @@
 RECURSE(
+    faultyconn
     iobufpool
     pgio
     pgmock

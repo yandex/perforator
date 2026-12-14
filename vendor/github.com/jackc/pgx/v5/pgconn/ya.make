@@ -2,9 +2,10 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
+    auth_oauth.go
     auth_scram.go
     config.go
     doc.go
@@ -14,6 +15,7 @@ SRCS(
 )
 
 GO_TEST_SRCS(
+    auth_scram_test.go
     benchmark_private_test.go
     export_test.go
     pgconn_private_test.go

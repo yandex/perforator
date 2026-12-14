@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
     tracelog.go

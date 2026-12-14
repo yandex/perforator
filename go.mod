@@ -260,7 +260,7 @@ require (
 	github.com/apache/arrow-go/v18 v18.5.2-0.20260220015023-a886a5722b87
 	github.com/apache/arrow/go/v13 v13.0.0-20230512153032-cd6e2a4d2b93
 	github.com/apache/iceberg-go v0.5.0
-	github.com/apache/thrift v0.22.0
+	github.com/apache/thrift v0.24.0
 	github.com/apparentlymart/go-cidr v1.1.0
 	github.com/araddon/dateparse v0.0.0-20190510211750-d2ba70357e92
 	github.com/armon/go-metrics v0.4.1
@@ -633,7 +633,7 @@ require (
 	github.com/jackc/pgtype v1.14.4
 	github.com/jackc/pgx v3.6.2+incompatible
 	github.com/jackc/pgx/v4 v4.18.3
-	github.com/jackc/pgx/v5 v5.7.6
+	github.com/jackc/pgx/v5 v5.9.2
 	github.com/jaegertracing/jaeger v1.48.0
 	github.com/jaegertracing/jaeger-idl v0.6.0
 	github.com/jarcoal/httpmock v1.4.1
@@ -924,8 +924,8 @@ require (
 	github.com/temporalio/cli v1.4.1
 	github.com/temporalio/omes v1.0.0
 	github.com/temporalio/omes/workers/go v0.0.0-20240701113332-211647aa9dae
-	github.com/temporalio/ringpop-go v0.0.0-20250130211428-b97329e994f7
-	github.com/temporalio/sqlparser v0.0.0-20231115171017-f4060bcfa6cb
+	github.com/temporalio/ringpop-go v0.1.0
+	github.com/temporalio/sqlparser v0.1.0
 	github.com/temporalio/ui-server/v2 v2.42.1
 	github.com/terminalstatic/go-xsd-validate v0.1.6
 	github.com/testcontainers/testcontainers-go v0.40.0
@@ -1546,6 +1546,7 @@ require (
 	github.com/caarlos0/ctrlc v1.2.0 // indirect
 	github.com/cactus/go-statsd-client v3.2.1+incompatible // indirect
 	github.com/cactus/go-statsd-client/statsd v0.0.0-20200423205355-cb0885a1018c // indirect
+	github.com/cactus/go-statsd-client/v4 v4.0.0 // indirect
 	github.com/cactus/go-statsd-client/v5 v5.1.0 // indirect
 	github.com/caddyserver/caddy v1.0.5 // indirect
 	github.com/caio/go-tdigest v3.1.0+incompatible // indirect
@@ -2535,7 +2536,7 @@ require (
 	github.com/temporalio/features v0.0.0-20231218231852-27c681667dae // indirect
 	github.com/temporalio/features/features v1.0.0 // indirect
 	github.com/temporalio/features/harness/go v1.0.0 // indirect
-	github.com/temporalio/tchannel-go v1.22.1-0.20240528171429-1db37fdea938 // indirect
+	github.com/temporalio/tchannel-go v1.22.1 // indirect
 	github.com/temporalio/tctl-kit v0.0.0-20250107205014-58462b03dfb2 // indirect
 	github.com/tenntenn/modver v1.0.1 // indirect
 	github.com/tenntenn/text/transform v0.0.0-20200319021203-7eef512accb3 // indirect

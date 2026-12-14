@@ -5002,8 +5002,8 @@ github.com/apache/iceberg-go/table/substrait
 github.com/apache/iceberg-go/utils
 github.com/apache/iceberg-go/view
 github.com/apache/iceberg-go/view/internal
-# github.com/apache/thrift v0.22.0
-## explicit; go 1.23
+# github.com/apache/thrift v0.24.0
+## explicit; go 1.25
 github.com/apache/thrift/lib/go/thrift
 # github.com/apapsch/go-jsonmerge/v2 v2.0.0
 ## explicit; go 1.12
@@ -6185,6 +6185,8 @@ github.com/caarlos0/env/v11
 # github.com/cactus/go-statsd-client/statsd v0.0.0-20200423205355-cb0885a1018c
 ## explicit; go 1.11
 github.com/cactus/go-statsd-client/statsd
+# github.com/cactus/go-statsd-client/v4 v4.0.0
+## explicit; go 1.11
 # github.com/cactus/go-statsd-client/v5 v5.1.0
 ## explicit; go 1.11
 github.com/cactus/go-statsd-client/v5/statsd
@@ -12305,12 +12307,13 @@ github.com/jackc/pgx/v4/log/zapadapter
 github.com/jackc/pgx/v4/log/zerologadapter
 github.com/jackc/pgx/v4/pgxpool
 github.com/jackc/pgx/v4/stdlib
-# github.com/jackc/pgx/v5 v5.7.6
-## explicit; go 1.23.0
+# github.com/jackc/pgx/v5 v5.9.2
+## explicit; go 1.25.0
 github.com/jackc/pgx/v5
 github.com/jackc/pgx/v5/examples/chat
 github.com/jackc/pgx/v5/examples/todo
 github.com/jackc/pgx/v5/examples/url_shortener
+github.com/jackc/pgx/v5/internal/faultyconn
 github.com/jackc/pgx/v5/internal/iobufpool
 github.com/jackc/pgx/v5/internal/pgio
 github.com/jackc/pgx/v5/internal/pgmock
@@ -17637,7 +17640,7 @@ github.com/temporalio/omes/workers/go/kitchensink
 github.com/temporalio/omes/workers/go/throughputstress
 github.com/temporalio/omes/workers/go/worker
 github.com/temporalio/omes/workers/go/workflowutils
-# github.com/temporalio/ringpop-go v0.0.0-20250130211428-b97329e994f7
+# github.com/temporalio/ringpop-go v0.1.0
 ## explicit; go 1.11
 github.com/temporalio/ringpop-go
 github.com/temporalio/ringpop-go/discovery
@@ -17655,14 +17658,14 @@ github.com/temporalio/ringpop-go/test/mocks
 github.com/temporalio/ringpop-go/test/mocks/logger
 github.com/temporalio/ringpop-go/test/thrift/pingpong
 github.com/temporalio/ringpop-go/util
-# github.com/temporalio/sqlparser v0.0.0-20231115171017-f4060bcfa6cb
+# github.com/temporalio/sqlparser v0.1.0
 ## explicit; go 1.21
 github.com/temporalio/sqlparser
 github.com/temporalio/sqlparser/dependency/bytes2
 github.com/temporalio/sqlparser/dependency/hack
 github.com/temporalio/sqlparser/dependency/querypb
 github.com/temporalio/sqlparser/dependency/sqltypes
-# github.com/temporalio/tchannel-go v1.22.1-0.20240528171429-1db37fdea938
+# github.com/temporalio/tchannel-go v1.22.1
 ## explicit; go 1.17
 github.com/temporalio/tchannel-go
 github.com/temporalio/tchannel-go/benchmark

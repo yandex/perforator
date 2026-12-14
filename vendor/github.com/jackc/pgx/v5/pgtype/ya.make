@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
     array.go
@@ -48,6 +48,7 @@ SRCS(
     time.go
     timestamp.go
     timestamptz.go
+    tsvector.go
     uint32.go
     uint64.go
     uuid.go
@@ -100,6 +101,7 @@ GO_XTEST_SRCS(
     # time_test.go
     # timestamp_test.go
     # timestamptz_test.go
+    # tsvector_test.go
     # uint32_test.go
     # uint64_test.go
     # uuid_test.go

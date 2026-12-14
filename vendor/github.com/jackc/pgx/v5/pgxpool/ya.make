@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
     batch_results.go
@@ -19,6 +19,7 @@ GO_XTEST_SRCS(
     bench_test.go
     common_test.go
     # conn_test.go
+    helper_test.go
     # pool_test.go
     # tracer_test.go
     # tx_test.go

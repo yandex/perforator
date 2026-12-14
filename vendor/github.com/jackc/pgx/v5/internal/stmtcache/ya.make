@@ -2,12 +2,11 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v5.7.6)
+VERSION(v5.9.2)
 
 SRCS(
     lru_cache.go
     stmtcache.go
-    unlimited_cache.go
 )
 
 END()
