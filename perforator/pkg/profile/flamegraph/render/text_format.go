@@ -324,6 +324,14 @@ func (t *TextFormatRenderer) renderToPlainText(p *pprof.Profile, w io.Writer) er
 			return err
 		}
 
+		for i, val := range sample.Value {
+			st := p.SampleType[i]
+			_, err := fmt.Fprintf(w, "Value (%s, %s): %v\n", st.Type, st.Unit, val)
+			if err != nil {
+				return err
+			}
+		}
+
 		err = t.writeEnvironmentVariables(singleIndent, sample, w)
 		if err != nil {
 			return err
