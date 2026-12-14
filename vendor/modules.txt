@@ -4653,7 +4653,7 @@ github.com/andybalholm/cascadia/fuzz
 # github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be
 ## explicit; go 1.13
 github.com/anmitsu/go-shlex
-# github.com/annetutil/gnetcli v1.3.22
+# github.com/annetutil/gnetcli v1.3.27
 ## explicit; go 1.25.0
 github.com/annetutil/gnetcli
 github.com/annetutil/gnetcli/cmd/cli
@@ -4690,6 +4690,8 @@ github.com/annetutil/gnetcli/pkg/device/ros
 github.com/annetutil/gnetcli/pkg/expr
 github.com/annetutil/gnetcli/pkg/gerror
 github.com/annetutil/gnetcli/pkg/gswitch
+github.com/annetutil/gnetcli/pkg/gswitch/emulator
+github.com/annetutil/gnetcli/pkg/models
 github.com/annetutil/gnetcli/pkg/server
 github.com/annetutil/gnetcli/pkg/server/proto
 github.com/annetutil/gnetcli/pkg/streamer
@@ -20949,8 +20951,8 @@ go.opentelemetry.io/proto/slim/otlp/collector/profiles/v1development
 # go.opentelemetry.io/proto/slim/otlp/profiles/v1development v0.2.0
 ## explicit; go 1.23.0
 go.opentelemetry.io/proto/slim/otlp/profiles/v1development
-# go.starlark.net v0.0.0-20260210143700-b62fd896b91b
-## explicit; go 1.19
+# go.starlark.net v0.0.0-20260708150628-5395d018f003
+## explicit; go 1.25.0
 go.starlark.net
 go.starlark.net/cmd/starlark
 go.starlark.net/internal/chunkedfile

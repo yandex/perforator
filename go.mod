@@ -248,7 +248,7 @@ require (
 	github.com/anatol/luks.go v0.0.0-20211210165108-5d9a15b4f614
 	github.com/andybalholm/brotli v1.2.7
 	github.com/andybalholm/cascadia v1.3.4
-	github.com/annetutil/gnetcli v1.3.22
+	github.com/annetutil/gnetcli v1.3.27
 	github.com/antchfx/htmlquery v1.3.2
 	github.com/antchfx/xpath v1.3.6
 	github.com/antham/ghokin/v3 v3.7.0
@@ -1151,7 +1151,7 @@ require (
 	go.opentelemetry.io/otel/sdk/metric v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp v1.11.0
-	go.starlark.net v0.0.0-20260210143700-b62fd896b91b
+	go.starlark.net v0.0.0-20260708150628-5395d018f003
 	go.step.sm/cli-utils v0.8.0
 	go.step.sm/crypto v0.38.0
 	go.temporal.io/api v1.53.0
