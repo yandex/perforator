@@ -60,7 +60,8 @@ struct TFlameValue {
 // (vs ~28 for the variant), so the probe table is ~3x smaller and far more cache-
 // resident on the memory-latency-bound descend. denseToNode maps id -> identity for
 // rendering.
-using TFlameTrie = TTrie<ui32, TFlameValue>;
+using TFlameTrieBuilder = TTrieBuilder<ui32, TFlameValue>;
+using TFlameTrie = TFlameTrieBuilder::TTree;
 
 // A built flame trie together with the table mapping each dense node id back to its
 // identity (root / label / frame). Rendering needs the table to resolve names; the two
@@ -74,7 +75,8 @@ struct TFlameTrieResult {
 TFlameTrieResult BuildFlameTrie(
     TProfile profile,
     const NProto::NProfile::RenderOptions& options,
-    TValueTypeId sampleTypeIndex
+    TValueTypeId sampleTypeIndex,
+    TVector<TFlameTrie::TIndex>* nodeIdRemapping = nullptr
 );
 
 TValueTypeId GuessDefaultSampleType(TProfile profile);

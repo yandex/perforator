@@ -2,98 +2,148 @@
 
 #include <library/cpp/testing/gtest/gtest.h>
 
+#include <concepts>
 #include <memory>
 
 using namespace NPerforator::NProfile;
 
 TEST(TTrie, Basic) {
-    TTrie<int, i64> trie;
+    TTrieBuilder<int> builder{42};
+    const auto root = builder.RootId();
+    EXPECT_EQ(builder.GetKey(root), 42);
+    auto [trie, remapping] = std::move(builder).Finish();
 
     EXPECT_EQ(trie.NodeCount(), 1u);
+    ASSERT_EQ(remapping.size(), 1u);
+    EXPECT_EQ(remapping[root], trie.Root().GetId());
+    EXPECT_EQ(trie.RootId(), trie.Root().GetId());
+    EXPECT_EQ(trie.Root().GetKey(), 42);
+    EXPECT_EQ(trie.Root().GetSubtreeEnd(), 1u);
     EXPECT_TRUE(trie.Root().GetFirstChild().IsZero());
+    EXPECT_TRUE(trie.Root().GetNextSibling().IsZero());
+    EXPECT_TRUE(trie.Root().GetParent().IsZero());
 }
 
-TEST(TTrie, AddChildren) {
-    TTrie<int, i64> trie;
+namespace {
 
-    auto root = trie.Root();
-    auto child1 = root.GetOrCreateChild(1);
-    auto child2 = root.GetOrCreateChild(2);
-    auto child3 = root.GetOrCreateChild(3);
+template <size_t InlineCapacity>
+void CheckInlineChildren() {
+    TTrieBuilder<ui32, i64, ui32, InlineCapacity> builder;
+    for (ui32 i = 1; i <= 3; ++i) {
+        auto id = builder.GetOrCreateChild(builder.RootId(), i);
+        builder.GetValue(id) += i;
+        EXPECT_EQ(builder.GetKey(id), i);
+    }
+    for (ui32 i = 1; i <= 3; ++i) {
+        EXPECT_EQ(builder.GetOrCreateChild(builder.RootId(), i), i);
+    }
+    EXPECT_EQ(builder.NodeCount(), 4u);
+    auto [trie, remapping] = std::move(builder).Finish();
+    ASSERT_THAT(remapping, testing::ElementsAre(trie.RootId(), 3u, 2u, 1u));
+    for (ui32 i = 1; i <= 3; ++i) {
+        EXPECT_EQ(trie.NodeAt(remapping[i]).GetValue(), i);
+    }
+}
 
-    EXPECT_EQ(trie.NodeCount(), 4u);
-    EXPECT_EQ(child1.GetKey(), 1);
-    EXPECT_EQ(child2.GetKey(), 2);
-    EXPECT_EQ(child3.GetKey(), 3);
 }
 
 TEST(TTrie, GetOrCreateIsIdempotent) {
-    TTrie<int, i64> trie;
-
-    auto root = trie.Root();
-    auto first = root.GetOrCreateChild(42);
-    auto second = root.GetOrCreateChild(42);
-
-    EXPECT_EQ(first.GetId(), second.GetId());
-    EXPECT_EQ(trie.NodeCount(), 2u);
+    CheckInlineChildren<1>();
+    CheckInlineChildren<2>();
+    CheckInlineChildren<3>();
+    CheckInlineChildren<4>();
 }
 
 TEST(TTrie, DeepTree) {
-    TTrie<int, i64> trie;
-
-    auto node = trie.Root();
-    for (int i = 1; i <= 100; ++i) {
-        node = node.GetOrCreateChild(i);
+    constexpr ui32 depth = 100000;
+    TTrieBuilder<ui32> builder;
+    auto id = builder.RootId();
+    for (ui32 i = 1; i <= depth; ++i) {
+        id = builder.GetOrCreateChild(id, i);
     }
 
-    EXPECT_EQ(trie.NodeCount(), 101u);
-    EXPECT_EQ(node.GetKey(), 100);
+    auto [trie, remapping] = std::move(builder).Finish();
+    EXPECT_EQ(trie.NodeCount(), depth + 1);
+    auto leaf = trie.NodeAt(remapping[id]);
+    EXPECT_EQ(leaf.GetKey(), depth);
+    EXPECT_TRUE(leaf.GetFirstChild().IsZero());
+    ui32 count = 0;
+    for (auto node = leaf; !node.IsZero(); node = node.GetParent()) {
+        ++count;
+    }
+    EXPECT_EQ(count, depth);
+    EXPECT_EQ(trie.NodeAt(depth / 2).GetSubtreeEnd(), depth + 1);
 }
 
-TEST(TTrie, AddValue) {
-    TTrie<int, i64> trie;
+TEST(TTrie, PreorderAndSubtreeBounds) {
+    TTrieBuilder<int, i64> builder;
+    auto left = builder.GetOrCreateChild(builder.RootId(), 1);
+    auto right = builder.GetOrCreateChild(builder.RootId(), 2);
+    auto a = builder.GetOrCreateChild(left, 3);
+    auto b = builder.GetOrCreateChild(right, 3);
+    auto c = builder.GetOrCreateChild(left, 4);
+    builder.GetValue(left) = 10;
+    builder.GetValue(a) = 30;
+    builder.GetValue(b) = 40;
+    builder.GetValue(c) = 50;
+    builder.ReduceToRoot([](i64& parent, i64 child) { parent += child; });
 
-    auto root = trie.Root();
-    auto child = root.GetOrCreateChild(1);
-    child.GetValue() += 10;
-    child.GetValue() += 5;
+    auto [trie, remapping] = std::move(builder).Finish();
+    ASSERT_THAT(remapping, testing::ElementsAre(trie.RootId(), 3u, 1u, 5u, 2u, 4u));
+    EXPECT_EQ(trie.Root().GetValue(), 130);
+    EXPECT_EQ(trie.NodeAt(remapping[right]).GetSubtreeEnd(), remapping[left]);
+    EXPECT_TRUE(trie.SubtreeContains(remapping[right], remapping[right]));
+    EXPECT_TRUE(trie.SubtreeContains(remapping[right], remapping[b]));
+    EXPECT_FALSE(trie.SubtreeContains(remapping[right], remapping[left]));
+    EXPECT_FALSE(trie.SubtreeContains(remapping[left], remapping[b]));
+    EXPECT_EQ(trie.NodeAt(remapping[a]).GetParent().GetId(), remapping[left]);
+    EXPECT_EQ(trie.NodeAt(remapping[b]).GetParent().GetId(), remapping[right]);
 
-    EXPECT_EQ(child.GetValue(), 15);
-    EXPECT_EQ(root.GetValue(), 0);
+    TVector<i64> values;
+    for (auto node : trie.NodeAt(remapping[left]).Subtree()) {
+        values.push_back(node.GetValue());
+    }
+    EXPECT_EQ(values, (TVector<i64>{90, 50, 30}));
 }
 
 TEST(TTrie, SiblingTraversal) {
-    TTrie<int, i64> trie;
+    TTrieBuilder<int> builder;
+    for (int i = 1; i <= 3; ++i) {
+        auto child = builder.GetOrCreateChild(builder.RootId(), i);
+        builder.GetOrCreateChild(child, 42);
+    }
+    auto [trie, _] = std::move(builder).Finish();
 
-    auto root = trie.Root();
-    root.GetOrCreateChild(1);
-    root.GetOrCreateChild(2);
-    root.GetOrCreateChild(3);
-
-    // Collect all children via sibling links
     TVector<int> children;
-    for (auto child = root.GetFirstChild(); !child.IsZero(); child = child.GetNextSibling()) {
+    for (auto child = trie.Root().GetFirstChild(); !child.IsZero(); child = child.GetNextSibling()) {
         children.push_back(child.GetKey());
     }
-
-    EXPECT_EQ(children.size(), 3u);
-    // Children are added in reverse order (newest first)
-    EXPECT_EQ(children[0], 3);
-    EXPECT_EQ(children[1], 2);
-    EXPECT_EQ(children[2], 1);
+    EXPECT_EQ(children, (TVector<int>{3, 2, 1}));
 }
 
-TEST(TTrie, Finalize) {
-    TTrie<int, i64> trie;
+TEST(TTrie, MoveOnlyValues) {
+    TTrieBuilder<int, std::unique_ptr<int>> builder;
+    auto child = builder.GetOrCreateChild(builder.RootId(), 42);
+    builder.GetValue(child) = std::make_unique<int>(17);
+    auto [trie, remapping] = std::move(builder).Finish();
+    const auto& value = trie.NodeAt(remapping[child]).GetValue();
+    ASSERT_NE(value, nullptr);
+    EXPECT_EQ(*value, 17);
+}
 
-    auto root = trie.Root();
-    root.GetOrCreateChild(1);
-    root.GetOrCreateChild(2);
-    trie.Finalize();
-
-    // After finalize, structure should still be accessible
-    EXPECT_EQ(trie.NodeCount(), 3u);
-    EXPECT_EQ(root.GetFirstChild().GetId(), 2u);
+TEST(TTrie, ExclusiveEndFitsIndex) {
+    using TBuilder = TTrieBuilder<int, int, ui8>;
+    TBuilder builder;
+    static_assert(std::same_as<decltype(builder.RootId()), ui8>);
+    static_assert(std::same_as<TBuilder::TIndex, TBuilder::TTree::TIndex>);
+    for (int i = 1; i < 255; ++i) {
+        builder.GetOrCreateChild(builder.RootId(), i);
+    }
+    EXPECT_THROW(builder.GetOrCreateChild(builder.RootId(), 255), yexception);
+    EXPECT_EQ(builder.GetOrCreateChild(builder.RootId(), 2), 2);
+    auto [trie, _] = std::move(builder).Finish();
+    static_assert(std::same_as<decltype(trie.RootId()), ui8>);
+    EXPECT_EQ(trie.Root().GetSubtreeEnd(), 255);
 }
 
 namespace {
@@ -123,26 +173,26 @@ TEST(TTrie, NonDefaultKeysAndObjectLifetimes) {
     TVector<std::weak_ptr<int>> values;
     {
         TKey rootKey{-1};
-        TTrie<TKey, i64> trie{rootKey};
+        TTrieBuilder<TKey, i64> builder{rootKey};
         EXPECT_EQ(rootKey.Value.use_count(), 2);
         values.push_back(rootKey.Value);
         for (int i = 0; i < 128; ++i) {
             TKey key{i};
-            auto child = trie.Root().GetOrCreateChild(key);
-            child.GetValue() = i;
-            EXPECT_EQ(child.GetId(), trie.Root().GetOrCreateChild(TKey{i}).GetId());
-            EXPECT_EQ(reinterpret_cast<uintptr_t>(&child.GetKey()) % alignof(TKey), 0u);
+            auto child = builder.GetOrCreateChild(builder.RootId(), key);
+            builder.GetValue(child) = i;
+            EXPECT_EQ(child, builder.GetOrCreateChild(builder.RootId(), TKey{i}));
+            EXPECT_EQ(reinterpret_cast<uintptr_t>(&builder.GetKey(child)) % alignof(TKey), 0u);
             values.push_back(key.Value);
         }
-        auto copy = trie;
+        auto copy = builder;
         auto moved = std::move(copy);
-        moved.Root().GetOrCreateChild(TKey{128});
-        EXPECT_EQ(trie.NodeCount(), 129u);
+        moved.GetOrCreateChild(moved.RootId(), TKey{128});
+        EXPECT_EQ(builder.NodeCount(), 129u);
         EXPECT_EQ(moved.NodeCount(), 130u);
-        trie.Finalize();
-        moved.Finalize();
+        auto [trie, _] = std::move(builder).Finish();
         int count = 0;
         for (auto child = trie.Root().GetFirstChild(); !child.IsZero(); child = child.GetNextSibling()) {
+            EXPECT_EQ(reinterpret_cast<uintptr_t>(&child.GetKey()) % alignof(TKey), 0u);
             EXPECT_EQ(child.GetValue(), *child.GetKey().Value);
             ++count;
         }
@@ -157,11 +207,11 @@ TEST(TTrie, NonDefaultKeysAndObjectLifetimes) {
 }
 
 TEST(TTrie, InsertsUsingKeyFromOwnStorage) {
-    TTrie<TKey, i64> trie{TKey{42}};
-    auto node = trie.Root();
+    TTrieBuilder<TKey> builder{TKey{42}};
+    auto node = builder.RootId();
     for (int i = 0; i < 1024; ++i) {
-        node = node.GetOrCreateChild(trie.Root().GetKey());
-        EXPECT_EQ(*node.GetKey().Value, 42);
+        node = builder.GetOrCreateChild(node, builder.GetKey(builder.RootId()));
+        EXPECT_EQ(*builder.GetKey(node).Value, 42);
     }
-    EXPECT_EQ(trie.NodeCount(), 1025u);
+    EXPECT_EQ(builder.NodeCount(), 1025u);
 }

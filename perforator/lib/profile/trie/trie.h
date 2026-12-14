@@ -3,41 +3,33 @@
 #include <library/cpp/containers/absl/flat_hash_map.h>
 
 #include <util/generic/vector.h>
+#include <util/generic/yexception.h>
 
 #include <array>
 #include <concepts>
+#include <ranges>
+#include <tuple>
+#include <utility>
+#include <variant>
 
 namespace NPerforator::NProfile {
 
-// Generic trie with Struct-of-Arrays layout.
-template <typename TKey, typename TValue, std::integral TIndex = ui32>
+template <typename TKey, typename TValue = std::monostate, std::integral Index = ui32>
 class TTrie {
+public:
+    using TIndex = Index;
+
 private:
-    struct TEdgeKey {
+    struct TEntry {
         TKey Key;
-        TIndex ParentId;
-
-        bool operator==(const TEdgeKey& other) const = default;
-
-        template <typename H>
-        friend H AbslHashValue(H h, const TEdgeKey& key) {
-            return H::combine(std::move(h), key.ParentId, key.Key);
-        }
+        TIndex Parent;
+        [[no_unique_address]] TValue Value{};
     };
 
-    // Most CCT nodes have tiny fanout (measured: ~90% have <=1 child, ~99%
-    // have <=4). Storing the first few children inline lets those lookups avoid a
-    // random probe into the global edge hash entirely; only high-degree nodes spill
-    // to EdgeToNode_. Byte-identical to the pure-hash trie (same creation order).
-    static constexpr ui32 InlineCap = 4;
-    using TChildSlots = std::array<TIndex, InlineCap>;
-
 public:
-    friend class TNode;
-
     class TNode {
     public:
-        TNode(TTrie* trie, TIndex id)
+        TNode(const TTrie* trie, TIndex id)
             : Trie_{trie}
             , Id_{id}
         {}
@@ -51,123 +43,192 @@ public:
         }
 
         const TKey& GetKey() const {
-            return Trie_->Keys_[Id_];
+            return Trie_->Nodes_[Id_].Key;
         }
 
         const TValue& GetValue() const {
-            return Trie_->Values_[Id_];
+            return Trie_->Nodes_[Id_].Value;
         }
 
-        TValue& GetValue() {
-            return Trie_->Values_[Id_];
+        TIndex GetSubtreeEnd() const {
+            return Trie_->SubtreeEnd_[Id_];
+        }
+
+        TNode GetParent() const {
+            return {Trie_, Trie_->Nodes_[Id_].Parent};
         }
 
         TNode GetFirstChild() const {
-            return {Trie_, Trie_->FirstChild_[Id_]};
+            TIndex child = Id_ + 1;
+            return {Trie_, child < GetSubtreeEnd() ? child : TIndex{}};
         }
 
         TNode GetNextSibling() const {
-            return {Trie_, Trie_->NextSibling_[Id_]};
+            TIndex next = GetSubtreeEnd();
+            return {Trie_, next < GetParent().GetSubtreeEnd() ? next : TIndex{}};
         }
 
-        TNode GetOrCreateChild(const TKey& key) {
-            // Inline fast path: scan this node's few inline children (cache-local — the
-            // parent was just touched). Only high-degree nodes spill to the global hash.
-            const TChildSlots& slots = Trie_->Inline_[Id_];
-            for (ui32 i = 0; i < InlineCap; ++i) {
-                if (slots[i] == 0) {
-                    // Empty slot (and everything after): key absent — insert inline here.
-                    TIndex newId = Trie_->CreateNode(key, Id_);
-                    TChildSlots& s = Trie_->Inline_[Id_];  // re-fetch: CreateNode may realloc
-                    s[i] = newId;
-                    return {Trie_, newId};
-                }
-                if (Trie_->Keys_[slots[i]] == key) {
-                    return {Trie_, slots[i]};
-                }
-            }
-
-            TEdgeKey edgeKey{key, Id_};
-            auto [it, inserted] = Trie_->EdgeToNode_.try_emplace(edgeKey, 0);
-            if (!inserted) {
-                return {Trie_, it->second};
-            }
-            it->second = Trie_->CreateNode(key, Id_);  // CreateNode doesn't touch EdgeToNode_
-            return {Trie_, it->second};
+        auto Subtree() const {
+            return std::views::iota(Id_, GetSubtreeEnd())
+                | std::views::transform([trie = Trie_](TIndex id) { return trie->NodeAt(id); });
         }
 
     private:
-        TTrie* Trie_;
+        const TTrie* Trie_;
         TIndex Id_;
     };
 
-    explicit TTrie(const TKey& rootKey = {})
-        : Keys_{rootKey}
-        , Values_{{}}
-        , FirstChild_{0}
-        , NextSibling_{0}
-        , Parent_{0}
-        , Inline_(1)
-    {}
-
-    TNode Root() {
-        return {this, 0};
+    static constexpr TIndex RootId() {
+        return 0;
     }
 
     TNode Root() const {
-        return {const_cast<TTrie*>(this), 0};
+        return NodeAt(RootId());
     }
 
-    TNode NodeAt(TIndex idx) {
-        return {this, idx};
-    }
-
-    TNode NodeAt(TIndex idx) const {
-        return {const_cast<TTrie*>(this), idx};
+    TNode NodeAt(TIndex id) const {
+        return {this, id};
     }
 
     TIndex NodeCount() const {
-        return Keys_.size();
+        return Nodes_.size();
     }
 
-    void Finalize() {
-        decltype(EdgeToNode_){}.swap(EdgeToNode_);
-        decltype(Inline_){}.swap(Inline_);  // build-only; render walks the sibling list
-    }
-
-    // Post-order reduction toward the root: combine each non-root node's value into its
-    // parent's, deepest first. A node's id always exceeds its parent's, so a reverse-id
-    // sweep is a valid post-order. The caller supplies the combine, so TTrie imposes
-    // nothing on TValue.
-    template <typename TCombine>
-    void ReduceToRoot(TCombine combine) {
-        for (TIndex i = Keys_.size(); i-- > 1; ) {
-            combine(Values_[Parent_[i]], Values_[i]);
-        }
+    bool SubtreeContains(TIndex rootId, TIndex nodeId) const {
+        return rootId <= nodeId && nodeId < SubtreeEnd_[rootId];
     }
 
 private:
-    // Append a node as a child of `parent`, prepending it to parent's sibling list.
-    // Does not touch EdgeToNode_ or the parent's inline slots (callers handle indexing).
-    TIndex CreateNode(const TKey& key, TIndex parent) {
-        TIndex newId = Keys_.size();
-        Keys_.push_back(key);
-        Values_.push_back({});
-        FirstChild_.push_back(0);
-        NextSibling_.push_back(FirstChild_[parent]);
-        Parent_.push_back(parent);
-        FirstChild_[parent] = newId;
-        Inline_.push_back({});
-        return newId;
+    template <typename, typename, std::integral, size_t>
+    friend class TTrieBuilder;
+
+    TTrie() = default;
+
+    TVector<TEntry> Nodes_;
+    TVector<TIndex> SubtreeEnd_;
+};
+
+template <typename TKey, typename TValue = std::monostate, std::integral Index = ui32, size_t InlineCapacity = 1>
+class TTrieBuilder {
+public:
+    using TIndex = Index;
+    using TTree = TTrie<TKey, TValue, TIndex>;
+
+private:
+    static_assert(InlineCapacity > 0);
+
+    using TEntry = typename TTree::TEntry;
+    using TChildSlots = std::array<TIndex, InlineCapacity>;
+
+public:
+    explicit TTrieBuilder(const TKey& rootKey = {}) {
+        Nodes_.push_back({rootKey, RootId()});
     }
 
-    TVector<TKey> Keys_;
-    TVector<TValue> Values_;
-    TVector<TIndex> FirstChild_;
-    TVector<TIndex> NextSibling_;
-    TVector<TIndex> Parent_;
-    TVector<TChildSlots> Inline_;
-    absl::flat_hash_map<TEdgeKey, TIndex> EdgeToNode_;
+    static constexpr TIndex RootId() {
+        return TTree::RootId();
+    }
+
+    TIndex NodeCount() const {
+        return Nodes_.size();
+    }
+
+    const TKey& GetKey(TIndex id) const {
+        return Nodes_[id].Key;
+    }
+
+    TValue& GetValue(TIndex id) {
+        return Nodes_[id].Value;
+    }
+
+    TIndex GetOrCreateChild(TIndex parent, const TKey& key) {
+        for (size_t i = 0; i < InlineCapacity; ++i) {
+            TIndex child = InlineChildren_[parent][i];
+            if (!child) {
+                TIndex id = CreateNode(parent, key);
+                InlineChildren_[parent][i] = id;
+                return id;
+            }
+            if (Nodes_[child].Key == key) {
+                return child;
+            }
+        }
+        auto& child = OtherChildren_[{parent, key}];
+        if (!child) {
+            child = CreateNode(parent, key);
+        }
+        return child;
+    }
+
+    template <typename TCombine>
+    void ReduceToRoot(TCombine combine) {
+        for (TIndex i = NodeCount(); i-- > 1;) {
+            auto& node = Nodes_[i];
+            combine(Nodes_[node.Parent].Value, node.Value);
+        }
+    }
+
+    std::tuple<TTree, TVector<TIndex>> Finish() && {
+        OtherChildren_ = {};
+        InlineChildren_ = TVector<TChildSlots>{};
+
+        TTree trie;
+        TVector<TIndex> remapping(NodeCount());
+        BuildPreorder(trie, remapping);
+
+        Nodes_ = TVector<TEntry>{};
+        return {std::move(trie), std::move(remapping)};
+    }
+
+private:
+    TIndex CreateNode(TIndex parent, const TKey& key) {
+        Y_ENSURE(std::in_range<TIndex>(Nodes_.size() + 1), "Too many trie nodes");
+        TIndex id = NodeCount();
+        Nodes_.push_back({key, parent});
+        InlineChildren_.push_back({});
+        return id;
+    }
+
+    void BuildPreorder(TTree& trie, TVector<TIndex>& remapping) {
+        TVector<TIndex> nextSibling(NodeCount());
+        for (TIndex i = 1; i < NodeCount(); ++i) {
+            auto& firstChild = remapping[Nodes_[i].Parent];
+            nextSibling[i] = firstChild;
+            firstChild = i;
+        }
+
+        trie.Nodes_.reserve(NodeCount());
+        trie.SubtreeEnd_.yresize(NodeCount());
+
+        auto id = RootId();
+        for (;;) {
+            auto& node = Nodes_[id];
+            TIndex firstChild = remapping[id];
+            remapping[id] = trie.NodeCount();
+            trie.Nodes_.push_back({std::move(node.Key), remapping[node.Parent], std::move(node.Value)});
+
+            if (firstChild) {
+                id = firstChild;
+                continue;
+            }
+
+            for (;;) {
+                trie.SubtreeEnd_[remapping[id]] = trie.NodeCount();
+                if (id == RootId()) {
+                    return;
+                }
+                if (nextSibling[id]) {
+                    id = nextSibling[id];
+                    break;
+                }
+                id = Nodes_[id].Parent;
+            }
+        }
+    }
+
+    TVector<TEntry> Nodes_;
+    TVector<TChildSlots> InlineChildren_{{}};
+    absl::flat_hash_map<std::pair<TIndex, TKey>, TIndex> OtherChildren_;
 };
 
 } // namespace NPerforator::NProfile

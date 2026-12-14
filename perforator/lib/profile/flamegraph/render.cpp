@@ -388,9 +388,10 @@ void RenderTrieToJson(
     };
 
     // Calculate minWeight threshold based on root event count
-    const i64 rootEventCount = trie.Root().GetValue().EventCount;
+    const auto root = trie.Root();
+    const auto& rootValue = root.GetValue();
     const i64 minEventThreshold = options.min_weight() > 0.0
-        ? static_cast<i64>(rootEventCount * options.min_weight())
+        ? static_cast<i64>(rootValue.EventCount * options.min_weight())
         : 0;
 
     // Pre-intern "(pruned stack)" for min-weight filtered children aggregation
@@ -410,10 +411,10 @@ void RenderTrieToJson(
     // root) and the TRenderedNode is carried through the BFS, so writing never
     // re-renders. Previously every node was rendered twice (once to sort it among
     // its siblings, once to write it as an entry).
-    constexpr ui32 PrunedNodeMarker = std::numeric_limits<ui32>::max();
+    constexpr auto PrunedNodeMarker = std::numeric_limits<TFlameTrie::TIndex>::max();
 
     struct TLevelEntry {
-        ui32 NodeIdx;            // PrunedNodeMarker => aggregated "(pruned stack)" node
+        TFlameTrie::TIndex NodeIdx;  // PrunedNodeMarker => aggregated "(pruned stack)" node
         i32 ParentLevelIdx;
         TRenderedNode Rendered;  // pre-rendered, never recomputed
         i64 SampleCount;
@@ -424,12 +425,8 @@ void RenderTrieToJson(
     TVector<TLevelEntry> nextLevel;
     TVector<TLevelEntry> children;  // reused per node for sibling sorting
 
-    {
-        auto root = trie.Root();
-        const auto& rootValue = root.GetValue();
-        currentLevel.push_back({0, -1, renderDense(root.GetKey()),
-                                rootValue.SampleCount, rootValue.EventCount});
-    }
+    currentLevel.push_back({root.GetId(), -1, renderDense(root.GetKey()),
+                            rootValue.SampleCount, rootValue.EventCount});
 
     static constexpr TStringBuf prunedStackName = "(pruned stack)";
 
@@ -513,6 +510,10 @@ void RenderTrieToJson(
         }
 
         writer.EndArray();
+        if (buffer.GetSize() >= 64 * 1024) {
+            out.Write(buffer.GetString(), buffer.GetSize());
+            buffer.Clear();
+        }
         currentLevel.swap(nextLevel);
     }
 

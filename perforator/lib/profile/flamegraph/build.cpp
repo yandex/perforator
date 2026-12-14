@@ -55,7 +55,7 @@ namespace {
 // the stack (emitting the "(truncated stack)" marker). Bitfields keep it ui64-sized so it
 // fits the memo value slot without packing.
 struct TSegmentOutcome {
-    ui32 EndNode = 0;
+    TFlameTrie::TIndex EndNode = TFlameTrie::RootId();
     ui32 Length : 31 = 0;
     ui32 Truncated : 1 = 0;
 };
@@ -65,7 +65,8 @@ static_assert(std::is_standard_layout_v<TSegmentOutcome>);
 static_assert(std::is_trivially_copyable_v<TSegmentOutcome>);
 
 // Segment-memo key: the (startNode id, segment id) pair the outcome is cached against.
-ui64 SegmentMemoKey(ui32 startNodeId, ui32 segmentId) {
+ui64 SegmentMemoKey(TFlameTrie::TIndex startNodeId, ui32 segmentId) {
+    static_assert(std::numeric_limits<TFlameTrie::TIndex>::digits <= 32);
     return (static_cast<ui64>(startNodeId) << 32) | segmentId;
 }
 
@@ -74,19 +75,18 @@ ui64 SegmentMemoKey(ui32 startNodeId, ui32 segmentId) {
 TFlameTrieResult BuildFlameTrie(
     TProfile profile,
     const NProto::NProfile::RenderOptions& options,
-    TValueTypeId sampleTypeIndex
+    TValueTypeId sampleTypeIndex,
+    TVector<TFlameTrie::TIndex>* nodeIdRemapping
 ) {
     auto keyIds = TWellKnownLabelKeyIds::Build(profile);
 
-    TFlameTrieResult result;
-    TFlameTrie& trie = result.Trie;
-    TVector<TFlameNodeId>& denseToNode = result.DenseToNode;
+    TFlameTrieBuilder builder;
+    TVector<TFlameNodeId> denseToNode;
 
     // Intern each distinct node identity to a dense ui32 (id 0 == root). The trie
     // is then keyed by ui32 instead of the variant, shrinking the edge-map key from ~28 to
     // 8 bytes (far more cache-resident). denseToNode maps id -> identity for rendering.
     absl::flat_hash_map<TFlameNodeId, ui32> nodeIntern;
-    denseToNode.clear();
     auto intern = [&](const TFlameNodeId& id) -> ui32 {
         auto [it, inserted] = nodeIntern.try_emplace(id, static_cast<ui32>(denseToNode.size()));
         if (inserted) {
@@ -164,13 +164,13 @@ TFlameTrieResult BuildFlameTrie(
             continue;
         }
 
-        auto node = trie.Root();
+        auto node = builder.RootId();
         ui32 depth = 0;  // labels + frames descended; drives depth-limit truncation
 
         // descend builds structure only; the value is added once at the leaf below
         // and propagated up by ReduceToRoot after the whole build.
         auto descend = [&](ui32 denseId) {
-            node = node.GetOrCreateChild(denseId);
+            node = builder.GetOrCreateChild(node, denseId);
             ++depth;
         };
 
@@ -250,13 +250,13 @@ TFlameTrieResult BuildFlameTrie(
                 break;
             }
             TStackSegment segment = stack.GetStackSegment();
-            ui64 memoKey = SegmentMemoKey(node.GetId(), segment.GetIndex().GetInternalIndex());
+            ui64 memoKey = SegmentMemoKey(node, segment.GetIndex().GetInternalIndex());
 
             auto [it, inserted] = segMemo.try_emplace(memoKey);
             if (!inserted) {
                 // Deterministic replay: jump to the recorded end, advancing depth so later
                 // segments see the right cap, and stop here if this segment was truncated.
-                node = trie.NodeAt(it->second.EndNode);
+                node = it->second.EndNode;
                 depth += it->second.Length;
                 if (it->second.Truncated) {
                     truncated = true;
@@ -274,7 +274,7 @@ TFlameTrieResult BuildFlameTrie(
                             truncated = true;
                             break;
                         }
-                        node = node.GetOrCreateChild(frameFlat[k]);
+                        node = builder.GetOrCreateChild(node, frameFlat[k]);
                         ++depth;
                     }
                     if (truncated) {
@@ -282,7 +282,7 @@ TFlameTrieResult BuildFlameTrie(
                     }
                 }
                 it->second = TSegmentOutcome{
-                    .EndNode = node.GetId(),
+                    .EndNode = node,
                     .Length = depth - startDepth,
                     .Truncated = truncated,
                 };
@@ -298,7 +298,7 @@ TFlameTrieResult BuildFlameTrie(
                     truncated = true;
                     break;
                 }
-                node = node.GetOrCreateChild(frameFlat[k]);
+                node = builder.GetOrCreateChild(node, frameFlat[k]);
                 ++depth;
             }
         }
@@ -306,14 +306,17 @@ TFlameTrieResult BuildFlameTrie(
             descend(truncatedDense);
         }
 
-        node.GetValue() += value;  // self-count at the leaf
+        builder.GetValue(node) += value;  // self-count at the leaf
     }
 
-    trie.ReduceToRoot([](TFlameValue& parent, const TFlameValue& child) {
+    builder.ReduceToRoot([](TFlameValue& parent, const TFlameValue& child) {
         parent += child;
     });
-    trie.Finalize();
-    return result;
+    auto [trie, remapping] = std::move(builder).Finish();
+    if (nodeIdRemapping) {
+        *nodeIdRemapping = std::move(remapping);
+    }
+    return {std::move(trie), std::move(denseToNode)};
 }
 
 ////////////////////////////////////////////////////////////////////////////////
