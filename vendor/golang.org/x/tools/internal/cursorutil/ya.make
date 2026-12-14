@@ -2,10 +2,8 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.51.0)
+VERSION(v0.52.0)
 
-SRCS(
-    iters.go
-)
+ALL_GO_SRCS()
 
 END()
