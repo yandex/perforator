@@ -6,6 +6,7 @@ import { Button, Icon, Switch } from '@gravity-ui/uikit';
 
 import type { DenselyPackedCoordinates } from '../../densely-packed';
 import { useSearchPattern } from '../../hooks/use-search-pattern';
+import { intersectKeepCoordinates } from '../../keep-coordinates';
 import type { GoToDefinitionHref } from '../../models/goto';
 import type { ProfileData, StringifiedNode } from '../../models/Profile';
 import type { UserSettings } from '../../models/UserSettings';
@@ -48,6 +49,8 @@ export interface FlamegraphProps extends Pick<RenderFlamegraphOptions, 'onFinish
     getState: GetStateFromQuery<QueryKeys>;
     setState: SetStateFromQuery<QueryKeys>;
     className?: string;
+    /** Controls rendered before the built-in toolbar buttons. */
+    toolbarStart?: React.ReactNode;
     onFrameClick?: (event: React.MouseEvent, frame: StringifiedNode) => void;
     onFrameAltClick?: (event: React.MouseEvent, frame: StringifiedNode) => void;
     onContextClick?: (event: React.MouseEvent, frame: StringifiedNode) => void;
@@ -65,6 +68,7 @@ export interface FlamegraphProps extends Pick<RenderFlamegraphOptions, 'onFinish
     showLineNumbers?: boolean;
     setShowLineNumbers?: (showLineNumbers: boolean) => void;
     disableLineNumbers?: boolean;
+    keepCoordinates?: DenselyPackedCoordinates | null;
 }
 
 const MAX_FIREFOX_DEPTH = 768;
@@ -81,6 +85,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
     getState: getQuery,
     setState: outerSetQuery,
     className,
+    toolbarStart,
     onFrameClick,
     getHoverText,
     isLeftHeavy,
@@ -98,6 +103,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
     setShowLineNumbers,
     disableLineNumbers,
     useSelfAsScrollParent,
+    keepCoordinates = null,
 }) => {
     const flamegraphContainer = React.useRef<HTMLDivElement | null>(null);
     const flamegraphCanvas = React.useRef<HTMLCanvasElement | null>(null);
@@ -176,7 +182,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
 
     const { searchPattern, excludeSearchPattern } = useSearchPattern(search, excludeSearch, exactMatch, caseInsensitive);
 
-    const foundCoords: DenselyPackedCoordinates | null = useMemo(() => {
+    const searchFoundCoords: DenselyPackedCoordinates | null = useMemo(() => {
         if (!profileData || !search || !keepOnlyFound) {
             return null;
         }
@@ -190,6 +196,12 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
 
         return searchFn(readString, shorten, shouldShortenTextForOverview, profileData.rows, searchPattern, excludeSearchPattern);
     }, [profileData, search, keepOnlyFound, userSettings.shortenFrameTexts, searchPattern, excludeSearchPattern]);
+
+    const foundCoords = useMemo(() => {
+        return profileData
+            ? intersectKeepCoordinates(profileData.rows, searchFoundCoords, keepCoordinates)
+            : null;
+    }, [keepCoordinates, profileData, searchFoundCoords]);
 
     React.useEffect(() => {
         if (flamegraphContainer.current) {
@@ -389,6 +401,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
         <div className={b('header-wrapper')}>
             <div className="flamegraph__header">
                 <div className="flamegraph__buttons">
+                    {toolbarStart}
                     <Button className="flamegraph__button flamegraph__button_reverse" onClick={handleReverse}>
                         <Icon data={reverse ? BarsDescendingAlignLeftArrowDown : BarsAscendingAlignLeftArrowUp} /> Reverse
                     </Button>

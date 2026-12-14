@@ -1,0 +1,117 @@
+.facet-filter {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--g-spacing-4);
+    border-right: 1px solid var(--g-color-line-generic);
+    background: var(--g-color-base-background);
+}
+
+.facet-filter__header {
+    display: flex;
+    min-height: 28px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--g-spacing-2);
+}
+
+.facet-filter__title {
+    margin: 0;
+    font-size: var(--g-text-header-1-font-size);
+    line-height: var(--g-text-header-1-line-height);
+    font-weight: 600;
+}
+
+.facet-filter__search {
+    margin-top: var(--g-spacing-3);
+}
+
+.facet-filter__groups {
+    display: flex;
+    flex-direction: column;
+    gap: var(--g-spacing-5);
+    margin-top: var(--g-spacing-5);
+}
+
+.facet-filter__group {
+    min-width: 0;
+}
+
+.facet-filter__group-title {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: var(--g-spacing-2);
+    font-weight: 600;
+}
+
+.facet-filter__group-count,
+.facet-filter__value-percent,
+.facet-filter__more,
+.facet-filter__empty {
+    color: var(--g-color-text-secondary);
+}
+
+.facet-filter__group-count,
+.facet-filter__value-percent {
+    font-size: var(--g-text-body-short-font-size);
+    font-weight: normal;
+}
+
+.facet-filter__values {
+    display: flex;
+    flex-direction: column;
+    gap: var(--g-spacing-2);
+    margin-top: var(--g-spacing-2);
+}
+
+.facet-filter__checkbox {
+    width: 100%;
+}
+
+.facet-filter__checkbox .g-checkbox__content {
+    min-width: 0;
+    flex: 1;
+}
+
+.facet-filter__value {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--g-spacing-2);
+}
+
+.facet-filter__value-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.facet-filter__value-percent {
+    flex-shrink: 0;
+}
+
+.facet-filter__more,
+.facet-filter__empty {
+    margin-top: var(--g-spacing-2);
+    font-size: var(--g-text-body-short-font-size);
+}
+
+@media (max-width: 768px) {
+    .facet-filter {
+        border-right: 0;
+        border-bottom: 1px solid var(--g-color-line-generic);
+    }
+
+    .facet-filter__groups {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--g-spacing-5);
+    }
+}
+
+@media (max-width: 480px) {
+    .facet-filter__groups {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

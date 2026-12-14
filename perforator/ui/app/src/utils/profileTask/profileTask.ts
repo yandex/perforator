@@ -13,6 +13,7 @@ import { getFormat } from '../renderingFormat';
 import { makeSelector } from '../selector';
 
 import { getRenderFlamegraph } from './getRenderFlamegraph';
+import { preserveWellKnownQueryParams } from './preserveWellKnown';
 
 
 export const taskQueryToSearchParams = (query: ProfileTaskQuery): { [key: string]: string } => (
@@ -140,10 +141,11 @@ export function redirectToTaskPage<Q extends ProfileTaskQuery> (
     query: Q,
     replace = false,
 ) {
+    const preserved = preserveWellKnownQueryParams(new URLSearchParams(window.location.search));
     return navigate(
         {
             pathname: generatePath(routes.build),
-            search: createSearchParams(taskQueryToSearchParams(query)).toString(),
+            search: createSearchParams({ ...Object.fromEntries(preserved), ...taskQueryToSearchParams(query) }).toString(),
         },
         { replace },
     );

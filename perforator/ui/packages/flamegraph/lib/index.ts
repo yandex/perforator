@@ -11,3 +11,4 @@ export * from './models/UserSettings';
 export * from './models/goto';
 export * from './models/Profile';
 export * from './hooks/use-left-heavy';
+export * from './facets';

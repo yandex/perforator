@@ -4,21 +4,27 @@ import { useNavigate } from 'react-router-dom';
 
 import type { FlamegraphProps, QueryKeys, TopTableProps } from '#flamegraph';
 import {
+    buildFacetIndex,
     calculateTopForTable as calculateTopForTableOriginal,
     Flamegraph,
+    getAvailableFacetGroups,
+    getFacetKeepCoordinates,
     SideBySide,
     TopTable,
     useLeftHeavyProfile,
 } from '#flamegraph';
 
-import { Loader } from '@gravity-ui/uikit';
+import { Funnel } from '@gravity-ui/icons';
+import { Button, Icon, Loader } from '@gravity-ui/uikit';
 import { Tabs } from '@gravity-ui/uikit/legacy';
 
 import { Beta } from 'src/components/Beta/Beta';
 import { ErrorBoundary } from 'src/components/ErrorBoundary/ErrorBoundary';
 import { useFullscreen } from 'src/components/Fullscreen/FullscreenContext';
 import { uiFactory } from 'src/factory';
+import { useUserSettings } from 'src/providers/UserSettingsProvider';
 import { boolToString } from 'src/utils/bool';
+import { cn } from 'src/utils/cn';
 import { withMeasureTime } from 'src/utils/logging';
 import { measureBrowserMemory } from 'src/utils/performance';
 import { useTypedQuery } from 'src/utils/query';
@@ -26,10 +32,14 @@ import { createSuccessToast } from 'src/utils/toaster';
 
 import type { Tab } from '../TaskFlamegraph/TaskFlamegraph';
 
+import { FacetFilter } from './FacetFilter/FacetFilter';
+import { useFacetSelection } from './FacetFilter/useFacetSelection';
 import i18n from './i18n';
 
 import './Visualisation.css';
 
+
+const b = cn('visualisation');
 
 const calculateTopForTable = withMeasureTime(calculateTopForTableOriginal, 'calculateTopForTable', (ms) => uiFactory().rum()?.sendDelta?.('calculateTopForTable', ms));
 
@@ -101,6 +111,12 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
     const tab: Tab = getQuery('tab', 'flame') as Tab;
     const isTopTab = tab === 'top' || tab === 'sbs';
     const [isFirstTopRender, setIsFirstTopRender] = React.useState(isTopTab);
+    const { userSettings, setUserSettings } = useUserSettings();
+    const isFacetFilterCollapsed = userSettings.facetFilterCollapsed;
+    const setIsFacetFilterCollapsed = React.useCallback((collapsed: boolean) => {
+        setUserSettings({ ...userSettings, facetFilterCollapsed: collapsed });
+    }, [setUserSettings, userSettings]);
+    const facetFilterId = React.useId();
     React.useEffect(() => {
         setIsFirstTopRender(isFirstTopRender || isTopTab);
     }, [isFirstTopRender, isTopTab]);
@@ -131,6 +147,17 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
     }, []);
 
     const newProfileData = useLeftHeavyProfile(profileData, isLeftHeavy, getQuery, setQuery, leftHeavyProfileOptions);
+    const facetProfileData = props.isDiff ? null : newProfileData;
+    const facetIndex = React.useMemo(() => buildFacetIndex(facetProfileData), [facetProfileData]);
+    const [facetSelection, handleFacetToggle, clearFacetSelection] = useFacetSelection();
+    const facetKeepCoordinates = React.useMemo(
+        () => getFacetKeepCoordinates(facetProfileData, facetIndex, facetSelection),
+        [facetIndex, facetSelection, facetProfileData],
+    );
+    const availableFacetGroups = React.useMemo(
+        () => getAvailableFacetGroups(facetProfileData, facetIndex, facetSelection, facetKeepCoordinates),
+        [facetIndex, facetKeepCoordinates, facetSelection, facetProfileData],
+    );
     React.useEffect(() => {
         if (tab === 'sbs') {
             setEnabled(true);
@@ -155,6 +182,26 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
         }
     }, [totalFrames]);
 
+    const handleFlamegraphFinish = React.useCallback<NonNullable<FlamegraphProps['onFinishRendering']>>((opts) => {
+        const size = getFlamegraphSize(totalFrames ?? 0);
+        onFinishRendering?.();
+        const memory = measureBrowserMemory();
+        function sendWithMetric(metricId: string) {
+            if (opts?.delta && opts?.textNodesCount) {
+                const additional = { textNodesCount: opts.textNodesCount, exceededLimit: opts.exceededLimit,
+                    ...(memory ? memory : {}),
+                };
+                uiFactory().rum()?.sendDelta?.(metricId, opts.delta, { additional });
+                uiFactory().rum()?.logInt?.(`${metricId}-nodes`, opts.textNodesCount);
+                if (memory) {
+                    uiFactory().rum()?.logMemory?.(metricId, memory);
+                }
+            }
+        }
+        sendWithMetric(RUM_BASE_NAME);
+        sendWithMetric(RUM_BASE_NAME + '-' + size);
+    }, [onFinishRendering, totalFrames]);
+
     let content: React.JSX.Element | undefined;
 
     if (props.loading) {
@@ -165,25 +212,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
             getState: getQuery,
             setState: setQuery,
             useSelfAsScrollParent: true,
-            onFinishRendering: (opts) => {
-                const size = getFlamegraphSize(totalFrames ?? 0);
-                onFinishRendering?.();
-                const memory = measureBrowserMemory();
-                function sendWithMetric(metricId: string) {
-                    if (opts?.delta && opts?.textNodesCount) {
-                        const additional = { textNodesCount: opts.textNodesCount, exceededLimit: opts.exceededLimit,
-                            ...(memory ? memory : {}),
-                        };
-                        uiFactory().rum()?.sendDelta?.(metricId, opts.delta, { additional });
-                        uiFactory().rum()?.logInt?.(`${metricId}-nodes`, opts.textNodesCount);
-                        if (memory) {
-                            uiFactory().rum()?.logMemory?.(metricId, memory);
-                        }
-                    }
-                }
-                sendWithMetric(RUM_BASE_NAME);
-                sendWithMetric(RUM_BASE_NAME + '-' + size);
-            },
+            onFinishRendering: handleFlamegraphFinish,
             onSuccess: createSuccessToast,
             goToDefinitionHref: uiFactory().goToDefinitionHref,
             isLeftHeavy,
@@ -208,11 +237,49 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
         } : null;
 
         if (tab === 'flame' ) {
-            content = <ErrorBoundary>
-                <Flamegraph
-                    {...flamegraphProps}
-                />
-            </ErrorBoundary>;
+            const activeFacetCount = Object.values(facetSelection).reduce((count, values) => count + values.size, 0);
+            const showFacetPanel = !props.isDiff && (facetIndex.groups.length > 0 || activeFacetCount > 0);
+            const filtersButton = showFacetPanel && (
+                <Button
+                    className={b('filters-toggle', { active: activeFacetCount > 0 }, 'flamegraph__button')}
+                    view={activeFacetCount > 0 ? 'outlined-info' : 'normal'}
+                    title={isFacetFilterCollapsed ? 'Expand filters' : 'Collapse filters'}
+                    aria-controls={facetFilterId}
+                    aria-expanded={!isFacetFilterCollapsed}
+                    onClick={() => setIsFacetFilterCollapsed(!isFacetFilterCollapsed)}
+                >
+                    <Icon data={Funnel} size={16} />
+                    Filters{activeFacetCount > 0 && ` · ${activeFacetCount} active`}
+                </Button>
+            );
+            const flamegraph = (
+                <ErrorBoundary>
+                    <Flamegraph
+                        {...flamegraphProps}
+                        keepCoordinates={facetKeepCoordinates}
+                        toolbarStart={filtersButton}
+                    />
+                </ErrorBoundary>
+            );
+
+            content = showFacetPanel ? (
+                <div className={b('flamegraph-view')}>
+                    <div className={b('flamegraph-layout', { collapsed: isFacetFilterCollapsed })}>
+                        <FacetFilter
+                            id={facetFilterId}
+                            groups={availableFacetGroups}
+                            selection={facetSelection}
+                            activeCount={activeFacetCount}
+                            collapsed={isFacetFilterCollapsed}
+                            onToggle={handleFacetToggle}
+                            onClear={clearFacetSelection}
+                        />
+                        <div className={b('flamegraph-main')}>
+                            {flamegraph}
+                        </div>
+                    </div>
+                </div>
+            ) : flamegraph;
         }
         if (tab === 'top' && topTableProps) {
             content = <TopTable
@@ -231,7 +298,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
 
     return <React.Fragment>
         <Tabs
-            className={'visualisation_tabs'}
+            className={b('tabs')}
             activeTab={tab}
             items={[
                 { id: 'flame', title: i18n('flamegraph') },

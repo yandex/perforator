@@ -2,6 +2,8 @@ import type { QueryKeys } from '#flamegraph';
 import { pprofQueryKeys } from '#flamegraph/pprof/options';
 
 
+type PreservedQueryKey = QueryKeys | 'facets';
+
 const WELL_KNOWN_QUERY_PARAMS: string[] = [
     'flamegraphQuery',
     'exactMatch',
@@ -13,8 +15,9 @@ const WELL_KNOWN_QUERY_PARAMS: string[] = [
     'keepOnlyFound',
     'topQuery',
     'flameBase',
+    'facets',
     ...pprofQueryKeys,
-] satisfies (QueryKeys | typeof pprofQueryKeys[number])[];
+] satisfies (PreservedQueryKey | typeof pprofQueryKeys[number])[];
 
 export function preserveWellKnownQueryParams(searchParams: URLSearchParams): URLSearchParams {
     const preserved = new URLSearchParams();

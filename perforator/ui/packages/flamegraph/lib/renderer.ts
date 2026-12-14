@@ -637,6 +637,10 @@ export const renderFlamegraph: RenderFlamegraphType = (
         }
     }
     function initCanvas() {
+        // A previous renderer instance leaves a pixel width inline. Clear it
+        // before measuring so a remount after a container resize uses the
+        // current CSS width rather than the previous layout's width.
+        canvas.style.removeProperty('width');
         canvasWidth = canvas.offsetWidth;
         canvas.style.width = canvasWidth + 'px';
         canvas.width = canvasWidth * (devicePixelRatio || 1);
@@ -974,19 +978,46 @@ export const renderFlamegraph: RenderFlamegraphType = (
     }
 
 
-    const onResize = () => requestAnimationFrame(() => {
-        const [initialH, initialI] = resetInvalidFrameCoordinate(rows, getState, setState);
-        //@ts-ignore
-        canvas.style.width = null;
-        initCanvas();
-        const layerCount = fg.prerenderOffsets(canvasWidth!, [initialH, initialI], omittedStacks, foundCoords, shouldSwapDiff);
-        initCanvasVertical(layerCount, !reverse, scrollParent);
-        render({ pattern: searchPattern });
-    });
-    window.addEventListener('resize', onResize);
+    let resizeAnimationFrame: number | undefined;
+    const onResize = () => {
+        if (resizeAnimationFrame !== undefined) {
+            cancelAnimationFrame(resizeAnimationFrame);
+        }
+
+        resizeAnimationFrame = requestAnimationFrame(() => {
+            resizeAnimationFrame = undefined;
+            const [initialH, initialI] = resetInvalidFrameCoordinate(rows, getState, setState);
+            initCanvas();
+            const layerCount = fg.prerenderOffsets(canvasWidth!, [initialH, initialI], omittedStacks, foundCoords, shouldSwapDiff);
+            initCanvasVertical(layerCount, !reverse, scrollParent);
+            render({ pattern: searchPattern });
+        });
+    };
+
+    let resizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver === 'undefined') {
+        window.addEventListener('resize', onResize);
+    } else {
+        let containerWidth = flamegraphContainer.clientWidth;
+        resizeObserver = new ResizeObserver(([entry]) => {
+            const nextWidth = Math.round(entry.contentRect.width);
+            if (nextWidth !== containerWidth) {
+                containerWidth = nextWidth;
+                onResize();
+            }
+        });
+        resizeObserver.observe(flamegraphContainer);
+    }
 
     return () => {
-        window.removeEventListener('resize', onResize);
+        if (resizeObserver) {
+            resizeObserver.disconnect();
+        } else {
+            window.removeEventListener('resize', onResize);
+        }
+        if (resizeAnimationFrame !== undefined) {
+            cancelAnimationFrame(resizeAnimationFrame);
+        }
     };
 
     function renderHighlight(title: string, newColor: string | null, left: number, top: number, width: number) {

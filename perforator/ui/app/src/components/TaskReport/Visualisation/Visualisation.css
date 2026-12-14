@@ -1,7 +1,66 @@
-.visualisation_tabs {
+.visualisation__tabs {
     flex-shrink: 0;
 }
 
 .flamegraph {
     overflow-y: auto;
+}
+
+.visualisation__flamegraph-view {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.visualisation__flamegraph-layout {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(224px, 256px) minmax(0, 1fr);
+    column-gap: var(--g-spacing-2);
+    align-items: stretch;
+}
+
+.visualisation__flamegraph-layout_collapsed {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.visualisation__flamegraph-layout .facet-filter {
+    position: sticky;
+    top: 0;
+    max-height: 100%;
+    overflow-y: auto;
+}
+
+.visualisation__flamegraph-main {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+}
+
+.visualisation__flamegraph-main > .flamegraph {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.visualisation__filters-toggle_active {
+    --g-button-background-color: var(--g-color-base-info-light);
+    --g-button-background-color-hover: var(--g-color-base-info-light-hover);
+}
+
+@media (max-width: 768px) {
+    .visualisation__flamegraph-layout,
+    .visualisation__flamegraph-layout_collapsed {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .visualisation__flamegraph-layout .facet-filter {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
+    }
 }

@@ -18,6 +18,7 @@ export interface UserSettings {
     reverseFlameByDefault: boolean;
     mergeIntoPprofByDefault: boolean;
     pythonPrettifyLevel: PythonPrettifyLevel;
+    facetFilterCollapsed: boolean;
 }
 
 const getUserSettingsFromLocalStorage = (): any => {
@@ -45,6 +46,7 @@ export const initialUserSettings = (): UserSettings => {
         numTemplating: 'hugenum',
         pythonPrettifyLevel: 'off',
         ...userSettings,
+        facetFilterCollapsed: userSettings['facetFilterCollapsed'] ?? false,
         theme,
     };
 };
