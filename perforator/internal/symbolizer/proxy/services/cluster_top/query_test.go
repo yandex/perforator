@@ -98,6 +98,8 @@ func TestQueryResultAndAverageCPU(t *testing.T) {
 			require.True(t, resp.HasMore)
 			require.Equal(t, generationStatus, resp.Generation.GenerationStatus)
 			row := resp.Rows[0]
+			require.NotNil(t, row.HasSourceLines)
+			require.False(t, row.GetHasSourceLines())
 			require.Equal(t, "worker", row.Key.GetFunction())
 			require.Equal(t, "build", row.Key.GetBuildID())
 			require.Nil(t, row.Key.CommitID)

@@ -51,6 +51,7 @@ func WithFunctionFilter(function string) CountTotalSelfCyclesOption {
 }
 
 type QueryRow struct {
+	HasSourceLines   uint8   `ch:"has_source_lines"`
 	Function         string  `ch:"function"`
 	Service          string  `ch:"service"`
 	BuildID          string  `ch:"build_id"`

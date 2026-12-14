@@ -165,6 +165,7 @@ func prepareQuery(req *pb.ClusterTopQueryRequest) (squirrel.SelectBuilder, error
 		builder = builder.Column(expression)
 	}
 	builder = builder.Columns("sum(src.self_cycles) AS self_cycles", "sum(src.cumulative_cycles) AS cumulative_cycles")
+	builder = builder.Column("max(notEmpty(src.source_file) AND src.source_line > 0) AS has_source_lines")
 	for _, field := range groups {
 		builder = builder.GroupBy("src." + columns[field])
 	}

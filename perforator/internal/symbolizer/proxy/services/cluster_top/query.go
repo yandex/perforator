@@ -46,7 +46,8 @@ func (s *APIService) QueryClusterTop(ctx context.Context, req *pb.ClusterTopQuer
 	result := &pb.ClusterTopQueryResponse{Generation: generation, HasMore: data.HasMore}
 	for _, row := range data.Rows {
 		result.Rows = append(result.Rows, &pb.ClusterTopQueryRow{
-			Key: queryKey(row),
+			Key:            queryKey(row),
+			HasSourceLines: proto.Bool(row.HasSourceLines != 0),
 			Metrics: &pb.ClusterTopQueryMetrics{
 				SelfCPU:       averageCPU(&row.SelfCycles, interval),
 				CumulativeCPU: averageCPU(&row.CumulativeCycles, interval),

@@ -15,12 +15,7 @@ interface ClusterTopRowCount {
 export interface ClusterTopRow {
     Name: string;
     Count: ClusterTopRowCount;
-    type: 'function' | 'service';
-    services?: ClusterTopRow[];
-    isLoadingServices?: boolean;
-    error?: string;
-    // present only for services
-    parentFunction?: string;
+    type: 'function' | 'details';
 }
 
 type WireFormatClusterTopCount = ClusterTopCount & {
@@ -47,7 +42,7 @@ function formatPct(value: number): string {
     return `${paddedInteger}.${decimal}%`;
 }
 
-function mapCount(count: WireFormatClusterTopCount | undefined, timeInterval: number): ClusterTopRowCount {
+export function mapCount(count: WireFormatClusterTopCount | undefined, timeInterval: number): ClusterTopRowCount {
     if (!count) {
         return {
             Self: 0,
@@ -66,8 +61,8 @@ function mapCount(count: WireFormatClusterTopCount | undefined, timeInterval: nu
     const cumulativePct = takeNumber(count?.CumulativePct) ?? 0;
 
     return {
-        Self: Math.round((self) / timeInterval),
-        Cumulative: Math.round((cumulative) / timeInterval),
+        Self: self / timeInterval,
+        Cumulative: cumulative / timeInterval,
         SelfPct: formatPct(selfPct),
         CumulativePct: formatPct(cumulativePct),
         SelfPctValue: selfPct,
@@ -80,22 +75,9 @@ export function convertToFunctionRow(entry: ClusterTopEntry, timeInterval: numbe
         Name: entry.Name,
         Count: mapCount(entry.Count, timeInterval),
         type: 'function',
-        services: undefined,
-        isLoadingServices: false,
     };
 }
-
-export function convertToServiceRow(parentName: string, entry: ClusterTopEntry, timeInterval: number): ClusterTopRow {
-    return {
-        Name: entry.Name,
-        Count: mapCount(entry.Count, timeInterval),
-        type: 'service',
-        parentFunction: parentName,
-    };
-}
-
 
 export function countHoursInterval(generation: ClusterTopGeneration) {
-    const timeInterval = dayjs(generation.To).diff(dayjs(generation.From), 'hours');
-    return timeInterval;
+    return dayjs(generation.To).diff(dayjs(generation.From), 'hours', true);
 }

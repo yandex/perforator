@@ -37,6 +37,36 @@
     padding-left: var(--left-indent);
 }
 
+.cluster-top-table__function-row,
+.cluster-top-table__expand {
+    cursor: pointer;
+}
+
+.cluster-top-table__function-row:hover {
+    background-color: var(--g-color-base-simple-hover);
+}
+
+.cluster-top-table__function-name,
+.cluster-top-table__expand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--g-spacing-1);
+}
+
+.cluster-top-table__expand {
+    padding: var(--g-spacing-1) 0;
+    border: 0;
+    background: transparent;
+    color: var(--g-color-text-primary);
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.cluster-top-table__expand svg {
+    flex-shrink: 0;
+}
+
 .cluster-top-table__name {
     font-size: var(--g-text-body-1-font-size);
     font-family: var(--g-font-family-monospace);
@@ -86,4 +116,13 @@
 
 .cluster-top-table__header_count {
     text-align: right;
+}
+
+.cluster-top-table__details {
+    padding: var(--g-spacing-2) var(--g-spacing-3) var(--g-spacing-3) var(--left-indent);
+    background-color: var(--g-color-base-generic-ultralight);
+}
+
+.cluster-top-table__function-name {
+    flex-wrap: wrap;
 }

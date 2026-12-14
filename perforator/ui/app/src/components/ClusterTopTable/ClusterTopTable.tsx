@@ -1,68 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { generatePath } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 
-import { useQueryClient } from '@tanstack/react-query';
-
-import { Flame } from '@gravity-ui/icons';
+import { ArrowUpRight, ChevronDown, ChevronRight } from '@gravity-ui/icons';
 import type { Cell, ColumnDef, Header } from '@gravity-ui/table';
-import { Table as GravityTable, TreeExpandableCell, useTable } from '@gravity-ui/table';
-import type { ExpandedState, OnChangeFn, SortingState } from '@gravity-ui/table/tanstack';
+import { Table as GravityTable, useTable } from '@gravity-ui/table';
+import type { ExpandedState, SortingState } from '@gravity-ui/table/tanstack';
 import { getCoreRowModel, getExpandedRowModel, getSortedRowModel } from '@gravity-ui/table/tanstack';
-import type { ProgressColorStops } from '@gravity-ui/uikit';
-import { Button, ClipboardButton, HelpMark, Icon, Loader, Progress, TextInput, Tooltip } from '@gravity-ui/uikit';
+import { ActionTooltip, Button, ClipboardButton, HelpMark, Icon, Loader, TextInput } from '@gravity-ui/uikit';
 
 import { routes } from 'src/const/routes';
-import { uiFactory } from 'src/factory';
-import type { ClusterTopEntry, ClusterTopGenerationStatus } from 'src/generated/perforator/proto/perforator/perforator';
-import { apiClient } from 'src/utils/api';
+import type { ClusterTopGeneration } from 'src/generated/perforator/proto/perforator/perforator';
 import { cn } from 'src/utils/cn';
 import { useTypedQuery } from 'src/utils/query';
 
 import { ErrorPanel } from '../ErrorPanel/ErrorPanel';
 
+import { FunctionBreakdown } from './ClusterTopFunctionDetails';
+import { CoreProgress } from './CoreProgress';
+import { type FunctionView, servicesView, writeFunctionView } from './functionView';
 import i18n from './i18n';
-import { clusterTopServicesQueryKeys, getGenerationCachePolicy, useFunctionTopQuery } from './queries';
+import { useFunctionTopQuery } from './queries';
 import type { ClusterTopRow } from './utils';
-import { convertToFunctionRow as rawConvertToFunctionRow, convertToServiceRow as rawConvertToServiceRow } from './utils';
+import { convertToFunctionRow, countHoursInterval } from './utils';
 
 import './ClusterTopTable.css';
 
 
-const LOADING_STRING = i18n('loading');
-
 const b = cn('cluster-top-table');
 
 const nameColumn = b('name');
-
-const selfTimeColorStops: ProgressColorStops[] = [
-    { stop: 1, theme: 'success' },
-    { stop: 2, theme: 'warning' },
-    { stop: 5, theme: 'danger' },
-];
-
-const totalTimeColorStops: ProgressColorStops[] = [
-    { stop: 10, theme: 'success' },
-    { stop: 50, theme: 'warning' },
-    { stop: 90, theme: 'danger' },
-];
-
-function progressCell(value: number, text: string, colorStops: ProgressColorStops[]) {
-    if (value === 0) {
-        return '—';
-    }
-
-    // everything < 0.5 is visually indistinguishable from 0
-    const progressValue = value > 0 ? Math.max(value, 1) : 0;
-
-    return <Progress
-        text={<span className={b('progress-text')}>{text}</span>}
-        size="m"
-        className={b('progress')}
-        value={progressValue}
-        colorStops={colorStops}
-    />;
-}
 
 type ClusterTopOrderColumnId = 'Count.Self' | 'Count.Cumulative';
 
@@ -85,11 +52,7 @@ function getOrderBy(sorting: SortingState): ClusterTopOrderBy {
     return columnId && isClusterTopOrderColumnId(columnId) ? ORDER_BY_BY_COLUMN_ID[columnId] : ORDER_BY_BY_COLUMN_ID['Count.Self'];
 }
 
-function isUnknownFunction(name?: string): boolean {
-    return name?.includes?.('UNKNOWN') ?? false;
-}
-
-const getColumns: (args: Pick<ClusterTopTableProps, 'timeIntervalFrom' | 'timeIntervalTo'>) => ColumnDef<ClusterTopRow, string | number>[] = ({ timeIntervalFrom, timeIntervalTo }) => [
+const getColumns = (getDetailsHref: (name: string) => string): ColumnDef<ClusterTopRow, string | number>[] => [
     {
         id: 'Name',
         accessorKey: 'Name',
@@ -97,43 +60,20 @@ const getColumns: (args: Pick<ClusterTopTableProps, 'timeIntervalFrom' | 'timeIn
         size: 600,
         enableSorting: false,
         cell: ({ row, getValue }) => {
-            if (row.original.type === 'function') {
-                return <TreeExpandableCell row={row}>{
-                    <>
-                        <span className={b('function-name', nameColumn)}>
-                            {getValue<string>()}
-                            <ClipboardButton text={row.original.Name} size="xs"/>
-                        </span>
-                    </>
-                }</TreeExpandableCell>;
-            }
-
-            if (row.original.type === 'service' && row.original.Name !== LOADING_STRING) {
-                const query = new URLSearchParams({
-                    service: row.original.Name,
-                } as Record<string, string>);
-                if (row.original.parentFunction && !isUnknownFunction(row.original.parentFunction)) {
-                    query.append('flamegraphQuery', row.original.parentFunction);
-                    query.append('exactMatch', 'true');
-                    query.append('keepOnlyFound', 'true');
-                }
-                if (timeIntervalFrom && timeIntervalTo) {
-                    query.append('from', timeIntervalFrom);
-                    query.append('to', timeIntervalTo);
-                }
-                return <>
-                    <span className={b('service-name', nameColumn)}>{getValue<string>()}
-                        <ClipboardButton text={row.original.Name} size="xs"/>
-                        <Tooltip content={i18n('buildFlamegraph')}>
-                            <Button onClick={() => {uiFactory().reachGoal('FLAME_FROM_CLUSTER_TOP');}} target={'_blank'} view={'flat'} size={'xs'} href={`${generatePath(routes.build)}?${query.toString()}`}>
-                                <Icon height={14} size={14} data={Flame} className={b('icon', { flamegraph: true })}/>
-                            </Button>
-                        </Tooltip>
-                    </span>
-                </>;
-            }
-
-            return <span className={b('service-name', nameColumn)}>{getValue<string>()}</span>;
+            return <span className={b('function-name', nameColumn)}>
+                <button type="button" className={b('expand')} aria-expanded={row.getIsExpanded()}
+                    onClick={row.getToggleExpandedHandler()}>
+                    <Icon data={row.getIsExpanded() ? ChevronDown : ChevronRight} size={16}/>
+                    {getValue<string>()}
+                </button>
+                <ClipboardButton text={row.original.Name} size="xs"/>
+                <ActionTooltip title={i18n('openFunctionPage')}>
+                    <Button component={RouterLink} role="link" view="flat" size="xs" to={getDetailsHref(row.original.Name)}
+                        aria-label={`${i18n('openFunctionPage')} · ${row.original.Name}`}>
+                        <Button.Icon><Icon data={ArrowUpRight} size={12}/></Button.Icon>
+                    </Button>
+                </ActionTooltip>
+            </span>;
         },
     },
     {
@@ -143,11 +83,8 @@ const getColumns: (args: Pick<ClusterTopTableProps, 'timeIntervalFrom' | 'timeIn
         size: 100,
         enableSorting: true,
         sortDescFirst: true,
-        cell: ({ row, getValue }) => progressCell(
-            row.original.Count.SelfPctValue,
-            `${getValue<number>()} (${row.original.Count.SelfPct})`,
-            selfTimeColorStops,
-        ),
+        cell: ({ row, getValue }) => <CoreProgress value={row.original.Count.SelfPctValue}
+            text={`${Math.round(getValue<number>())} (${row.original.Count.SelfPct})`}/>,
     },
     {
         id: 'Count.Cumulative',
@@ -156,11 +93,8 @@ const getColumns: (args: Pick<ClusterTopTableProps, 'timeIntervalFrom' | 'timeIn
         size: 100,
         enableSorting: true,
         sortDescFirst: true,
-        cell: ({ row, getValue }) => progressCell(
-            row.original.Count.CumulativePctValue,
-            `${getValue<number>()} (${row.original.Count.CumulativePct})`,
-            totalTimeColorStops,
-        ),
+        cell: ({ row, getValue }) => <CoreProgress cumulative value={row.original.Count.CumulativePctValue}
+            text={`${Math.round(getValue<number>())} (${row.original.Count.CumulativePct})`}/>,
     },
 ];
 
@@ -177,18 +111,13 @@ const EmptyView = () => {
 };
 
 interface ClusterTopTableProps {
-    generation: number;
-    timeInterval: number;
-    timeIntervalFrom?: string;
-    timeIntervalTo?: string;
-    generationStatus: ClusterTopGenerationStatus;
+    generation: ClusterTopGeneration;
 }
 
-export const ClusterTopTable: React.FC<ClusterTopTableProps> = ({ generation, timeInterval, timeIntervalFrom, timeIntervalTo, generationStatus }) => {
-    const queryClient = useQueryClient();
-    const [data, setData] = useState<ClusterTopRow[]>([]);
+export const ClusterTopTable: React.FC<ClusterTopTableProps> = ({ generation }) => {
     const [expanded, setExpanded] = useState<ExpandedState>({});
-
+    const [views, setViews] = useState(new Map<string, FunctionView>());
+    const [params] = useSearchParams();
     const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORTING);
     const [getQuery, setQuery] = useTypedQuery<'query'>();
     const currentFilter = getQuery('query');
@@ -196,77 +125,25 @@ export const ClusterTopTable: React.FC<ClusterTopTableProps> = ({ generation, ti
     const setCurrentFilter = (v: string) => setQuery({ query: v });
     const orderBy = getOrderBy(sorting);
 
-    const { data: functionTopPages, error, isFetchNextPageError, isLoadingError, hasNextPage, isPending: loading, fetchNextPage, isFetchingNextPage } = useFunctionTopQuery({ currentFilter, generation, orderBy, generationStatus });
-    const functionTop = useMemo(() => functionTopPages?.pages.flatMap(response => response.Instances), [functionTopPages]);
-    const convertToFunctionRow = useCallback((entry: ClusterTopEntry) => rawConvertToFunctionRow(entry, timeInterval), [timeInterval]);
-    const convertToServiceRow = useCallback((parentName: string, entry: ClusterTopEntry) => rawConvertToServiceRow(parentName, entry, timeInterval ), [timeInterval]);
-
-    useEffect(() => {
-        if (functionTop) {
-            setData(functionTop.map(convertToFunctionRow));
+    const getDetailsHref = useCallback((name: string) => {
+        const next = writeFunctionView(params, views.get(name) ?? servicesView);
+        next.set('function', name);
+        if (orderBy === 'cumulative_time') {
+            next.set('service_order', orderBy);
         }
-    }, [convertToFunctionRow, functionTop]);
+        return `${routes.clusterTop}?${next}`;
+    }, [params, views, orderBy]);
 
+    const { data: functionTopPages, error, isFetchNextPageError, isLoadingError, hasNextPage, isPending: loading, fetchNextPage, isFetchingNextPage } = useFunctionTopQuery({ currentFilter, generation: generation.ID, orderBy, generationStatus: generation.GenerationStatus });
+    const data = useMemo(() => {
+        const interval = countHoursInterval(generation);
+        return functionTopPages?.pages.flatMap(page => (page.Instances ?? []).map(entry => convertToFunctionRow(entry, interval))) ?? [];
+    }, [generation, functionTopPages]);
     useEffect(() => {
         setExpanded({});
-    }, [generation, currentFilter, orderBy]);
-
-    const handleExpandedChange = useCallback<OnChangeFn<ExpandedState>>(
-        (updaterOrValue) => {
-            const newExpanded = typeof updaterOrValue === 'function' ? updaterOrValue(expanded) : updaterOrValue;
-            setExpanded(newExpanded);
-
-            const expandedIds = Object.keys(newExpanded).filter((id) => (newExpanded as Record<string, boolean>)[id] === true);
-            const newlyExpandedIds = expandedIds.filter((id) => (expanded as Record<string, boolean>)[id] !== true);
-
-            newlyExpandedIds.forEach((rowId) => {
-                const rowIndex = data.findIndex((row) => row.Name === rowId);
-                const row = data[rowIndex];
-
-                if (row && row.type === 'function' && !row.services && !row.isLoadingServices) {
-                    setData((prevData) => {
-                        const newData = [...prevData];
-                        newData[rowIndex] = { ...row, isLoadingServices: true };
-                        return newData;
-                    });
-
-                    queryClient.fetchQuery({
-                        queryFn: () => apiClient
-                            .getServiceTop({ Generation: generation, OrderBy: orderBy, FunctionPattern: row.Name }),
-                        queryKey: clusterTopServicesQueryKeys(generation, orderBy, row.Name),
-                        ...getGenerationCachePolicy(generationStatus),
-                    })
-                        .then((response) => {
-                            const services = response.data.Instances?.map(convertToServiceRow.bind(null, row.Name)) ?? [];
-                            setData((prevData) => {
-                                const newData = [...prevData];
-                                newData[rowIndex] = {
-                                    ...newData[rowIndex],
-                                    services,
-                                    isLoadingServices: false,
-                                };
-                                return newData;
-                            });
-                        })
-                        .catch((err) => {
-                            setData((prevData) => {
-                                const newData = [...prevData];
-                                newData[rowIndex] = {
-                                    ...newData[rowIndex],
-                                    isLoadingServices: false,
-                                    error: err?.response?.data?.message ?? String(err),
-                                };
-                                return newData;
-                            });
-                        });
-                }
-            });
-        },
-        [expanded, data, generation, orderBy, convertToServiceRow, queryClient, generationStatus],
-    );
-
-    const columns = useMemo(() => getColumns({ timeIntervalFrom, timeIntervalTo }), [timeIntervalFrom, timeIntervalTo]);
-
+        setViews(new Map());
+    }, [generation.ID, currentFilter, orderBy]);
+    const columns = useMemo(() => getColumns(getDetailsHref), [getDetailsHref]);
 
     const table = useTable({
         columns,
@@ -276,42 +153,15 @@ export const ClusterTopTable: React.FC<ClusterTopTableProps> = ({ generation, ti
         enableMultiSort: false,
         enableSortingRemoval: false,
         manualSorting: true,
-        getRowId: (row) => row.parentFunction ? row.parentFunction + row.Name : row.Name,
-        getRowCanExpand: (row) => row.original.type === 'function',
-        getSubRows: (row) => {
-            if (row.type === 'function') {
-                if (row.isLoadingServices) {
-                    return [
-                        {
-                            Name: LOADING_STRING,
-                            parentFunction: row.Name,
-                            Count: { Self: 0, Cumulative: 0, CumulativePct: '', SelfPct: '', SelfPctValue: 0, CumulativePctValue: 0 },
-                            type: 'service' as const,
-                        },
-                    ];
-                }
-                if (row.error) {
-                    return [
-                        {
-                            Name: i18n('errorPrefix') + row.error,
-                            parentFunction: row.Name,
-                            Count: { Self: 0, Cumulative: 0, CumulativePct: '', SelfPct: '', SelfPctValue: 0, CumulativePctValue: 0 },
-                            type: 'service' as const,
-                        },
-                    ];
-                }
-
-                return row.services;
-
-            }
-            return undefined;
-        },
+        getRowId: (row, _, parent) => JSON.stringify([row.Name, Boolean(parent)]),
+        getRowCanExpand: row => row.depth === 0,
+        getSubRows: row => row.type === 'function' ? [{ ...row, type: 'details' as const }] : undefined,
         getCoreRowModel: getCoreRowModel(),
         getExpandedRowModel: getExpandedRowModel(),
         getSortedRowModel: getSortedRowModel(),
         onSortingChange: setSorting,
-        onExpandedChange: handleExpandedChange,
-        autoResetExpanded: true,
+        onExpandedChange: setExpanded,
+        autoResetExpanded: false,
         state: {
             expanded,
             sorting,
@@ -337,7 +187,21 @@ export const ClusterTopTable: React.FC<ClusterTopTableProps> = ({ generation, ti
             {isFetchNextPageError && <ErrorPanel message={error?.message} />}
             {loading ? <EmptyView/> :
                 <>
-                    <GravityTable className={b()} cellClassName={cellCn} headerCellClassName={headerCn} table={table} />
+                    <GravityTable className={b()} cellClassName={cellCn} headerCellClassName={headerCn} table={table}
+                        getIsCustomRow={row => row.depth > 0}
+                        renderCustomRowContent={({ row }) => <td colSpan={columns.length} className="cluster-top-table__details">
+                            <FunctionBreakdown generation={generation} functionName={row.original.Name} orderBy={orderBy}
+                                view={views.get(row.original.Name) ?? servicesView}
+                                onChange={view => setViews(previous => new Map(previous).set(row.original.Name, view))}/>
+                        </td>}
+                        rowClassName={row => row?.getCanExpand() ? b('function-row') : ''}
+                        rowAttributes={row => row.getCanExpand() ? {
+                            onClick: event => {
+                                if (event.target instanceof Element && !event.target.closest('button, a')) {
+                                    row.toggleExpanded();
+                                }
+                            },
+                        } : {}}/>
                     {hasNextPage && (
                         <div className={b('load-more')}>
                             <Button onClick={() => fetchNextPage()} loading={isFetchingNextPage} view="outlined">

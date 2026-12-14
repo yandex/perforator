@@ -343,6 +343,8 @@ message ClusterTopQueryMetrics {
 message ClusterTopQueryRow {
     ClusterTopQueryKey Key = 1;
     ClusterTopQueryMetrics Metrics = 2;
+    // At least one sample in this group has both a source file and a positive line.
+    optional bool HasSourceLines = 3;
 }
 
 message ClusterTopQueryResponse {

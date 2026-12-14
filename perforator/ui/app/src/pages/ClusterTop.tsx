@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo } from 'react';
 
+import { useSearchParams } from 'react-router-dom';
+
 import { useQuery } from '@tanstack/react-query';
 
 import { Alert, Loader } from '@gravity-ui/uikit';
 
 import { Beta } from 'src/components/Beta/Beta';
+import { ClusterTopFunctionDetails } from 'src/components/ClusterTopTable/ClusterTopFunctionDetails';
 import { ClusterTopTable } from 'src/components/ClusterTopTable/ClusterTopTable';
 import { clusterTopGenerationsQueryKeys, getGenerationCachePolicy } from 'src/components/ClusterTopTable/queries';
 import { countHoursInterval } from 'src/components/ClusterTopTable/utils';
@@ -12,16 +15,26 @@ import { ErrorPanel } from 'src/components/ErrorPanel/ErrorPanel';
 import { GenerationCalendarSelector } from 'src/components/GenerationCalendarSelector';
 import { ClusterTopGenerationStatus } from 'src/generated/perforator/proto/perforator/perforator';
 import { apiClient } from 'src/utils/api';
-import { useTypedQuery } from 'src/utils/query';
 
 import i18n from './i18n';
 import type { Page } from './Page';
 
 
 export const ClusterTop: Page = ({ header }) => {
-    const [getQuery, setQuery] = useTypedQuery<'generation'>();
-    const currentGeneration = getQuery('generation', '') ?? '';
-    const setGeneration = useCallback((value: string) => setQuery({ generation: value }), [setQuery]);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const functionName = searchParams.get('function');
+    const currentGeneration = searchParams.get('generation') ?? '';
+    const setGeneration = useCallback((value: string) => {
+        setSearchParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (previous.get('generation') && previous.get('generation') !== value) {
+                next.delete('open_binary');
+                next.delete('open_build');
+            }
+            next.set('generation', value);
+            return next;
+        });
+    }, [setSearchParams]);
     const {
         error,
         data: generations,
@@ -42,7 +55,7 @@ export const ClusterTop: Page = ({ header }) => {
         }
     }, [currentGeneration, error, generations?.Generations, isPending, setGeneration]);
 
-    const timeInterval = currentGenerationObject ? countHoursInterval(currentGenerationObject) : null;
+    const timeInterval = currentGenerationObject ? countHoursInterval(currentGenerationObject) : 0;
 
     if (error) {
         return <ErrorPanel message={error?.message}/>;
@@ -67,15 +80,18 @@ export const ClusterTop: Page = ({ header }) => {
                     message={i18n('generationInProgress')}
                 />
             )}
-            {currentGeneration && currentGenerationObject && timeInterval &&
-                    <ClusterTopTable
-                        generation={Number(currentGeneration)}
-                        generationStatus={currentGenerationObject.GenerationStatus}
-                        timeInterval={timeInterval}
-                        timeIntervalFrom={currentGenerationObject.From}
-                        timeIntervalTo={currentGenerationObject.To}
-                    />
-            }
+            {currentGenerationObject && (functionName ? (
+                <ClusterTopFunctionDetails
+                    key={JSON.stringify([currentGenerationObject.ID, functionName])}
+                    functionName={functionName}
+                    generation={currentGenerationObject}
+                />
+            ) : timeInterval > 0 && (
+                <ClusterTopTable
+                    key={currentGenerationObject.ID}
+                    generation={currentGenerationObject}
+                />
+            ))}
         </div>
     </>
     );

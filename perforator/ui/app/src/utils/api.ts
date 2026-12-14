@@ -7,6 +7,8 @@ import axios from 'axios';
 
 import type { Paginated } from 'src/generated/perforator/proto/lib/pagination/pagination.ts';
 import type {
+    ClusterTopQueryRequest,
+    ClusterTopQueryResponse,
     ClusterTopRequest,
     ClusterTopResponse,
     ListClusterTopGenerationResponse,
@@ -54,6 +56,10 @@ class PerforatorApiClient {
         return this.get('/api/v0/top/functions', params);
     }
 
+    queryClusterTop(data: ClusterTopQueryRequest, options: AllowedOptions): Promise<AxiosResponse<ClusterTopQueryResponse>> {
+        return this.post('/api/v0/top/query', data, options);
+    }
+
     getServiceTop(params: Pick<ClusterTopRequest, 'Generation' | 'FunctionPattern' | 'OrderBy'>): Promise<AxiosResponse<ClusterTopResponse>> {
         return this.get('/api/v0/top/service', params);
     }
@@ -84,9 +90,9 @@ class PerforatorApiClient {
         );
     }
 
-    protected post(url: string, data: RequestData = {}): Promise<AxiosResponse> {
+    protected post(url: string, data: RequestData = {}, options: AllowedOptions = {}): Promise<AxiosResponse> {
         return this.makeRequest(
-            () => this.httpClient.post(url, data),
+            () => this.httpClient.post(url, data, options),
         );
     }
 }

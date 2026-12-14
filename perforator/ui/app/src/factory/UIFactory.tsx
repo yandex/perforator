@@ -6,6 +6,7 @@ import type React from 'react';
 import type { SubheaderMenuItem } from '@gravity-ui/navigation';
 import type { ThemeType } from '@gravity-ui/uikit';
 
+import { CopyableId } from 'src/components/ClusterTopTable/CopyableId';
 import type { ShareStringBuilder } from 'src/components/ShareButton/utils';
 import { SHARE_FORMATS } from 'src/components/ShareButton/utils';
 import type { ProfileData, StringifiedNode } from 'src/models/Profile';
@@ -68,6 +69,8 @@ export class UIFactory {
 
     sampleSizes = () => [1, 10, 50, 100, 500, 1000];
     defaultSampleSize = () => 100;
+    renderBuildCommit = (commitId: string): React.ReactNode => <CopyableId value={commitId}/>;
+    renderSourceLink = (_filename: string, _line: number | undefined, label: string, _commitId?: string): React.ReactNode => label;
     goToDefinitionHref = (_: StringifiedNode): string => '';
 
     reachGoal = (_: string) => {};
