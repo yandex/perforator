@@ -104,7 +104,6 @@ struct TProfilingTarget {
 };
 
 struct TProfilingTargetState {
-    ui64 Version = 0;
     // Secondary indexes borrow targets owned by ById.
     const TProfilingTarget* WholeSystem = nullptr;
     THashMap<ui32, const TProfilingTarget*> Processes;
@@ -115,11 +114,14 @@ struct TProfilingTargetState {
     TUprobeBuildIdIndex BaseUprobes;
     THashMap<ui64, std::shared_ptr<const TProfilingTarget>> ById;
 
+    static std::shared_ptr<const TProfilingTargetState> FromSnapshot(
+        const TPerforatorTargetSnapshot& snapshot
+    );
+
     // Find borrows for this snapshot's lifetime; Get retains a selected target.
     const TProfilingTarget* Find(ui32 pid, ui32 tid, ui64 parentCgroup) const noexcept;
     std::shared_ptr<const TProfilingTarget> Get(ui64 targetId) const noexcept;
     bool Contains(ui64 targetId) const noexcept;
-    bool IsPending(ui64 targetId) const noexcept;
 };
 
 struct TPerfEventState {
@@ -131,7 +133,6 @@ using TProcessStates = THashMap<ui32, std::shared_ptr<const TProcessState>>;
 
 struct TGlobalProfilingState {
     std::shared_ptr<const TCgroupState> Cgroups;
-    std::shared_ptr<const TProfilingTargetState> Targets;
     std::shared_ptr<const TPerfEventState> PerfEvents;
     std::shared_ptr<const TKernelSymbolState> KernelSymbols;
 };
@@ -154,21 +155,12 @@ public:
 
     // Captured immutable objects may outlive subsequent publications and the store.
     TStateSnapshot Snapshot() const;
-    std::shared_ptr<const TProfilingTargetState> GetTargets() const;
 
 private:
-    friend class TPipeline;
-
-    void SetTargetSnapshot(std::shared_ptr<const TProfilingTargetState> targets);
-    static std::shared_ptr<const TProfilingTargetState> PrepareTargets(
-        const TPerforatorTargetSnapshot& snapshot
-    );
-
     mutable std::shared_mutex Mutex_;
     std::shared_ptr<TProcessStates> Processes_ = std::make_shared<TProcessStates>();
     TGlobalProfilingState Global_{
         .Cgroups = std::make_shared<TCgroupState>(),
-        .Targets = std::make_shared<TProfilingTargetState>(),
         .PerfEvents = std::make_shared<TPerfEventState>(),
         .KernelSymbols = std::make_shared<TKernelSymbolState>(),
     };

@@ -5,6 +5,7 @@ SRCS(
     controller.go
     execution.go
     handler.go
+    native_controller.go
     registry.go
     service.go
 )

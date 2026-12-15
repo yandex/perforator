@@ -7,6 +7,8 @@
 
 #include <perforator/agent/collector/perfbuffer/perf_buffer.h>
 
+#include <util/generic/hash_set.h>
+
 #include <chrono>
 #include <exception>
 #include <memory>
@@ -41,8 +43,7 @@ private:
         ui64 StoppedAtNanos;
         std::shared_ptr<const TProfilingTargetState> Targets;
         std::shared_ptr<const TPerfEventState> PerfEvents;
-        std::shared_ptr<const TProfilingTargetState> Remaining;
-        TVector<const TProfilingTarget*> Removed;
+        THashSet<const TProfilingTarget*> RemovedTargets;
     };
 
     static bool OnPerfEvent(void* context, int, const perf_event_header* event) noexcept;
@@ -54,6 +55,7 @@ private:
     void CheckReadResult(int status, const char* operation);
 
     TStateStore& State_;
+    std::shared_ptr<const TProfilingTargetState> Targets_ = std::make_shared<TProfilingTargetState>();
     TPerforatorNativePipelineStats Stats_{};
     TGoRuntimeResolver RuntimeResolver_;
     const TNowFunction Now_;

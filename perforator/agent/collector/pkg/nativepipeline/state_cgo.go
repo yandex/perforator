@@ -112,10 +112,8 @@ type Target struct {
 	Pending bool
 }
 
-// TargetSnapshot replaces all targets and base uprobes. Version must be nonzero
-// and increase across target snapshots published to the same State.
+// TargetSnapshot replaces all targets and base uprobes.
 type TargetSnapshot struct {
-	Version     uint64
 	BaseUprobes []TargetUprobe
 	Targets     []Target
 }
@@ -558,7 +556,6 @@ func withTargetSnapshot(snapshot *TargetSnapshot, f func(*C.TPerforatorTargetSna
 	}
 
 	csnapshot := C.TPerforatorTargetSnapshot{
-		Version:         C.uint64_t(snapshot.Version),
 		BaseUprobeCount: C.size_t(len(snapshot.BaseUprobes)),
 		TargetCount:     C.size_t(len(targets)),
 	}

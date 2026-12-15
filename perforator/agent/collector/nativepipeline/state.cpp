@@ -116,10 +116,8 @@ std::shared_ptr<const TCgroupState> BuildCgroupState(const TPerforatorCgroupSnap
 std::shared_ptr<const TProfilingTargetState> BuildProfilingTargetState(const TPerforatorTargetSnapshot& snapshot) {
     ValidateArray(snapshot.BaseUprobes, snapshot.BaseUprobeCount, "base target uprobes");
     ValidateArray(snapshot.Targets, snapshot.TargetCount, "profiling targets");
-    Y_ENSURE(snapshot.Version != 0, "target snapshot version must be non-zero");
 
     auto result = std::make_shared<TProfilingTargetState>();
-    result->Version = snapshot.Version;
     result->ById.reserve(snapshot.TargetCount);
 
     for (size_t i = 0; i < snapshot.BaseUprobeCount; ++i) {
@@ -282,6 +280,13 @@ const TVector<TUprobeOutput>* FindUprobes(
     return outputs == binary->second.end() ? nullptr : &outputs->second;
 }
 
+std::shared_ptr<const TProfilingTargetState> TProfilingTargetState::FromSnapshot(
+    const TPerforatorTargetSnapshot& snapshot
+)
+{
+    return BuildProfilingTargetState(snapshot);
+}
+
 const TProfilingTarget* TProfilingTargetState::Find(ui32 pid, ui32 tid, ui64 parentCgroup) const noexcept {
     if (WholeSystem) {
         return WholeSystem;
@@ -305,11 +310,6 @@ std::shared_ptr<const TProfilingTarget> TProfilingTargetState::Get(ui64 targetId
 
 bool TProfilingTargetState::Contains(ui64 targetId) const noexcept {
     return ById.contains(targetId);
-}
-
-bool TProfilingTargetState::IsPending(ui64 targetId) const noexcept {
-    auto it = ById.find(targetId);
-    return it != ById.end() && it->second->Pending;
 }
 
 void TStateStore::ReplaceProcess(const TPerforatorProcessSnapshot& snapshot) {
@@ -376,15 +376,6 @@ void TStateStore::ReplaceCgroups(const TPerforatorCgroupSnapshot& snapshot) {
     Global_.Cgroups = std::move(cgroups);
 }
 
-void TStateStore::SetTargetSnapshot(std::shared_ptr<const TProfilingTargetState> targets) {
-    std::unique_lock guard{Mutex_};
-    Global_.Targets = std::move(targets);
-}
-
-std::shared_ptr<const TProfilingTargetState> TStateStore::PrepareTargets(const TPerforatorTargetSnapshot& snapshot) {
-    return BuildProfilingTargetState(snapshot);
-}
-
 void TStateStore::ReplacePerfEvents(const TPerforatorPerfEventSnapshot& snapshot) {
     auto events = BuildPerfEventState(snapshot);
     std::unique_lock guard{Mutex_};
@@ -413,11 +404,6 @@ TStateSnapshot TStateStore::Snapshot() const {
         .Processes = Processes_,
         .Global = Global_,
     };
-}
-
-std::shared_ptr<const TProfilingTargetState> TStateStore::GetTargets() const {
-    std::shared_lock guard{Mutex_};
-    return Global_.Targets;
 }
 
 TStateStore* UnwrapState(TPerforatorNativeState state) {

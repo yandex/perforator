@@ -2,6 +2,7 @@ package custom_profiling_operation
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	"golang.org/x/sync/errgroup"
@@ -53,6 +54,37 @@ func NewService(
 	p *profiler.Profiler,
 	containerResolver profiler.ContainerResolver,
 ) (*Service, error) {
+	return newService(l, reg, config, cpoClient, goOperationControllerFactory(p, containerResolver))
+}
+
+// NewNativeService creates operations for an agent whose native pipeline owns the sample rings.
+func NewNativeService(
+	l xlog.Logger,
+	reg metrics.Registry,
+	config *ServiceConfig,
+	cpoClient *custom_profiling_operation.Client,
+	p *profiler.Profiler,
+	targets *profiler.NativeTargetBackend,
+	containerResolver profiler.ContainerResolver,
+) (*Service, error) {
+	if p == nil || targets == nil {
+		return nil, errors.New("native CPO service requires a profiler and native targets")
+	}
+	if containerResolver != nil {
+		return nil, errors.New("native CPO service does not support a container resolver")
+	}
+	return newService(l, reg, config, cpoClient, func(l xlog.Logger, id models.OperationID, spec *models.OperationSpec) (models.OperationController, error) {
+		return newNativeOperationController(l, p, targets, id, spec)
+	})
+}
+
+func newService(
+	l xlog.Logger,
+	reg metrics.Registry,
+	config *ServiceConfig,
+	cpoClient *custom_profiling_operation.Client,
+	newController operationControllerFactory,
+) (*Service, error) {
 	if config.Host == "" {
 		var err error
 		config.Host, err = os.Hostname()
@@ -61,7 +93,7 @@ func NewService(
 		}
 	}
 
-	executionRegistry := NewOperationExecutionRegistry(l, reg, p, containerResolver, cpoClient)
+	executionRegistry := newOperationExecutionRegistry(l, reg, cpoClient, newController)
 	handler := NewHandler(l, executionRegistry, cpoClient)
 	reg = reg.WithPrefix("cpo_service")
 

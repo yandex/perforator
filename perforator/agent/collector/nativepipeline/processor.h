@@ -10,6 +10,7 @@
 #include <library/cpp/containers/stack_vector/stack_vec.h>
 
 #include <util/generic/hash.h>
+#include <util/generic/hash_set.h>
 #include <util/generic/vector.h>
 
 #include <chrono>
@@ -39,7 +40,6 @@ public:
     using TSignalNameResolver = TString (*)(i32);
 
     TProfileProcessor(
-        TStateStore& state,
         IRuntimeResolver& runtimeResolver,
         TPerforatorNativePipelineStats& stats,
         const TProfileProcessorConfig& config,
@@ -54,17 +54,19 @@ public:
     void ProcessSample(
         const TRawSample& sample,
         TStateSnapshot state,
+        const TProfilingTargetState& targets,
         TVector<TCompletedProfile>& profiles,
         ui64& processedTargets,
         bool draining = false,
-        const TProfilingTargetState* targetsAfterRetirement = nullptr,
+        const THashSet<const TProfilingTarget*>* removedTargets = nullptr,
         const TProfilingTargetState* currentTargets = nullptr
     );
     void FlushExpired(
+        const TProfilingTargetState& targets,
         std::chrono::steady_clock::time_point now,
         TVector<TCompletedProfile>& profiles
     );
-    void Flush(TVector<TCompletedProfile>& profiles);
+    void Flush(const TProfilingTargetState& targets, TVector<TCompletedProfile>& profiles);
     void DiscardTarget(ui64 targetId);
     void FinishTarget(ui64 targetId, TVector<TCompletedProfile>& profiles);
     TPerforatorNativePipelineStats GetStats() const;
@@ -88,6 +90,7 @@ private:
 
     struct TProfileSample {
         TStateSnapshot State;
+        const TProfilingTargetState& Targets;
         const TRawSample& Raw;
         std::shared_ptr<const TProcessState> Process;
         std::optional<i64> UnixNanos;
@@ -118,7 +121,6 @@ private:
         std::chrono::steady_clock::time_point now
     );
 
-    TStateStore& State_;
     IRuntimeResolver& RuntimeResolver_;
     TPerforatorNativePipelineStats& Stats_;
     const std::chrono::nanoseconds FlushInterval_;

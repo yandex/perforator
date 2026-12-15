@@ -24,15 +24,16 @@ type execution struct {
 	cancelExecutionCtx context.CancelFunc
 }
 
+type operationControllerFactory func(xlog.Logger, models.OperationID, *models.OperationSpec) (models.OperationController, error)
+
 type registry struct {
-	l                 xlog.Logger
-	profiler          *profiler.Profiler
-	containerResolver profiler.ContainerResolver
-	reporter          models.OperationReporter
-	reg               metrics.Registry
-	mutex             sync.Mutex
-	executionsWG      sync.WaitGroup
-	executions        map[models.OperationID]*execution
+	l             xlog.Logger
+	newController operationControllerFactory
+	reporter      models.OperationReporter
+	reg           metrics.Registry
+	mutex         sync.Mutex
+	executionsWG  sync.WaitGroup
+	executions    map[models.OperationID]*execution
 }
 
 func NewOperationExecutionRegistry(
@@ -42,13 +43,27 @@ func NewOperationExecutionRegistry(
 	containerResolver profiler.ContainerResolver,
 	reporter models.OperationReporter,
 ) *registry {
+	return newOperationExecutionRegistry(l, reg, reporter, goOperationControllerFactory(p, containerResolver))
+}
+
+func goOperationControllerFactory(p *profiler.Profiler, resolver profiler.ContainerResolver) operationControllerFactory {
+	return func(l xlog.Logger, id models.OperationID, spec *models.OperationSpec) (models.OperationController, error) {
+		return newOperationController(l, p, resolver, id, spec)
+	}
+}
+
+func newOperationExecutionRegistry(
+	l xlog.Logger,
+	reg metrics.Registry,
+	reporter models.OperationReporter,
+	newController operationControllerFactory,
+) *registry {
 	return &registry{
-		l:                 l,
-		profiler:          p,
-		containerResolver: containerResolver,
-		executions:        make(map[models.OperationID]*execution),
-		reporter:          reporter,
-		reg:               reg,
+		l:             l,
+		newController: newController,
+		executions:    make(map[models.OperationID]*execution),
+		reporter:      reporter,
+		reg:           reg,
 	}
 }
 
@@ -60,7 +75,7 @@ func (r *registry) createOperationExecution(
 		return nil, errors.New("operation is already in a terminal state")
 	}
 
-	controller, err := newOperationController(l, r.profiler, r.containerResolver, operation.ID, operation.Spec)
+	controller, err := r.newController(l, operation.ID, operation.Spec)
 	if err != nil {
 		return nil, err
 	}

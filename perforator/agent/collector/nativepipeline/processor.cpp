@@ -93,7 +93,6 @@ bool TProfileProcessor::TProfileKey::operator<(const TProfileKey& other) const {
 }
 
 TProfileProcessor::TProfileProcessor(
-    TStateStore& state,
     IRuntimeResolver& runtimeResolver,
     TPerforatorNativePipelineStats& stats,
     const TProfileProcessorConfig& config,
@@ -102,8 +101,7 @@ TProfileProcessor::TProfileProcessor(
     TNowFunction now,
     TMonotonicClockConverter::TClockReader readClock
 )
-    : State_{state}
-    , RuntimeResolver_{runtimeResolver}
+    : RuntimeResolver_{runtimeResolver}
     , Stats_{stats}
     , FlushInterval_{config.FlushInterval}
     , TraceWallTime_{config.TraceWallTime}
@@ -120,15 +118,15 @@ TProfileProcessor::TProfileProcessor(
 }
 
 void TProfileProcessor::FlushExpired(
+    const TProfilingTargetState& targets,
     std::chrono::steady_clock::time_point now,
     TVector<TCompletedProfile>& completed
 )
 {
     // Flush deadlines must advance even after the last sample.
-    const auto targets = State_.GetTargets();
     for (auto& [id, profiles] : TargetProfiles_) {
-        const auto target = targets->ById.find(id);
-        if (target == targets->ById.end() || !profiles.Target || target->second->Pending ||
+        const auto target = targets.ById.find(id);
+        if (target == targets.ById.end() || !profiles.Target || target->second->Pending ||
             now - profiles.IntervalStart < FlushInterval_) {
             continue;
         }
@@ -137,12 +135,11 @@ void TProfileProcessor::FlushExpired(
     }
 }
 
-void TProfileProcessor::Flush(TVector<TCompletedProfile>& completed) {
+void TProfileProcessor::Flush(const TProfilingTargetState& targets, TVector<TCompletedProfile>& completed) {
     std::exception_ptr error;
-    const auto targets = State_.GetTargets();
     for (auto& [id, profiles] : TargetProfiles_) {
-        const auto target = targets->ById.find(id);
-        if (target == targets->ById.end() || target->second->Pending) {
+        const auto target = targets.ById.find(id);
+        if (target == targets.ById.end() || target->second->Pending) {
             continue;
         }
         if (auto failure = FlushTargetProfiles(profiles, completed); failure && !error) {
@@ -186,6 +183,7 @@ std::exception_ptr TProfileProcessor::FlushTargetProfiles(
         try {
             auto profile = accumulator.Finish();
             if (profile.SampleCount != 0) {
+                profile.TargetId = target.Target->Id;
                 completed.push_back(std::move(profile));
             }
         } catch (...) {
@@ -203,22 +201,22 @@ std::exception_ptr TProfileProcessor::FlushTargetProfiles(
 void TProfileProcessor::ProcessSample(
     const TRawSample& sample,
     TStateSnapshot state,
+    const TProfilingTargetState& targets,
     TVector<TCompletedProfile>& completed,
     ui64& processedTargets,
     bool draining,
-    const TProfilingTargetState* targetsAfterRetirement,
+    const THashSet<const TProfilingTarget*>* removedTargets,
     const TProfilingTargetState* currentTargets
 )
 {
     processedTargets = 0;
     const auto& header = sample.Header();
-    TProfileSample profileSample{.State = std::move(state), .Raw = sample};
+    TProfileSample profileSample{.State = std::move(state), .Targets = targets, .Raw = sample};
     const auto& metadata = profileSample.State;
-    const auto& targets = *metadata.Global.Targets;
     const auto* continuousTarget = targets.Find(header.pid, header.tid, header.parent_cgroup);
     TStackVec<const TProfilingTarget*, 4> sampleTargets;
     const auto discard = [&](const TProfilingTarget& target) {
-        return targetsAfterRetirement && target.Pending && !targetsAfterRetirement->Contains(target.Id);
+        return removedTargets && target.Pending && removedTargets->contains(&target);
     };
     if (continuousTarget && !discard(*continuousTarget) &&
         (header.sample_type != SAMPLE_TYPE_UPROBE || !targets.BaseUprobes.empty())) {
@@ -445,7 +443,7 @@ void TProfileProcessor::AccumulateIntoProfile(
         targetIt->second.IntervalStart = InitialProfileIntervalStart(target, Now_());
     }
     if (!targetIt->second.Target) {
-        targetIt->second.Target = sample.State.Global.Targets->Get(target.Id);
+        targetIt->second.Target = sample.Targets.Get(target.Id);
     }
     auto& profiles = targetIt->second.Profiles;
     auto profileIt = profiles.find(key);

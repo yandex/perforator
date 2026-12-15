@@ -77,6 +77,11 @@ type threadTarget struct {
 	labels map[string]string
 }
 
+type profileUpload struct {
+	profile client.LabeledProfile
+	final   *finalProfileUpload
+}
+
 type Profiler struct {
 	log log.Logger
 	reg metrics.Registry
@@ -108,6 +113,9 @@ type Profiler struct {
 	progready      sync.Once
 	perfmap        *perfmap.Registry
 
+	// Probes to reattach on BPF reload, protected by debugmu.
+	nativeUprobes map[*NativeUprobe]struct{}
+
 	processListeners []process.Listener
 
 	dsoStorage *dso.Storage
@@ -135,7 +143,7 @@ type Profiler struct {
 
 	mainSampleConsumer SampleConsumer
 
-	profileChan  chan client.LabeledProfile
+	profileChan  chan profileUpload
 	commonLabels map[string]string
 
 	wg                      *errgroup.Group
@@ -302,7 +310,7 @@ func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Opt
 		events:         make(map[perfevent.Type]*PerfEvent),
 		pids:           make(map[linux.CurrentNamespacePID]*trackedProcess),
 		cgroupTargets:  make(map[string]struct{}),
-		profileChan:    make(chan client.LabeledProfile, 64),
+		profileChan:    make(chan profileUpload, 64),
 		debugmode:      c.Debug,
 		envWhitelist:   envWhitelist,
 		initialTargets: &initialTargets{},
@@ -1160,7 +1168,7 @@ func (p *Profiler) disablePerfEvents() error {
 func (p *Profiler) finishAllProfiles(ctx context.Context) {
 drainloop:
 	for {
-		var profile client.LabeledProfile
+		var profile profileUpload
 
 		select {
 		case profile = <-p.profileChan:
@@ -1168,7 +1176,7 @@ drainloop:
 			break drainloop
 		}
 
-		p.trySaveProfile(ctx, profile)
+		p.uploadProfile(ctx, profile)
 	}
 
 	p.targetsmu.Lock()
@@ -1185,12 +1193,16 @@ drainloop:
 
 var _ nativepipeline.PipelineSink = (*Profiler)(nil)
 
-func (p *Profiler) EnqueueNativeProfile(profile *profileresult.Result, targetLabels []nativepipeline.StringLabel) error {
+func nativeLabeledProfile(profile *profileresult.Result, targetLabels []nativepipeline.StringLabel) client.LabeledProfile {
 	labels := make(map[string]string, len(targetLabels))
 	for _, label := range targetLabels {
 		labels[label.Key] = label.Value
 	}
-	p.flushProfile(client.LabeledProfile{Profile: profile, Labels: labels})
+	return client.LabeledProfile{Profile: profile, Labels: labels}
+}
+
+func (p *Profiler) EnqueueNativeProfile(profile *profileresult.Result, targetLabels []nativepipeline.StringLabel) error {
+	p.flushProfile(nativeLabeledProfile(profile, targetLabels))
 	return nil
 }
 
@@ -1208,7 +1220,7 @@ func (p *Profiler) flushProfile(profile client.LabeledProfile) {
 		log.Int("samples", profile.Profile.Meta.SampleCount),
 	)
 	select {
-	case p.profileChan <- profile:
+	case p.profileChan <- profileUpload{profile: profile}:
 	default:
 		p.metrics.droppedProfiles.Inc()
 	}
@@ -1218,7 +1230,7 @@ func (p *Profiler) runProfileSender(ctx context.Context) error {
 	stopSource := p.profileUploaderShutdown.GetSource()
 	defer stopSource.Finish()
 
-	var profile client.LabeledProfile
+	var profile profileUpload
 	for i := 0; ; i++ {
 		select {
 		case <-ctx.Done():
@@ -1228,13 +1240,21 @@ func (p *Profiler) runProfileSender(ctx context.Context) error {
 		case profile = <-p.profileChan:
 		}
 
-		p.trySaveProfile(ctx, profile)
+		p.uploadProfile(ctx, profile)
 	}
 
 gracefulstop:
 	p.log.Debug("Graceful shutdown has been requested, going to drain profile queue")
 	p.finishAllProfiles(ctx)
 	return nil
+}
+
+func (p *Profiler) uploadProfile(ctx context.Context, upload profileUpload) {
+	if upload.final == nil {
+		p.trySaveProfile(ctx, upload.profile)
+		return
+	}
+	p.uploadFinalNativeProfile(ctx, upload)
 }
 
 func (p *Profiler) trySaveProfiles(ctx context.Context, profiles labeledAgentProfiles) {
@@ -1246,17 +1266,17 @@ func (p *Profiler) trySaveProfiles(ctx context.Context, profiles labeledAgentPro
 	}
 }
 
-func (p *Profiler) trySaveProfile(ctx context.Context, profile client.LabeledProfile) {
+func (p *Profiler) trySaveProfile(ctx context.Context, profile client.LabeledProfile) error {
 	if profile.Profile.Meta.SampleCount == 0 {
 		p.log.Debug("Skipping empty profile", log.Any("labels", profile.Labels))
-		return
+		return nil
 	}
 
 	err := p.storage.StoreProfile(ctx, profile)
 	if err != nil {
 		p.metrics.failedProfiles.Inc()
 		p.log.Error("Failed to save profile", log.Error(err))
-		return
+		return err
 	}
 	p.log.Info("Saved profile",
 		log.Any("labels", profile.Labels),
@@ -1269,6 +1289,7 @@ func (p *Profiler) trySaveProfile(ctx context.Context, profile client.LabeledPro
 			}
 		}
 	}
+	return nil
 }
 
 func (p *Profiler) runProcessDiscovery(ctx context.Context) error {
@@ -1507,7 +1528,7 @@ func (p *Profiler) SetDebugMode(ctx context.Context, debug bool) (err error) {
 
 	p.log.Warn("Toggling debug mode", log.Bool("enabled", debug))
 
-	err = p.uprobeRegistry.detachAll()
+	err = errors.Join(p.uprobeRegistry.detachAll(), p.detachNativeUprobesLocked())
 	if err != nil {
 		return fmt.Errorf("failed to detach uprobes: %w", err)
 	}
@@ -1527,7 +1548,7 @@ func (p *Profiler) SetDebugMode(ctx context.Context, debug bool) (err error) {
 		return fmt.Errorf("failed to enable perf events: %w", err)
 	}
 
-	err = p.uprobeRegistry.attachAll()
+	err = errors.Join(p.uprobeRegistry.attachAll(), p.attachNativeUprobesLocked())
 	if err != nil {
 		return fmt.Errorf("failed to attach uprobes: %w", err)
 	}

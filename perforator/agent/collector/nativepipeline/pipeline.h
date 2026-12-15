@@ -33,6 +33,8 @@ typedef struct {
 } TPerforatorNativePipelineConfig;
 
 typedef struct {
+    uint64_t TargetId;
+    // On export failure only TargetId is set and Body.Data is NULL.
     TPerforatorStringView Body;
     const TPerforatorStringLabel* TargetLabels;
     size_t TargetLabelCount;
@@ -51,13 +53,12 @@ typedef struct {
     int64_t EndTimestampNanos;
 } TPerforatorNativeProfile;
 
-// Owns serialized profiles until DisposeProfiles; independent of pipeline lifetime.
+// A returned descriptor owns its serialized profiles independently of the pipeline.
 typedef struct {
     const TPerforatorNativeProfile* Profiles;
     size_t Count;
     // Serialization failures for this operation, separate from collection stats.
     uint64_t ProfileExportFailures;
-    void* Owner;
 } TPerforatorNativeProfiles;
 
 void PerforatorNativeProfilesDispose(TPerforatorNativeProfiles* profiles);
@@ -80,25 +81,26 @@ TPerforatorError PerforatorNativePipelineCreate(
 
 void PerforatorNativePipelineDispose(TPerforatorNativePipeline pipeline);
 
-// Publish the initial snapshot before the first Poll. Disable private event
-// sources before removing their target. Poll or Drain
-// finishes the target using samples collected through the time of removal.
+// Serialize snapshot preparation and publication. Publish the initial snapshot
+// before the first Poll. Disable private event sources before removing their target.
+// Poll or Drain finishes the target using samples collected through the time of removal.
 TPerforatorError PerforatorNativePipelineReplaceTargets(
     TPerforatorNativePipeline pipeline,
     const TPerforatorTargetSnapshot* snapshot
 );
 
-// Dispose output even on error. A read failure leaves removals for Poll or Drain.
+// Dispose output even on error. A read failure still finalizes removed targets
+// from samples read so far.
 TPerforatorError PerforatorNativePipelinePoll(
     TPerforatorNativePipeline pipeline,
-    TPerforatorNativeProfiles* profiles
+    TPerforatorNativeProfiles** profiles
 );
 
 // Sources must be disabled before drain. It consumes each ring through its
 // observed head and finalizes active targets.
 TPerforatorError PerforatorNativePipelineDrain(
     TPerforatorNativePipeline pipeline,
-    TPerforatorNativeProfiles* profiles
+    TPerforatorNativeProfiles** profiles
 );
 
 TPerforatorError PerforatorNativePipelineGetStats(

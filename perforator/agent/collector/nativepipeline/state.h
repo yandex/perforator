@@ -139,7 +139,6 @@ typedef struct {
 } TPerforatorTarget;
 
 typedef struct {
-    uint64_t Version;
     const TPerforatorTargetUprobe* BaseUprobes;
     size_t BaseUprobeCount;
     const TPerforatorTarget* Targets;

@@ -27,6 +27,7 @@ struct TSampleValueType {
 };
 
 struct TCompletedProfile {
+    ui64 TargetId = 0;
     NProto::NProfile::Profile Profile;
     TVector<TStringLabel> TargetLabels;
     // Accepted samples before builder aggregation.

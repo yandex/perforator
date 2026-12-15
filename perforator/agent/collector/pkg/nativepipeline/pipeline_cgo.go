@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"runtime/cgo"
+	"slices"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -21,10 +22,16 @@ import (
 
 type PipelineSink interface {
 	// EnqueueNativeProfile hands a completed profile to the sender without waiting for storage.
+	// Calls from Run and target retirement may overlap.
 	EnqueueNativeProfile(profile *profileresult.Result, targetLabels []StringLabel) error
 	// Observe the sample without extending process liveness. A rescan request is
 	// subject to the process registry's existing scheduling policy.
 	ObserveNativeProcessSample(ctx context.Context, pid uint32, startTime uint64, needsRescan bool)
+}
+
+type CompletedProfile struct {
+	Profile *profileresult.Result
+	Labels  []StringLabel
 }
 
 type PipelineConfig struct {
@@ -171,7 +178,7 @@ func (p *Pipeline) Run(ctx context.Context) (err error) {
 	var firstEnqueueErr error
 	for {
 		profiles, nativeErr := p.poll(ctx)
-		if enqueueErr := enqueueProfiles(sink, &profiles); firstEnqueueErr == nil {
+		if _, enqueueErr := dispatchProfiles(sink, profiles, 0); firstEnqueueErr == nil {
 			firstEnqueueErr = enqueueErr
 		}
 		if nativeErr != nil {
@@ -190,13 +197,13 @@ func (p *Pipeline) Run(ctx context.Context) (err error) {
 		drainCtx, cancel = context.WithTimeout(drainCtx, p.drainTimeout)
 		defer cancel()
 	}
-	var profiles C.TPerforatorNativeProfiles
-	drainErr := p.collectLocked(drainCtx, &profiles, func() error {
-		return unwrapError(C.PerforatorNativePipelineDrain(p.handle, &profiles))
+	profiles, drainErr := p.collectLocked(drainCtx, func(output **C.TPerforatorNativeProfiles) C.TPerforatorError {
+		return C.PerforatorNativePipelineDrain(p.handle, output)
 	})
 	p.closeLocked()
 	p.unlock()
-	return errors.Join(err, drainErr, enqueueProfiles(sink, &profiles), firstEnqueueErr)
+	_, enqueueErr := dispatchProfiles(sink, profiles, 0)
+	return errors.Join(err, drainErr, enqueueErr, firstEnqueueErr)
 }
 
 func (p *Pipeline) lock(ctx context.Context) error {
@@ -212,31 +219,40 @@ func (p *Pipeline) lock(ctx context.Context) error {
 
 func (p *Pipeline) unlock() { p.mu.Release(1) }
 
-func (p *Pipeline) poll(ctx context.Context) (C.TPerforatorNativeProfiles, error) {
-	var profiles C.TPerforatorNativeProfiles
+func (p *Pipeline) poll(ctx context.Context) (*C.TPerforatorNativeProfiles, error) {
 	if err := p.lock(ctx); err != nil {
-		return profiles, err
+		return nil, err
 	}
 	defer p.unlock()
 	if p.handle == nil {
-		return profiles, errors.New("native pipeline is closed")
+		return nil, errors.New("native pipeline is closed")
 	}
+	return p.pollLocked(ctx)
+}
+
+func (p *Pipeline) pollLocked(ctx context.Context) (*C.TPerforatorNativeProfiles, error) {
 	// Let callbacks finish reading the current batch once Poll has started.
-	err := p.collectLocked(context.WithoutCancel(ctx), &profiles, func() error {
-		return unwrapError(C.PerforatorNativePipelinePoll(p.handle, &profiles))
+	return p.collectLocked(context.WithoutCancel(ctx), func(output **C.TPerforatorNativeProfiles) C.TPerforatorError {
+		return C.PerforatorNativePipelinePoll(p.handle, output)
 	})
+}
+
+func (p *Pipeline) collectLocked(
+	ctx context.Context,
+	collect func(**C.TPerforatorNativeProfiles) C.TPerforatorError,
+) (*C.TPerforatorNativeProfiles, error) {
+	p.callbacks.ctx = ctx
+	defer func() { p.callbacks.ctx = nil }()
+	var profiles *C.TPerforatorNativeProfiles
+	err := unwrapError(collect(&profiles))
+	if profiles != nil {
+		p.profileExportFailures += uint64(profiles.ProfileExportFailures)
+	}
 	return profiles, err
 }
 
-func (p *Pipeline) collectLocked(ctx context.Context, profiles *C.TPerforatorNativeProfiles, collect func() error) error {
-	p.callbacks.ctx = ctx
-	defer func() { p.callbacks.ctx = nil }()
-	err := collect()
-	p.profileExportFailures += uint64(profiles.ProfileExportFailures)
-	return err
-}
-
-// ReplaceTargets publishes a versioned snapshot, including the initial snapshot before Run.
+// ReplaceTargets publishes the full snapshot, including the initial snapshot before Run.
+// The caller must serialize snapshot preparation and publication.
 // Before removing a target, disable its private events. Buffered profiles are finished
 // by the next poll or drain, independently of the source handles.
 func (p *Pipeline) ReplaceTargets(ctx context.Context, snapshot *TargetSnapshot) error {
@@ -247,9 +263,39 @@ func (p *Pipeline) ReplaceTargets(ctx context.Context, snapshot *TargetSnapshot)
 	if p.handle == nil {
 		return errors.New("native pipeline is closed")
 	}
+	return p.replaceTargetsLocked(snapshot)
+}
+
+func (p *Pipeline) replaceTargetsLocked(snapshot *TargetSnapshot) error {
 	return withTargetSnapshot(snapshot, func(update *C.TPerforatorTargetSnapshot) error {
 		return unwrapError(C.PerforatorNativePipelineReplaceTargets(p.handle, update))
 	})
+}
+
+// FinishTarget is only for CPO shutdown. It publishes the removal and drains the
+// rings so the caller can confirm storage of the Go-owned final profiles.
+// It reports whether removal was published even if collection or serialization fails.
+func (p *Pipeline) FinishTarget(ctx context.Context, id uint64, remaining *TargetSnapshot) ([]CompletedProfile, bool, error) {
+	if id == 0 || remaining == nil || slices.ContainsFunc(remaining.Targets, func(target Target) bool { return target.ID == id }) {
+		return nil, false, errors.New("remaining snapshot must omit the target being finished")
+	}
+	if err := p.lock(ctx); err != nil {
+		return nil, false, err
+	}
+	if p.handle == nil {
+		p.unlock()
+		return nil, false, errors.New("native pipeline is closed")
+	}
+	if err := p.replaceTargetsLocked(remaining); err != nil {
+		p.unlock()
+		return nil, false, err
+	}
+	profiles, readErr := p.pollLocked(ctx)
+	sink := p.callbacks.sink
+	p.unlock()
+
+	final, dispatchErr := dispatchProfiles(sink, profiles, id)
+	return final, true, errors.Join(readErr, dispatchErr)
 }
 
 func pipelineStatsFromC(source *C.TPerforatorNativePipelineStats) PipelineStats {
@@ -348,7 +394,7 @@ func copyBytes(view C.TPerforatorStringView) []byte {
 	return append([]byte(nil), source...)
 }
 
-func profileFromC(source *C.TPerforatorNativeProfile) (*profileresult.Result, []StringLabel) {
+func profileFromC(source *C.TPerforatorNativeProfile) CompletedProfile {
 	labels := unsafe.Slice(source.TargetLabels, int(source.TargetLabelCount))
 	pidCounts := unsafe.Slice(source.PIDSampleCounts, int(source.PIDCount))
 	profile := &profileresult.Result{
@@ -371,30 +417,48 @@ func profileFromC(source *C.TPerforatorNativeProfile) (*profileresult.Result, []
 	for i, label := range labels {
 		targetLabels[i] = StringLabel{Key: copyString(label.Key), Value: copyString(label.Value)}
 	}
-	return profile, targetLabels
+	return CompletedProfile{Profile: profile, Labels: targetLabels}
 }
 
-func enqueueProfiles(sink PipelineSink, profiles *C.TPerforatorNativeProfiles) error {
-	if profiles.Owner != nil {
-		defer C.PerforatorNativeProfilesDispose(profiles)
+func dispatchProfiles(sink PipelineSink, profiles *C.TPerforatorNativeProfiles, finalTargetID uint64) ([]CompletedProfile, error) {
+	if profiles == nil {
+		return nil, nil
 	}
-	var enqueueErr error
+	defer C.PerforatorNativeProfilesDispose(profiles)
+	var final []CompletedProfile
+	var finalExportFailures int
+	var firstEnqueueErr error
 	for _, source := range unsafe.Slice(profiles.Profiles, int(profiles.Count)) {
-		profile, labels := profileFromC(&source)
-		if err := enqueueNativeProfile(sink, profile, labels); enqueueErr == nil {
-			enqueueErr = err
+		isFinal := finalTargetID != 0 && uint64(source.TargetId) == finalTargetID
+		if source.Body.Data == nil {
+			if isFinal {
+				finalExportFailures++
+			}
+			continue
+		}
+		profile := profileFromC(&source)
+		if isFinal {
+			final = append(final, profile)
+			continue
+		}
+		if err := enqueueNativeProfile(sink, profile); firstEnqueueErr == nil {
+			firstEnqueueErr = err
 		}
 	}
-	return enqueueErr
+	if finalExportFailures != 0 {
+		err := fmt.Errorf("failed to serialize %d final profiles for target %d", finalExportFailures, finalTargetID)
+		return final, errors.Join(firstEnqueueErr, err)
+	}
+	return final, firstEnqueueErr
 }
 
-func enqueueNativeProfile(sink PipelineSink, profile *profileresult.Result, labels []StringLabel) (err error) {
+func enqueueNativeProfile(sink PipelineSink, profile CompletedProfile) (err error) {
 	defer func() {
 		if value := recover(); value != nil {
 			err = fmt.Errorf("profile sink panic: %v", value)
 		}
 	}()
-	return sink.EnqueueNativeProfile(profile, labels)
+	return sink.EnqueueNativeProfile(profile.Profile, profile.Labels)
 }
 
 //export PerforatorGoObserveNativeProcessSample

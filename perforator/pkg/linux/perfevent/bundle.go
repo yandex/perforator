@@ -103,6 +103,18 @@ func foreach[E any](items []E, cb func(E) error) error {
 	return errors.Join(errs...)
 }
 
+// EventIDs returns the current event IDs and the type shared by the bundle.
+func (b *Bundle) EventIDs() ([]ID, Type) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+
+	ids := make([]ID, 0, len(b.events))
+	for _, event := range b.events {
+		ids = append(ids, event.handle.id)
+	}
+	return ids, b.factory.options.Type
+}
+
 func (b *Bundle) ContainsEvent(id ID) bool {
 	b.mu.RLock()
 	defer b.mu.RUnlock()

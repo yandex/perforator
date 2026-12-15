@@ -228,7 +228,15 @@ func (e *operationExecution) stopOperation(ctx context.Context) {
 
 func (e *operationExecution) runReportStatus(ctx context.Context) {
 	for status := range e.statusChan {
-		err := e.reporter.UpdateOperationStatus(ctx, e.id, status)
+		reportCtx := ctx
+		var cancel context.CancelFunc
+		if cpo_models.IsTerminalState(status.State) {
+			reportCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), e.opts.finishOperationTimeout)
+		}
+		err := e.reporter.UpdateOperationStatus(reportCtx, e.id, status)
+		if cancel != nil {
+			cancel()
+		}
 		if err != nil {
 			e.l.Error(ctx, "Failed to report status", log.Error(err))
 			continue
@@ -272,7 +280,7 @@ func (e *operationExecution) Run(ctx context.Context) {
 
 		cause := context.Cause(gCtx)
 
-		finishCtx, cancelFinishCtx := context.WithTimeout(ctx, e.opts.finishOperationTimeout)
+		finishCtx, cancelFinishCtx := context.WithTimeout(context.WithoutCancel(ctx), e.opts.finishOperationTimeout)
 		defer cancelFinishCtx()
 
 		if errors.Is(cause, errFinished) {

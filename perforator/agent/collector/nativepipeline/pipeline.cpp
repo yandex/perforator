@@ -173,6 +173,7 @@ struct TProfileExport {
             PIDSampleCounts.push_back({.Pid = pid, .SampleCount = count});
         }
         return {
+            .TargetId = profile.TargetId,
             .Body = View(Bytes),
             .TargetLabels = Labels.data(),
             .TargetLabelCount = Labels.size(),
@@ -193,18 +194,18 @@ struct TProfileExport {
     }
 };
 
-struct TProfileExports {
+struct TProfileExports : TPerforatorNativeProfiles {
     TVector<TProfileExport> Storage;
     TVector<TPerforatorNativeProfile> Views;
 };
 
 void CollectProfiles(
-    TPerforatorNativeProfiles* output,
+    TPerforatorNativeProfiles** output,
     TFunctionRef<void(TVector<TCompletedProfile>&)> collect
 )
 {
     Y_ENSURE(output, "expected a non-null native profile output");
-    *output = {};
+    *output = nullptr;
     TVector<TCompletedProfile> profiles;
     std::exception_ptr error;
     try {
@@ -222,15 +223,17 @@ void CollectProfiles(
     exported->Storage.resize(profiles.size());
     exported->Views.reserve(profiles.size());
     for (size_t i = 0; i < profiles.size(); ++i) {
+        const auto targetId = profiles[i].TargetId;
         try {
             exported->Views.push_back(exported->Storage[i].Encode(std::move(profiles[i])));
         } catch (...) {
-            ++output->ProfileExportFailures;
+            exported->Views.push_back({.TargetId = targetId});
+            ++exported->ProfileExportFailures;
         }
     }
-    output->Profiles = exported->Views.data();
-    output->Count = exported->Views.size();
-    output->Owner = exported.release();
+    exported->Profiles = exported->Views.data();
+    exported->Count = exported->Views.size();
+    *output = exported.release();
     if (error) {
         std::rethrow_exception(error);
     }
@@ -248,7 +251,6 @@ TPipeline::TPipeline(
     , RuntimeResolver_{config.RuntimeResolverHandle}
     , Now_{now}
     , Processor_{
-        state,
         RuntimeResolver_,
         Stats_,
         {
@@ -290,12 +292,24 @@ void TPipeline::Poll(int timeoutMs, TVector<TCompletedProfile>& profiles) {
     if (Retirements_.empty() && now - LastBufferSweep_ < std::chrono::milliseconds(PollTimeoutMs)) {
         return;
     }
-    ConsumePending();
+    try {
+        ConsumePending();
+    } catch (...) {
+        if (const auto retirementError = FinishRetirements(profiles)) {
+            const auto readMessage = CurrentExceptionMessage();
+            try {
+                std::rethrow_exception(retirementError);
+            } catch (...) {
+                ythrow yexception() << readMessage << "; retire targets: " << CurrentExceptionMessage();
+            }
+        }
+        throw;
+    }
     if (const auto error = FinishRetirements(profiles)) {
         std::rethrow_exception(error);
     }
     LastBufferSweep_ = now;
-    Processor_.FlushExpired(now, profiles);
+    Processor_.FlushExpired(*Targets_, now, profiles);
 }
 
 void TPipeline::ConsumePending() {
@@ -336,7 +350,7 @@ void TPipeline::Drain(TVector<TCompletedProfile>& profiles) {
 void TPipeline::FlushAll(TVector<TCompletedProfile>& profiles) {
     const auto retirementError = FinishRetirements(profiles);
     try {
-        Processor_.Flush(profiles);
+        Processor_.Flush(*Targets_, profiles);
     } catch (...) {
         if (!retirementError) {
             throw;
@@ -356,34 +370,35 @@ void TPipeline::FlushAll(TVector<TCompletedProfile>& profiles) {
 }
 
 void TPipeline::ReplaceTargets(const TPerforatorTargetSnapshot& snapshot) {
-    auto next = TStateStore::PrepareTargets(snapshot);
-    const auto current = State_.Snapshot().Global;
-    if (next->Version <= current.Targets->Version) {
-        return;
+    auto next = TProfilingTargetState::FromSnapshot(snapshot);
+
+    for (const auto& retirement : Retirements_) {
+        for (const auto* target : retirement.RemovedTargets) {
+            Y_ENSURE(!next->Contains(target->Id), "profiling target is still being retired: " << target->Id);
+        }
     }
 
-    TVector<const TProfilingTarget*> removed;
-    for (const auto& [id, target] : current.Targets->ById) {
+    THashSet<const TProfilingTarget*> removed;
+    for (const auto& [id, target] : Targets_->ById) {
         if (!next->Contains(id)) {
-            removed.push_back(target.get());
+            removed.insert(target.get());
         }
     }
     if (!removed.empty()) {
         Retirements_.push_back({
             .StoppedAtNanos = MonotonicNowNanos(),
-            .Targets = current.Targets,
-            .PerfEvents = current.PerfEvents,
-            .Remaining = next,
-            .Removed = std::move(removed),
+            .Targets = Targets_,
+            .PerfEvents = State_.Snapshot().Global.PerfEvents,
+            .RemovedTargets = std::move(removed),
         });
     }
-    State_.SetTargetSnapshot(std::move(next));
+    Targets_ = std::move(next);
 }
 
 std::exception_ptr TPipeline::FinishRetirements(TVector<TCompletedProfile>& profiles) {
     std::exception_ptr error;
     for (const auto& retirement : Retirements_) {
-        for (const auto* target : retirement.Removed) {
+        for (const auto* target : retirement.RemovedTargets) {
             if (target->Pending) {
                 Processor_.DiscardTarget(target->Id);
                 continue;
@@ -436,8 +451,8 @@ bool TPipeline::OnPerfEvent(void* context, int, const perf_event_header* event) 
                 );
             };
             auto state = self->State_.Snapshot();
-            std::shared_ptr<const TProfilingTargetState> currentTargets;
-            const TProfilingTargetState* targetsAfterRetirement = nullptr;
+            const auto* targets = self->Targets_.get();
+            const THashSet<const TProfilingTarget*>* removedTargets = nullptr;
             if (!self->Retirements_.empty()) {
                 // Both the removal and BPF collection times use CLOCK_MONOTONIC.
                 const auto retirement = std::ranges::lower_bound(
@@ -447,19 +462,20 @@ bool TPipeline::OnPerfEvent(void* context, int, const perf_event_header* event) 
                     &TTargetRetirement::StoppedAtNanos
                 );
                 if (retirement != self->Retirements_.end()) {
-                    currentTargets = std::exchange(state.Global.Targets, retirement->Targets);
+                    targets = retirement->Targets.get();
                     state.Global.PerfEvents = retirement->PerfEvents;
-                    targetsAfterRetirement = retirement->Remaining.get();
+                    removedTargets = &retirement->RemovedTargets;
                 }
             }
             self->Processor_.ProcessSample(
                 *sample,
                 std::move(state),
+                *targets,
                 *self->CompletedProfiles_,
                 processedTargets,
                 self->Draining_,
-                targetsAfterRetirement,
-                currentTargets.get()
+                removedTargets,
+                removedTargets ? self->Targets_.get() : nullptr
             );
         } else if (event->type == PERF_RECORD_LOST) {
             if (event->size < sizeof(TPerfSampleLost)) {
@@ -548,8 +564,7 @@ void PerforatorNativePipelineDispose(TPerforatorNativePipeline pipeline) {
 }
 
 void PerforatorNativeProfilesDispose(TPerforatorNativeProfiles* profiles) {
-    delete static_cast<TProfileExports*>(profiles->Owner);
-    *profiles = {};
+    delete static_cast<TProfileExports*>(profiles);
 }
 
 TPerforatorError PerforatorNativePipelineReplaceTargets(
@@ -566,7 +581,7 @@ TPerforatorError PerforatorNativePipelineReplaceTargets(
 
 TPerforatorError PerforatorNativePipelinePoll(
     TPerforatorNativePipeline pipeline,
-    TPerforatorNativeProfiles* profiles
+    TPerforatorNativeProfiles** profiles
 )
 {
     return InterceptExceptions([&] {
@@ -579,7 +594,7 @@ TPerforatorError PerforatorNativePipelinePoll(
 
 TPerforatorError PerforatorNativePipelineDrain(
     TPerforatorNativePipeline pipeline,
-    TPerforatorNativeProfiles* profiles
+    TPerforatorNativeProfiles** profiles
 )
 {
     return InterceptExceptions([&] {

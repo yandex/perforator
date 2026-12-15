@@ -48,6 +48,11 @@ func (c *ShutdownCookie) Wait(ctx context.Context) error {
 	}
 }
 
+// Finished is closed by the source after the worker finishes.
+func (c *ShutdownCookie) Finished() <-chan bool {
+	return c.finished
+}
+
 func (c *ShutdownCookie) GetSource() ShutdownSource {
 	return ShutdownSource{c.shutdownState}
 }

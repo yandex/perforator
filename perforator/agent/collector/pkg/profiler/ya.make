@@ -4,7 +4,10 @@ SRCS(
     cgroupevent.go
     container_resolver.go
     event_listener.go
+    native_profile_upload.go
     native_runtime.go
+    native_targets.go
+    native_uprobes.go
     perf_event_manager.go
     pidprofile.go
     profile_builder.go
