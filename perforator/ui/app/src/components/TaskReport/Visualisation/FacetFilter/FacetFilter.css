@@ -36,6 +36,22 @@
     min-width: 0;
 }
 
+.facet-filter__group-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--g-spacing-1);
+}
+
+.facet-filter__group-trigger {
+    min-width: 0;
+    flex: 1;
+}
+
+.facet-filter__visibility {
+    flex-shrink: 0;
+}
+
 .facet-filter__group-title {
     display: flex;
     min-width: 0;

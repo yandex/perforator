@@ -204,6 +204,9 @@ importers:
       '@bem-react/classname':
         specifier: 1.8.0
         version: 1.8.0
+      '@bufbuild/protobuf':
+        specifier: ^2.1.0
+        version: 2.2.3
       '@discoveryjs/json-ext':
         specifier: 0.6.3
         version: 0.6.3

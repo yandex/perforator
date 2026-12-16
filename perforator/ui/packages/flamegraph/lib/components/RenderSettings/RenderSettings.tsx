@@ -63,11 +63,11 @@ export function RenderSettings({ options, busy, onApply }: Props) {
     const apply = (event: React.FormEvent) => {
         event.preventDefault();
         const next = {
+            ...options,
             maxDepth: Number(depth),
             // Preserve the exact fraction on unchanged Apply, including tiny defaults.
             minWeight: Number(weight) === options.minWeight * 100 ? options.minWeight : Number(weight) / 100,
             showFileNames: files,
-            showLineNumbers: options.showLineNumbers,
         };
         const nextErrors: FieldErrors = {};
 

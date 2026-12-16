@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
+import { MergeOptions } from './generated/merge_options';
+import { RenderOptions } from './generated/render_options';
 import { maxDirectJsonBytes } from './json';
+import type { PprofLabelLayer } from './options';
 import { defaultPprofOptions } from './options';
 import type * as Runtime from './runtime';
 
@@ -45,6 +48,40 @@ describe('PprofRuntime initialization', () => {
         } as Response);
         jest.spyOn(WebAssembly, 'compile').mockRejectedValue(new Error('invalid module'));
         await expect(PprofRuntime.create('/profile.wasm')).rejects.toThrow('Could not compile the profile engine: Error: invalid module');
+    });
+
+    it.each([0, 1, 2, 3, 4, 5, 6, 7])('encodes hidden layer combination %i to the native renderer using the loaded profile', async mask => {
+        const { runtime, native } = await renderingRuntime();
+        const layers: PprofLabelLayer[] = ['container', 'process', 'thread'];
+        // eslint-disable-next-line no-bitwise -- Exercise every combination of the three independent flags.
+        const flags = layers.map((_, index) => Number(Boolean(mask & (1 << index))));
+        const hiddenLabelLayers = layers.filter((_, index) => flags[index]);
+        runtime.load(new ArrayBuffer(1));
+        await runtime.render(defaultPprofOptions);
+        await runtime.render({ ...defaultPprofOptions, showFileNames: false, showLineNumbers: true, hiddenLabelLayers });
+        const [profile, mergePtr, mergeSize, renderPtr, renderSize, result] = native.PerforatorWasmRenderWithOptions.mock.calls[1];
+        expect(profile).toBe(64);
+        expect(result).toBe(8);
+        expect(new Uint8Array(native.memory.buffer, renderPtr, renderSize)).toEqual(RenderOptions.encode({
+            maxDepth: 256, minWeight: 1e-10, showFileNames: false, showLineNumbers: true,
+        }).finish());
+        const keysHide = [
+            ...(flags[0] ? ['workload'] : []),
+            ...(flags[1] ? ['pid', 'process_comm'] : []),
+            ...(flags[2] ? ['thread_comm', 'comm'] : []),
+        ];
+        expect(new Uint8Array(native.memory.buffer, mergePtr, mergeSize)).toEqual(
+            MergeOptions.encode(mask ? { labelFilter: { keysHide } } : {}).finish(),
+        );
+        expect(native.PerforatorProfileParsePProf).toHaveBeenCalledTimes(1);
+        expect(native.PerforatorStringDispose).toHaveBeenCalledTimes(2);
+    });
+
+    it('passes two empty protobufs when every field matches the native default', async () => {
+        const { runtime, native } = await renderingRuntime();
+        runtime.load(new ArrayBuffer(1));
+        await runtime.render({ ...defaultPprofOptions, maxDepth: 0, minWeight: 0 });
+        expect(native.PerforatorWasmRenderWithOptions).toHaveBeenCalledWith(64, expect.any(Number), 0, expect.any(Number), 0, 8);
     });
 
     it('keeps transferable JSON alive after native output disposal without exposing WASM memory', async () => {
@@ -111,7 +148,7 @@ async function renderingRuntime() {
                 new DataView(memory.buffer).setUint32(result, 64, true);
                 return 0;
             }),
-        PerforatorWasmRender: jest.fn<(...args: number[]) => number>().mockImplementation(render),
+        PerforatorWasmRenderWithOptions: render,
         PerforatorStringData: () => 128,
         PerforatorStringSize: () => outputBytes.length,
         PerforatorStringDispose: jest.fn<() => void>(),

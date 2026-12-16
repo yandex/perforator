@@ -39,6 +39,7 @@ const options = {
     minWeight: 0.2,
     showFileNames: false,
     showLineNumbers: true,
+    hiddenLabelLayers: ['process'] as const,
 };
 
 describe('RenderSettings', () => {
@@ -129,6 +130,7 @@ describe('RenderSettings', () => {
         expect(onApply).toHaveBeenCalledWith({
             ...defaultPprofOptions,
             showLineNumbers: options.showLineNumbers,
+            hiddenLabelLayers: options.hiddenLabelLayers,
         });
     });
 });

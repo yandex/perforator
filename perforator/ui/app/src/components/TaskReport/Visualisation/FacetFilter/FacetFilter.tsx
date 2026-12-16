@@ -6,10 +6,14 @@ import {
     type FacetSelection,
     filterFacetValues,
 } from '#flamegraph';
+import { labelLayers, type PprofLabelLayer } from '#flamegraph/pprof/options';
 
-import { Button, Checkbox, Disclosure, TextInput } from '@gravity-ui/uikit';
+import { Eye, EyeSlash } from '@gravity-ui/icons';
+import { Button, Checkbox, Disclosure, Icon, TextInput } from '@gravity-ui/uikit';
 
 import { cn } from 'src/utils/cn';
+
+import { facetLayer } from './useFacetSelection';
 
 import './FacetFilter.css';
 
@@ -17,7 +21,20 @@ import './FacetFilter.css';
 const b = cn('facet-filter');
 const MAX_VISIBLE_VALUES = 50;
 
+export interface LayerControls {
+    hidden: readonly PprofLabelLayer[];
+    disabled: boolean;
+    onToggle: (layer: PprofLabelLayer) => void;
+}
+
+const hiddenGroups: Record<PprofLabelLayer, FacetGroup> = {
+    container: { kind: 'container.1', title: 'Containers', values: [] },
+    process: { kind: 'process', title: 'Processes', values: [] },
+    thread: { kind: 'thread', title: 'Threads', values: [] },
+};
+
 interface FacetFilterProps {
+    layers?: LayerControls;
     id: string;
     groups: FacetGroup[];
     selection: FacetSelection;
@@ -29,6 +46,7 @@ interface FacetFilterProps {
 
 export const FacetFilter: React.FC<FacetFilterProps> = ({
     id,
+    layers,
     groups,
     selection,
     activeCount,
@@ -38,11 +56,16 @@ export const FacetFilter: React.FC<FacetFilterProps> = ({
 }) => {
     const [query, setQuery] = React.useState('');
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const visibleGroups = groups.map(group => ({
+    // Hidden layers have no frames in the rendered graph. Keep one control to restore each layer.
+    const allGroups = layers ? labelLayers.flatMap(layer => layers.hidden.includes(layer)
+        ? [hiddenGroups[layer]]
+        : groups.filter(group => facetLayer(group.kind) === layer)) : groups;
+    const visibleGroups = allGroups.map(group => ({
+        layer: facetLayer(group.kind),
         ...group,
         totalCount: group.values.length,
         ...filterFacetValues(group.values, normalizedQuery, MAX_VISIBLE_VALUES),
-    })).filter(group => group.values.length > 0);
+    })).filter(group => group.values.length > 0 || layers?.hidden.includes(group.layer));
 
     return (
         <aside id={id} className={b()} aria-label="Flamegraph filters" hidden={collapsed}>
@@ -63,16 +86,44 @@ export const FacetFilter: React.FC<FacetFilterProps> = ({
                 hasClear
             />
             <div className={b('groups')}>
-                {visibleGroups.map(group => {
+                {visibleGroups.map((group, groupIndex) => {
+                    const isHidden = layers?.hidden.includes(group.layer);
+                    const isFirstGroupInLayer = visibleGroups.findIndex(candidate => candidate.layer === group.layer)
+                        === groupIndex;
+                    const visibilityAction = `${isHidden ? 'Show' : 'Hide'} ${group.layer} layer`;
+
                     return <Disclosure
                         className={b('group')}
                         key={group.kind}
-                        defaultExpanded
+                        defaultExpanded={!isHidden}
+                        disabled={group.values.length === 0}
                         summary={<span className={b('group-title')}>
                             {group.title}
-                            <span className={b('group-count')}>{group.totalCount}</span>
+                            {!isHidden && <span className={b('group-count')}>{group.totalCount}</span>}
                         </span>}
                     >
+                        {layers && <Disclosure.Summary>
+                            {(_summaryProps, defaultSummary) => (
+                                <div className={b('group-heading')}>
+                                    {React.cloneElement(defaultSummary, { className: b('group-trigger') })}
+                                    {isFirstGroupInLayer && (
+                                        <Button
+                                            className={b('visibility')}
+                                            view="flat"
+                                            size="s"
+                                            selected={isHidden}
+                                            disabled={layers.disabled}
+                                            title={visibilityAction}
+                                            aria-label={visibilityAction}
+                                            aria-pressed={isHidden}
+                                            onClick={() => layers.onToggle(group.layer)}
+                                        >
+                                            <Icon data={isHidden ? EyeSlash : Eye} size={16} />
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </Disclosure.Summary>}
                         <div className={b('values')}>
                             {group.values.map(value => {
                                 const eventPercent = `${value.eventPercent.toFixed(2)}%`;

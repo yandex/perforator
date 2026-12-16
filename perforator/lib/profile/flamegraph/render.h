@@ -1,5 +1,6 @@
 #pragma once
 
+#include <perforator/proto/profile/merge_options.pb.h>
 #include <perforator/proto/profile/profile.pb.h>
 #include <perforator/proto/profile/render_options.pb.h>
 
@@ -14,7 +15,8 @@ namespace NPerforator::NProfile {
 void RenderFlameGraphJson(
     const NProto::NProfile::Profile& profile,
     IOutputStream& out,
-    const NProto::NProfile::RenderOptions& options = {}
+    const NProto::NProfile::RenderOptions& options = {},
+    NProto::NProfile::MergeOptions mergeOptions = {}
 );
 
 ////////////////////////////////////////////////////////////////////////////////

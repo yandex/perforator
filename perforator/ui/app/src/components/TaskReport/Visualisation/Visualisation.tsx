@@ -32,7 +32,7 @@ import { createSuccessToast } from 'src/utils/toaster';
 
 import type { Tab } from '../TaskFlamegraph/TaskFlamegraph';
 
-import { FacetFilter } from './FacetFilter/FacetFilter';
+import { FacetFilter, type LayerControls } from './FacetFilter/FacetFilter';
 import { useFacetSelection } from './FacetFilter/useFacetSelection';
 import i18n from './i18n';
 
@@ -99,13 +99,14 @@ export interface VisualisationProps extends Pick<FlamegraphProps,
  | 'setShowLineNumbers'
  | 'disableLineNumbers'
  > {
+    layers?: LayerControls;
     loading: boolean;
     onFinishRendering?: () => void;
 }
 
 const RUM_BASE_NAME = 'flamegraph-render';
 
-export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFinishRendering, ...props }) => {
+export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFinishRendering, layers, ...props }) => {
     const navigate = useNavigate();
     const [getQuery, setQuery] = useTypedQuery<'tab' | QueryKeys>();
     const tab: Tab = getQuery('tab', 'flame') as Tab;
@@ -149,7 +150,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
     const newProfileData = useLeftHeavyProfile(profileData, isLeftHeavy, getQuery, setQuery, leftHeavyProfileOptions);
     const facetProfileData = props.isDiff ? null : newProfileData;
     const facetIndex = React.useMemo(() => buildFacetIndex(facetProfileData), [facetProfileData]);
-    const [facetSelection, handleFacetToggle, clearFacetSelection] = useFacetSelection();
+    const [facetSelection, handleFacetToggle, clearFacetSelection] = useFacetSelection(layers?.hidden);
     const facetKeepCoordinates = React.useMemo(
         () => getFacetKeepCoordinates(facetProfileData, facetIndex, facetSelection),
         [facetIndex, facetSelection, facetProfileData],
@@ -238,7 +239,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
 
         if (tab === 'flame' ) {
             const activeFacetCount = Object.values(facetSelection).reduce((count, values) => count + values.size, 0);
-            const showFacetPanel = !props.isDiff && (facetIndex.groups.length > 0 || activeFacetCount > 0);
+            const showFacetPanel = !props.isDiff && (facetIndex.groups.length > 0 || activeFacetCount > 0 || Boolean(layers?.hidden.length));
             const filtersButton = showFacetPanel && (
                 <Button
                     className={b('filters-toggle', { active: activeFacetCount > 0 }, 'flamegraph__button')}
@@ -267,6 +268,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
                     <div className={b('flamegraph-layout', { collapsed: isFacetFilterCollapsed })}>
                         <FacetFilter
                             id={facetFilterId}
+                            layers={layers}
                             groups={availableFacetGroups}
                             selection={facetSelection}
                             activeCount={activeFacetCount}

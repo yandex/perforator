@@ -1,10 +1,18 @@
 /* eslint-disable camelcase, new-cap -- These names are fixed by the native C and WASI ABIs. */
 import { supportsPprofWasm, unsupportedPprofWasm } from './capabilities';
+import { MergeOptions } from './generated/merge_options';
+import { RenderOptions } from './generated/render_options';
 import { parsePprofJson } from './json';
-import type { PprofRenderOptions } from './options';
+import type { PprofLabelLayer, PprofRenderOptions } from './options';
 import { validatePprofOptions } from './options';
 import type { PprofRenderMetrics, PprofRenderResult, PprofWorkerRenderResult } from './protocol';
 
+
+const layerKeys: Record<PprofLabelLayer, string[]> = {
+    container: ['workload'],
+    process: ['pid', 'process_comm'],
+    thread: ['thread_comm', 'comm'],
+};
 
 type Pointer = number;
 interface NativeExports {
@@ -14,7 +22,9 @@ interface NativeExports {
     free: (pointer: Pointer) => void;
     PerforatorProfileParsePProf: (data: Pointer, size: number, result: Pointer) => Pointer;
     PerforatorProfileDispose: (profile: Pointer) => void;
-    PerforatorWasmRender: (profile: Pointer, depth: number, weight: number, files: number, lines: number, result: Pointer) => Pointer;
+    PerforatorWasmRenderWithOptions: (
+        profile: Pointer, merge: Pointer, mergeSize: number, render: Pointer, renderSize: number, result: Pointer,
+    ) => Pointer;
     PerforatorStringData: (string: Pointer) => Pointer;
     PerforatorStringSize: (string: Pointer) => number;
     PerforatorStringDispose: (string: Pointer) => void;
@@ -158,12 +168,24 @@ export class PprofRuntime {
         if (this.profile === 0) {
             throw new Error('No profile is loaded.');
         }
-        const result = this.allocate(4);
+        const started = performance.now();
+        const hidden = options.hiddenLabelLayers ?? [];
+        const mergeBytes = MergeOptions.encode(hidden.length ? {
+            labelFilter: { keysHide: hidden.flatMap(layer => layerKeys[layer]) },
+        } : {}).finish();
+        const renderBytes = RenderOptions.encode(options).finish();
+        // One allocation for the result pointer and two independent protobuf messages.
+        const result = this.allocate(4 + mergeBytes.length + renderBytes.length);
         let json = 0;
         try {
-            const started = performance.now();
-            this.check(this.native.PerforatorWasmRender(this.profile, options.maxDepth, options.minWeight,
-                Number(options.showFileNames), Number(options.showLineNumbers), result));
+            const bytes = new Uint8Array(this.native.memory.buffer);
+            const mergePtr = offset(result) + 4;
+            const renderPtr = mergePtr + mergeBytes.length;
+            bytes.set(mergeBytes, mergePtr);
+            bytes.set(renderBytes, renderPtr);
+            this.check(this.native.PerforatorWasmRenderWithOptions(
+                this.profile, mergePtr, mergeBytes.length, renderPtr, renderBytes.length, result,
+            ));
             json = new DataView(this.native.memory.buffer).getUint32(offset(result), true);
             const renderMs = performance.now() - started;
             const start = offset(this.native.PerforatorStringData(json));

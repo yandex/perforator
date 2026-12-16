@@ -555,13 +555,8 @@ void RenderTrieToJson(
 // names, and (unless line numbers are requested) collapse source locations.
 NProto::NProfile::Profile NormalizeProfileForRender(
     const NProto::NProfile::Profile& profile,
-    const NProto::NProfile::RenderOptions& options
+    const NProto::NProfile::MergeOptions& mergeOptions
 ) {
-    NProto::NProfile::MergeOptions mergeOptions;
-    mergeOptions.set_strip_garbage_root_frames(true);
-    mergeOptions.set_sanitize_thread_names(true);
-    mergeOptions.set_ignore_source_locations(!options.show_line_numbers());
-
     NProto::NProfile::Profile merged;
     MergeProfiles({profile}, &merged, mergeOptions);
     return merged;
@@ -570,9 +565,11 @@ NProto::NProfile::Profile NormalizeProfileForRender(
 void RenderFlameGraphJson(
     const NProto::NProfile::Profile& profile,
     IOutputStream& out,
-    const NProto::NProfile::RenderOptions& options
+    const NProto::NProfile::RenderOptions& options,
+    NProto::NProfile::MergeOptions mergeOptions
 ) {
-    auto merged = NormalizeProfileForRender(profile, options);
+    mergeOptions.set_ignore_source_locations(!options.show_line_numbers());
+    auto merged = NormalizeProfileForRender(profile, mergeOptions);
     const TProfile mergedProfile{&merged};
 
     auto keyIds = TWellKnownLabelKeyIds::Build(mergedProfile);

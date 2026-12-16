@@ -18,12 +18,15 @@ import { buildProfileRum } from 'src/utils/buildProfileRum';
 import { cn } from 'src/utils/cn';
 import { withMeasureTime } from 'src/utils/logging';
 
+import { visibleSelection, writeFacetSelection } from '../Visualisation/FacetFilter/useFacetSelection';
 import { Visualisation } from '../Visualisation/Visualisation';
 
 import i18n from './i18n';
 
 import './PprofFlamegraph.scss';
 
+
+const noHiddenLayers = [] as const;
 
 const createWorker = () => new Worker(
     new URL('../../../utils/pprof/profile.worker.ts', import.meta.url), { type: 'module' },
@@ -47,6 +50,9 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
     const reportedFailureAt = React.useRef<number>();
     const commit = (options: PprofRenderOptions) => setQuery(previous => {
         const next = writePprofOptions(new URLSearchParams(previous), options);
+        if (options.hiddenLabelLayers?.length && next.has('facets')) {
+            writeFacetSelection(next, visibleSelection(next.get('facets'), options.hiddenLabelLayers));
+        }
         for (const key of ['frameDepth', 'framePos', 'omittedIndexes']) {
             next.delete(key);
         }
@@ -114,6 +120,7 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
     }, [profile.error, profile.cancelled, profile.startedAt]);
 
     const renderOptions = profile.options ?? requested ?? defaultPprofOptions;
+    const hidden = renderOptions.hiddenLabelLayers ?? noHiddenLayers;
     const loadingText = profile.stage === 'processing' ? i18n('processing') : i18n('loading');
     const loadingPreviousText = profile.stage === 'processing' ? i18n('processingPrevious') : i18n('loadingPrevious');
     const stale = profile.stale;
@@ -169,6 +176,16 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
             </Alert.Actions>} />
         </div>}
         {data && <Visualisation key={profile.revision} profileData={data} loading={false} isDiff={false}
+            layers={{
+                hidden,
+                disabled: profile.busy,
+                onToggle: layer => {
+                    const hiddenLabelLayers = hidden.includes(layer)
+                        ? hidden.filter(item => item !== layer)
+                        : [...hidden, layer];
+                    profile.render({ ...renderOptions, hiddenLabelLayers }, { commit: true });
+                },
+            }}
             showLineNumbers={renderOptions.showLineNumbers}
             disableLineNumbers={profile.busy}
             setShowLineNumbers={showLineNumbers => {

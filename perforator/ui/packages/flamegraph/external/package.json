@@ -72,6 +72,7 @@
     "node": "24.22.1"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "^2.1.0",
     "@floating-ui/core": "^1.7.2",
     "@floating-ui/react": "^0.27.13",
     "@floating-ui/react-dom": "^2.1.4",
