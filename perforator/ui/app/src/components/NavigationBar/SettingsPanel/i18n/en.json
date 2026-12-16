@@ -19,5 +19,9 @@
     "off": "Off",
     "mixed": "Mixed",
     "pythonOnly": "Python only",
+    "pruneByDefault": "Hide by default in WASM flamegraphs",
+    "container": "Containers",
+    "process": "Processes",
+    "thread": "Threads",
     "localRendering": "Use WASM and native profile for flamegraph"
 }

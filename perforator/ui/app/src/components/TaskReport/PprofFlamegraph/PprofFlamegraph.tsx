@@ -18,7 +18,7 @@ import { buildProfileRum } from 'src/utils/buildProfileRum';
 import { cn } from 'src/utils/cn';
 import { withMeasureTime } from 'src/utils/logging';
 
-import { visibleSelection, writeFacetSelection } from '../Visualisation/FacetFilter/useFacetSelection';
+import { facetLayer, visibleSelection, writeFacetSelection } from '../Visualisation/FacetFilter/useFacetSelection';
 import { Visualisation } from '../Visualisation/Visualisation';
 
 import i18n from './i18n';
@@ -44,12 +44,17 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
     const [query, setQuery] = useSearchParams();
     const theme = useThemeType();
     const { userSettings } = useUserSettings();
+    const { pruneByDefault } = userSettings;
     const pageName = query.get('tab') === 'top' || query.get('tab') === 'sbs' ? 'top-table' : 'task-flamegraph';
     const renderingPage = React.useRef<string | undefined>(undefined);
     const completedRevision = React.useRef(0);
     const reportedFailureAt = React.useRef<number>();
     const commit = (options: PprofRenderOptions) => setQuery(previous => {
         const next = writePprofOptions(new URLSearchParams(previous), options);
+        // An explicit empty list lets the eyes restore all layers despite saved defaults.
+        if (pruneByDefault.length && !options.hiddenLabelLayers?.length) {
+            next.set('hiddenLabelLayers', '');
+        }
         if (options.hiddenLabelLayers?.length && next.has('facets')) {
             writeFacetSelection(next, visibleSelection(next.get('facets'), options.hiddenLabelLayers));
         }
@@ -62,14 +67,19 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
     let queryError: Error | undefined;
     try {
         requested = readPprofOptions(query);
+        if (!query.has('hiddenLabelLayers') && pruneByDefault.length) {
+            // A shared link may already filter a layer that this user normally hides.
+            const selected = Object.keys(visibleSelection(query.get('facets'))).map(facetLayer);
+            requested.hiddenLabelLayers = pruneByDefault.filter(layer => !selected.includes(layer));
+        }
     } catch (error) {
         queryError = error instanceof Error ? error : new Error(String(error));
     }
-    const optionsInUrl = JSON.stringify(pprofQueryKeys.map(key => query.get(key)));
+    const optionsIdentity = JSON.stringify([pprofQueryKeys.map(key => query.get(key)), requested?.hiddenLabelLayers]);
     const profile = usePprofProfile(url, {
         createWorker,
         requested,
-        optionsIdentity: optionsInUrl,
+        optionsIdentity,
         onCommit: commit,
         onStartRequest: () => {
             renderingPage.current = pageName;

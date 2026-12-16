@@ -1,3 +1,5 @@
+import { labelLayers, type PprofLabelLayer } from '#flamegraph/pprof/options';
+
 import type { Theme } from '@gravity-ui/uikit';
 
 import { LocalStorageKey } from 'src/const/localStorage';
@@ -19,6 +21,7 @@ export interface UserSettings {
     mergeIntoPprofByDefault: boolean;
     pythonPrettifyLevel: PythonPrettifyLevel;
     facetFilterCollapsed: boolean;
+    pruneByDefault: readonly PprofLabelLayer[];
 }
 
 const getUserSettingsFromLocalStorage = (): any => {
@@ -46,6 +49,8 @@ export const initialUserSettings = (): UserSettings => {
         numTemplating: 'hugenum',
         pythonPrettifyLevel: 'off',
         ...userSettings,
+        pruneByDefault: labelLayers.filter(layer => Array.isArray(userSettings.pruneByDefault)
+            && userSettings.pruneByDefault.includes(layer)),
         facetFilterCollapsed: userSettings['facetFilterCollapsed'] ?? false,
         theme,
     };

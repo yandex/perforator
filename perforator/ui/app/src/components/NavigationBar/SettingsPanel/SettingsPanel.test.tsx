@@ -19,6 +19,7 @@ describe('SettingsPanel', () => {
 
         render(<UserSettingsProvider><SettingsPanel /></UserSettingsProvider>);
 
+        expect(screen.queryByText(i18n('pruneByDefault'))).not.toBeInTheDocument();
         expect(screen.queryByRole('switch', { name: i18n('localRendering') })).not.toBeInTheDocument();
     });
 

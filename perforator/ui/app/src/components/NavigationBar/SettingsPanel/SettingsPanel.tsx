@@ -1,8 +1,10 @@
 import React from 'react';
 
+import { labelLayers } from '#flamegraph/pprof/options';
+
 import { Palette } from '@gravity-ui/icons';
 import { Settings } from '@gravity-ui/navigation';
-import { Switch, type Theme } from '@gravity-ui/uikit';
+import { Checkbox, Flex, Switch, type Theme } from '@gravity-ui/uikit';
 
 import { uiFactory } from 'src/factory';
 import { useUserSettings } from 'src/providers/UserSettingsProvider';
@@ -72,6 +74,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = () => {
                             checked={userSettings.mergeIntoPprofByDefault}
                             onUpdate={checked => setUserSettings({ ...userSettings, mergeIntoPprofByDefault: checked })}
                         />
+                    </Settings.Item>}
+                    {uiFactory().wasmEnabled() && <Settings.Item title={i18n('pruneByDefault')}>
+                        <Flex gap={4} wrap="wrap">
+                            {labelLayers.map(layer => (
+                                <Checkbox
+                                    key={layer}
+                                    checked={userSettings.pruneByDefault.includes(layer)}
+                                    onUpdate={checked => setUserSettings({
+                                        ...userSettings,
+                                        pruneByDefault: checked
+                                            ? [...userSettings.pruneByDefault, layer]
+                                            : userSettings.pruneByDefault.filter(item => item !== layer),
+                                    })}
+                                >
+                                    {i18n(layer)}
+                                </Checkbox>
+                            ))}
+                        </Flex>
                     </Settings.Item>}
                     <Settings.Item
                         description={i18n('pythonPrettificationDescription')}
