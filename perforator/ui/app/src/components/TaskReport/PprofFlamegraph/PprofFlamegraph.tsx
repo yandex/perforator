@@ -47,6 +47,7 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
     const { pruneByDefault } = userSettings;
     const pageName = query.get('tab') === 'top' || query.get('tab') === 'sbs' ? 'top-table' : 'task-flamegraph';
     const renderingPage = React.useRef<string | undefined>(undefined);
+    const facetPanelSizesRef = React.useRef<number[]>();
     const completedRevision = React.useRef(0);
     const reportedFailureAt = React.useRef<number>();
     const commit = (options: PprofRenderOptions) => setQuery(previous => {
@@ -185,7 +186,7 @@ export function PprofFlamegraph({ url, headerActions, onRetryLegacy }: {
                 </Alert.Action>}
             </Alert.Actions>} />
         </div>}
-        {data && <Visualisation key={profile.revision} profileData={data} loading={false} isDiff={false}
+        {data && <Visualisation key={profile.revision} facetPanelSizesRef={facetPanelSizesRef} profileData={data} loading={false} isDiff={false}
             layers={{
                 hidden,
                 disabled: profile.busy,

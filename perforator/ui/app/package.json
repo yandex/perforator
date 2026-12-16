@@ -51,6 +51,7 @@
     "react-dom": "18.3.1",
     "react-monaco-editor": "0.56.2",
     "react-router-dom": "6.22.3",
+    "split.js": "1.6.5",
     "@perforator/flamegraph": "file:../packages/flamegraph"
   },
   "devDependencies": {

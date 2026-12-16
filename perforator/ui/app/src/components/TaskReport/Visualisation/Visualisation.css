@@ -15,28 +15,52 @@
 }
 
 .visualisation__flamegraph-layout {
-    display: grid;
+    display: flex;
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-columns: minmax(224px, 256px) minmax(0, 1fr);
-    column-gap: var(--g-spacing-2);
     align-items: stretch;
-}
-
-.visualisation__flamegraph-layout_collapsed {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 .visualisation__flamegraph-layout .facet-filter {
     position: sticky;
     top: 0;
+    width: 256px;
+    min-width: min(224px, 40%);
+    max-width: max(50%, calc(100% - 328px));
     max-height: 100%;
+    flex: 0 0 auto;
     overflow-y: auto;
+}
+
+.visualisation__facet-gutter {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.visualisation__facet-gutter::before {
+    width: 2px;
+    height: 24px;
+    border-radius: 1px;
+    content: '';
+}
+
+.visualisation__facet-gutter:hover::before,
+.visualisation__facet-gutter:active::before {
+    background: var(--g-color-text-secondary);
+}
+
+.visualisation__flamegraph-layout_preview-collapsed > .facet-filter,
+.visualisation__flamegraph-layout_preview-collapsed > .visualisation__facet-gutter {
+    display: none;
 }
 
 .visualisation__flamegraph-main {
     position: relative;
     display: flex;
+    flex: 1 1 0;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
@@ -47,20 +71,15 @@
     min-height: 0;
 }
 
+.visualisation__flamegraph-main_resizing {
+    overflow-x: clip;
+}
+
+.visualisation__flamegraph-main_resizing > .flamegraph {
+    width: var(--facet-resize-flamegraph-width);
+}
+
 .visualisation__filters-toggle_active {
     --g-button-background-color: var(--g-color-base-info-light);
     --g-button-background-color-hover: var(--g-color-base-info-light-hover);
-}
-
-@media (max-width: 768px) {
-    .visualisation__flamegraph-layout,
-    .visualisation__flamegraph-layout_collapsed {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .visualisation__flamegraph-layout .facet-filter {
-        position: static;
-        max-height: none;
-        overflow-y: visible;
-    }
 }

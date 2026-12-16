@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { useNavigate } from 'react-router-dom';
+import createSplit from 'split.js';
 
 import type { FlamegraphProps, QueryKeys, TopTableProps } from '#flamegraph';
 import {
@@ -39,6 +40,7 @@ import i18n from './i18n';
 import './Visualisation.css';
 
 
+const FACET_COLLAPSE_EDGE_PX = 24;
 const b = cn('visualisation');
 
 const calculateTopForTable = withMeasureTime(calculateTopForTableOriginal, 'calculateTopForTable', (ms) => uiFactory().rum()?.sendDelta?.('calculateTopForTable', ms));
@@ -100,13 +102,14 @@ export interface VisualisationProps extends Pick<FlamegraphProps,
  | 'disableLineNumbers'
  > {
     layers?: LayerControls;
+    facetPanelSizesRef?: React.MutableRefObject<number[] | undefined>;
     loading: boolean;
     onFinishRendering?: () => void;
 }
 
 const RUM_BASE_NAME = 'flamegraph-render';
 
-export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFinishRendering, layers, ...props }) => {
+export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFinishRendering, layers, facetPanelSizesRef, ...props }) => {
     const navigate = useNavigate();
     const [getQuery, setQuery] = useTypedQuery<'tab' | QueryKeys>();
     const tab: Tab = getQuery('tab', 'flame') as Tab;
@@ -117,6 +120,10 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
     const setIsFacetFilterCollapsed = React.useCallback((collapsed: boolean) => {
         setUserSettings({ ...userSettings, facetFilterCollapsed: collapsed });
     }, [setUserSettings, userSettings]);
+    const facetFilterRef = React.useRef<HTMLElement>(null);
+    const flamegraphMainRef = React.useRef<HTMLDivElement>(null);
+    const localFacetPanelSizes = React.useRef<number[]>();
+    const splitSizes = facetPanelSizesRef ?? localFacetPanelSizes;
     const facetFilterId = React.useId();
     React.useEffect(() => {
         setIsFirstTopRender(isFirstTopRender || isTopTab);
@@ -151,6 +158,66 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
     const facetProfileData = props.isDiff ? null : newProfileData;
     const facetIndex = React.useMemo(() => buildFacetIndex(facetProfileData), [facetProfileData]);
     const [facetSelection, handleFacetToggle, clearFacetSelection] = useFacetSelection(layers?.hidden);
+    const activeFacetCount = Object.values(facetSelection).reduce((count, values) => count + values.size, 0);
+    const showFacetPanel = !props.loading && tab === 'flame' && !props.isDiff && (facetIndex.groups.length > 0 || activeFacetCount > 0 || Boolean(layers?.hidden.length));
+
+    React.useLayoutEffect(() => {
+        const panel = facetFilterRef.current;
+        const main = flamegraphMainRef.current;
+        const layout = main?.parentElement;
+        if (!showFacetPanel || isFacetFilterCollapsed || !panel || !main || !layout?.clientWidth) {
+            return undefined;
+        }
+
+        const previewClass = `${b('flamegraph-layout')}_preview-collapsed`;
+        const resizingClass = `${b('flamegraph-main')}_resizing`;
+        const clearDragPreview = () => {
+            layout.classList.remove(previewClass);
+            main.style.removeProperty('--facet-resize-flamegraph-width');
+            main.classList.remove(resizingClass);
+        };
+        const visibleSizes = () => {
+            const size = panel.getBoundingClientRect().width / layout.clientWidth * 100;
+            return [size, 100 - size];
+        };
+
+        const split = createSplit([panel, main], {
+            sizes: splitSizes.current ?? visibleSizes(),
+            // CSS keeps the panel readable until Split.js snaps it to zero.
+            minSize: [0, 320],
+            snapOffset: [FACET_COLLAPSE_EDGE_PX, 0],
+            gutterSize: 8,
+            gutterAlign: 'end',
+            gutter: () => {
+                const gutter = document.createElement('div');
+                gutter.className = b('facet-gutter');
+                return gutter;
+            },
+            onDragStart: () => {
+                // Keep the observed graph width stable until the split settles.
+                main.style.setProperty('--facet-resize-flamegraph-width', `${main.getBoundingClientRect().width}px`);
+                main.classList.add(resizingClass);
+            },
+            onDrag: ([size]) => {
+                layout.classList.toggle(previewClass, size === 0);
+            },
+            onDragEnd: ([size]) => {
+                clearDragPreview();
+                if (size === 0) {
+                    setIsFacetFilterCollapsed(true);
+                } else {
+                    splitSizes.current = visibleSizes();
+                    split.setSizes(splitSizes.current);
+                }
+            },
+        });
+
+        return () => {
+            split.destroy();
+            clearDragPreview();
+        };
+    }, [isFacetFilterCollapsed, showFacetPanel, splitSizes, setIsFacetFilterCollapsed]);
+
     const facetKeepCoordinates = React.useMemo(
         () => getFacetKeepCoordinates(facetProfileData, facetIndex, facetSelection),
         [facetIndex, facetSelection, facetProfileData],
@@ -238,8 +305,6 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
         } : null;
 
         if (tab === 'flame' ) {
-            const activeFacetCount = Object.values(facetSelection).reduce((count, values) => count + values.size, 0);
-            const showFacetPanel = !props.isDiff && (facetIndex.groups.length > 0 || activeFacetCount > 0 || Boolean(layers?.hidden.length));
             const filtersButton = showFacetPanel && (
                 <Button
                     className={b('filters-toggle', { active: activeFacetCount > 0 }, 'flamegraph__button')}
@@ -265,8 +330,9 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
 
             content = showFacetPanel ? (
                 <div className={b('flamegraph-view')}>
-                    <div className={b('flamegraph-layout', { collapsed: isFacetFilterCollapsed })}>
+                    <div className={b('flamegraph-layout')}>
                         <FacetFilter
+                            elementRef={facetFilterRef}
                             id={facetFilterId}
                             layers={layers}
                             groups={availableFacetGroups}
@@ -276,7 +342,7 @@ export const Visualisation: React.FC<VisualisationProps> = ({ profileData, onFin
                             onToggle={handleFacetToggle}
                             onClear={clearFacetSelection}
                         />
-                        <div className={b('flamegraph-main')}>
+                        <div ref={flamegraphMainRef} className={b('flamegraph-main')}>
                             {flamegraph}
                         </div>
                     </div>

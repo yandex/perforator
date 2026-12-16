@@ -13,6 +13,7 @@ import { Button, Checkbox, Disclosure, Icon, TextInput } from '@gravity-ui/uikit
 
 import { cn } from 'src/utils/cn';
 
+import { FacetValueName } from './FacetValueName';
 import { facetLayer } from './useFacetSelection';
 
 import './FacetFilter.css';
@@ -35,6 +36,7 @@ const hiddenGroups: Record<PprofLabelLayer, FacetGroup> = {
 
 interface FacetFilterProps {
     layers?: LayerControls;
+    elementRef: React.Ref<HTMLElement>;
     id: string;
     groups: FacetGroup[];
     selection: FacetSelection;
@@ -45,6 +47,7 @@ interface FacetFilterProps {
 }
 
 export const FacetFilter: React.FC<FacetFilterProps> = ({
+    elementRef,
     id,
     layers,
     groups,
@@ -68,7 +71,7 @@ export const FacetFilter: React.FC<FacetFilterProps> = ({
     })).filter(group => group.values.length > 0 || layers?.hidden.includes(group.layer));
 
     return (
-        <aside id={id} className={b()} aria-label="Flamegraph filters" hidden={collapsed}>
+        <aside ref={elementRef} id={id} className={b()} aria-label="Flamegraph filters" hidden={collapsed}>
             <div className={b('header')}>
                 <h2 className={b('title')}>Filters</h2>
                 {activeCount > 0 && (
@@ -133,11 +136,13 @@ export const FacetFilter: React.FC<FacetFilterProps> = ({
                                     className={b('checkbox')}
                                     key={value.value}
                                     checked={selection[group.kind]?.has(value.value) ?? false}
-                                    aria-label={`${value.value}: ${eventPercent} of total event count, ${eventDetails}`}
+                                    controlProps={{
+                                        'aria-label': `${value.value}: ${eventPercent} of total event count, ${eventDetails}`,
+                                    }}
                                     onUpdate={checked => onToggle(group.kind, value.value, checked)}
                                 >
                                     <span className={b('value')} title={`${value.value}: ${eventDetails}`}>
-                                        <span className={b('value-name')}>{value.value}</span>
+                                        <FacetValueName className={b('value-name')} label={value.value} />
                                         <span className={b('value-percent')}>
                                             {eventPercent}
                                         </span>
