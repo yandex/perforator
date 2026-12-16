@@ -53,6 +53,9 @@ func ReadObjPtr[T ~struct {
 }
 
 func (j *JVM) ReadBytes(addr uintptr, count int) ([]byte, error) {
+	if count < 0 {
+		return nil, fmt.Errorf("negative JVM read size %d at address %x", count, addr)
+	}
 	out := make([]byte, count)
 	if err := procmem.Read(int(j.pid), addr, out); err != nil {
 		return nil, fmt.Errorf("reading %d bytes at address %x failed: %w", count, addr, err)

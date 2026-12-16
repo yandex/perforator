@@ -17,6 +17,7 @@ import (
 var supportedVersions = []string{
 	"17",
 	"21",
+	"21-0-4",
 	"23",
 	"24",
 	"25-0-5",

@@ -85,34 +85,33 @@ func (cb CodeBlob) nmethodInfo_lte21() (NmethodInfo, error) {
 	if err != nil {
 		return NmethodInfo{}, err
 	}
-	pcDescsSizeBytes := dependenciesOffset - descsOffset
-	if pcDescsSizeBytes < 0 {
-		return NmethodInfo{}, fmt.Errorf("unexpected negative pc_descs size")
+	metadataOffset, err := ReadScalar[int32](cb.j, cb.addr+uintptr(*cb.j.jc.NmethodMetadataOffset))
+	if err != nil {
+		return NmethodInfo{}, err
 	}
+	// The JVM can change the code cache between reads. Check the layout before computing lengths.
+	if metadataOffset < 0 || descsOffset < metadataOffset || dependenciesOffset < descsOffset {
+		return NmethodInfo{}, fmt.Errorf("invalid nmethod offsets: metadata=%d scopes_pcs=%d dependencies=%d", metadataOffset, descsOffset, dependenciesOffset)
+	}
+	metadataBegin := cb.addr + uintptr(metadataOffset)
+	pcDescsBegin := cb.addr + uintptr(descsOffset)
+	if scopesDataAddr < metadataBegin || scopesDataAddr > pcDescsBegin {
+		return NmethodInfo{}, fmt.Errorf("scopes data address %#x outside nmethod range [%#x, %#x]", scopesDataAddr, metadataBegin, pcDescsBegin)
+	}
+	metadataSize := scopesDataAddr - metadataBegin
+	if metadataSize%8 != 0 {
+		return NmethodInfo{}, fmt.Errorf("unexpected metadata size: not divided by 8")
+	}
+	pcDescsSizeBytes := dependenciesOffset - descsOffset
 	if int64(pcDescsSizeBytes)%*cb.j.jc.PcDescSize != 0 {
 		return NmethodInfo{}, fmt.Errorf("unexpected pc_desc_size: not divided by %d", *cb.j.jc.PcDescSize)
 	}
-	scopesData, err := cb.j.ReadBytes(scopesDataAddr, int(uintptr(descsOffset)+cb.addr-scopesDataAddr))
+	scopesData, err := cb.j.ReadBytes(scopesDataAddr, int(pcDescsBegin-scopesDataAddr))
 	if err != nil {
 		return NmethodInfo{}, fmt.Errorf("failed to read scopes data: %w", err)
 	}
 
-	metadataOffset, err := ReadScalar[int32](cb.j, cb.addr+uintptr(*cb.j.jc.NmethodMetadataOffset))
-
-	if err != nil {
-		return NmethodInfo{}, err
-	}
-
-	metadataBegin := cb.addr + uintptr(metadataOffset)
-	metadataEnd := scopesDataAddr
-
-	if metadataEnd < metadataBegin {
-		return NmethodInfo{}, fmt.Errorf("unexpected negative metadata size")
-	}
-	if (metadataEnd-metadataBegin)%8 != 0 {
-		return NmethodInfo{}, fmt.Errorf("unexpected metadata size: not divided by 8")
-	}
-	metadataBytes, err := cb.j.ReadBytes(metadataBegin, int(metadataEnd-metadataBegin))
+	metadataBytes, err := cb.j.ReadBytes(metadataBegin, int(metadataSize))
 	if err != nil {
 		return NmethodInfo{}, fmt.Errorf("failed to read metadata: %w", err)
 	}
@@ -121,7 +120,7 @@ func (cb CodeBlob) nmethodInfo_lte21() (NmethodInfo, error) {
 		metadata[i] = binary.NativeEndian.Uint64(metadataBytes[i*8 : i*8+8])
 	}
 
-	pcDescsBytes, err := cb.j.ReadBytes(cb.addr+uintptr(descsOffset), int(pcDescsSizeBytes))
+	pcDescsBytes, err := cb.j.ReadBytes(pcDescsBegin, int(pcDescsSizeBytes))
 	if err != nil {
 		return NmethodInfo{}, fmt.Errorf("failed to read pc_descs: %w", err)
 	}
@@ -163,10 +162,10 @@ func (cb CodeBlob) nmethodInfo_gte22() (NmethodInfo, error) {
 	if err != nil {
 		return NmethodInfo{}, err
 	}
-	pcDescsSizeBytes := dataOffset - scopesOffset
-	if pcDescsSizeBytes < 0 {
-		return NmethodInfo{}, fmt.Errorf("unexpected negative pc_descs size")
+	if scopesOffset < 0 || dataOffset < scopesOffset || speculationsOffset < dataOffset {
+		return NmethodInfo{}, fmt.Errorf("invalid nmethod offsets: scopes_pcs=%d scopes_data=%d speculations=%d", scopesOffset, dataOffset, speculationsOffset)
 	}
+	pcDescsSizeBytes := dataOffset - scopesOffset
 	if int64(pcDescsSizeBytes)%*cb.j.jc.PcDescSize != 0 {
 		return NmethodInfo{}, fmt.Errorf("unexpected pc_desc_size: not divided by %d", *cb.j.jc.PcDescSize)
 	}
