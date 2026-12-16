@@ -313,6 +313,7 @@ require (
 	github.com/boombuler/barcode v1.0.1
 	github.com/bradfitz/gomemcache v0.0.0-20230611145640-acc696258285
 	github.com/brianvoe/gofakeit/v6 v6.28.0
+	github.com/brianvoe/gofakeit/v7 v7.18.11
 	github.com/buchgr/bazel-remote/v2 v2.6.2
 	github.com/bufbuild/buf v1.31.0
 	github.com/bufbuild/protocompile v0.14.1

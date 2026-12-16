@@ -5818,6 +5818,11 @@ github.com/brianvoe/gofakeit/v6
 github.com/brianvoe/gofakeit/v6/cmd/gofakeit
 github.com/brianvoe/gofakeit/v6/cmd/gofakeitserver
 github.com/brianvoe/gofakeit/v6/data
+# github.com/brianvoe/gofakeit/v7 v7.18.11
+## explicit; go 1.22
+github.com/brianvoe/gofakeit/v7
+github.com/brianvoe/gofakeit/v7/data
+github.com/brianvoe/gofakeit/v7/source
 # github.com/bshuster-repo/logrus-logstash-hook v1.0.2
 ## explicit; go 1.16
 github.com/bshuster-repo/logrus-logstash-hook
