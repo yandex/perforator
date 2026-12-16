@@ -4682,7 +4682,7 @@ github.com/andybalholm/cascadia/fuzz
 # github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be
 ## explicit; go 1.13
 github.com/anmitsu/go-shlex
-# github.com/annetutil/gnetcli v1.3.27
+# github.com/annetutil/gnetcli v1.3.29
 ## explicit; go 1.25.0
 github.com/annetutil/gnetcli
 github.com/annetutil/gnetcli/cmd/cli
@@ -4713,6 +4713,7 @@ github.com/annetutil/gnetcli/pkg/device/h3c
 github.com/annetutil/gnetcli/pkg/device/huawei
 github.com/annetutil/gnetcli/pkg/device/juniper
 github.com/annetutil/gnetcli/pkg/device/netconf
+github.com/annetutil/gnetcli/pkg/device/nokia
 github.com/annetutil/gnetcli/pkg/device/nxos
 github.com/annetutil/gnetcli/pkg/device/pc
 github.com/annetutil/gnetcli/pkg/device/ros
