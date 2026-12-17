@@ -5,24 +5,47 @@ import path from "node:path";
 // pnpm 12.23 hashes local pnpmfiles only; a global-only hook has this stable checksum.
 const GLOBAL_ONLY_CHECKSUM = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
 
+function sameOverrideTarget(raw, resolved) {
+    try {
+        if (fs.existsSync(raw) && fs.existsSync(resolved)) {
+            return fs.realpathSync.native(raw) === fs.realpathSync.native(resolved);
+        }
+        // Unused overrides may be absent from the build graph. Only accept a missing
+        // leaf under the same physical parent, never a dangling link.
+        const parent = path.dirname(raw);
+        const resolvedParent = path.dirname(resolved);
+        if (
+            path.basename(raw) !== path.basename(resolved) ||
+            !fs.existsSync(parent) ||
+            !fs.existsSync(resolvedParent) ||
+            fs.realpathSync.native(parent) !== fs.realpathSync.native(resolvedParent) ||
+            !fs.statSync(resolvedParent).isDirectory()
+        ) {
+            return false;
+        }
+        return !fs.lstatSync(resolved, { throwIfNoEntry: false });
+    } catch {
+        // If metadata is inaccessible, leave the original specifier for pnpm.
+        return false;
+    }
+}
+
 // Normalize only spelling changes that preserve the actual filesystem target.
 // Each pnpm hook invocation has its own process, so normalize config and lockfiles
 // independently; pnpm still compares their effective overrides afterwards.
 function normalizeOverrides(overrides, directory) {
     return Object.fromEntries(
         Object.entries(overrides).map(([selector, specifier]) => {
-            const match = /^(file:|link:|workspace:)(\.\.?\/.*)$/.exec(specifier);
+            // Older hooks omitted ./ before hidden names and the trailing slash after .. in file: paths.
+            const match = /^(file:)(\..*)$/.exec(specifier) ?? /^(workspace:)(\.\.?\/.*)$/.exec(specifier);
             if (!match) return [selector, specifier];
-            const target = path.relative(directory, path.resolve(directory, match[2]));
-            const rawPath = `${directory}${path.sep}${match[2]}`;
-            if (
-                !fs.existsSync(rawPath) ||
-                !fs.existsSync(path.resolve(directory, target)) ||
-                fs.realpathSync.native(rawPath) !== fs.realpathSync.native(path.resolve(directory, target))
-            ) {
+            const resolved = path.resolve(directory, match[2]);
+            const target = path.relative(directory, resolved);
+            const normalized = target === ".." ? "../" : target.startsWith("../") ? target : `./${target}`;
+            if (normalized === match[2] || !sameOverrideTarget(`${directory}${path.sep}${match[2]}`, resolved)) {
                 return [selector, specifier];
             }
-            return [selector, match[1] + (target.startsWith(".") ? target : `./${target}`)];
+            return [selector, match[1] + normalized];
         })
     );
 }
