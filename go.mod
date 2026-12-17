@@ -849,6 +849,7 @@ require (
 	github.com/quasilyte/go-ruleguard v0.4.0
 	github.com/quic-go/quic-go v0.66.0
 	github.com/r3labs/diff/v3 v3.0.0
+	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/rafaelmartins/usbhid v0.0.0-20240923181811-9aaabf870f67
 	github.com/rcrowley/go-metrics v0.0.0-20201227073835-cf1acfcdf475
 	github.com/redis/go-redis/extra/rediscmd/v9 v9.18.0
@@ -2417,7 +2418,6 @@ require (
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/r3labs/sse v0.0.0-20210224172625-26fe804710bc // indirect
 	github.com/r3labs/sse/v2 v2.10.0 // indirect
-	github.com/rabbitmq/amqp091-go v1.17.0 // indirect
 	github.com/raff/goble v0.0.0-20190909174656-72afc67d6a99 // indirect
 	github.com/rainycape/memcache v0.0.0-20150622160815-1031fa0ce2f2 // indirect
 	github.com/reinaldoborges/cmac v0.0.0-20250904213048-591cd8546fab // indirect
