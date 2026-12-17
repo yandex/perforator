@@ -16,13 +16,14 @@
 package digestset
 
 import (
+	"crypto"
 	"crypto/sha256"
-	_ "crypto/sha512"
 	"encoding/binary"
 	"math/rand"
+	"strings"
 	"testing"
 
-	digest "github.com/opencontainers/go-digest"
+	"github.com/opencontainers/go-digest"
 )
 
 func assertEqualDigests(t *testing.T, d1, d2 digest.Digest) {
@@ -136,6 +137,8 @@ func TestAddDuplication(t *testing.T) {
 		t.Fatal("Duplicate digest insert should not increase entries size")
 	}
 
+	// SHA-384 is not registered by default, but used in this test.
+	digest.RegisterAlgorithm(digest.SHA384, crypto.SHA384)
 	if err := dset.Add(digest.Digest("sha384:123451111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111")); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +205,6 @@ func TestAll(t *testing.T) {
 			t.Fatalf("Missing element at position %d: %s", i, dgst)
 		}
 	}
-
 }
 
 func assertEqualShort(t *testing.T, actual, expected string) {
@@ -259,6 +261,7 @@ func createDigests(count int) ([]digest.Digest, error) {
 }
 
 func benchAddNTable(b *testing.B, n int) {
+	b.ReportAllocs()
 	digests, err := createDigests(n)
 	if err != nil {
 		b.Fatal(err)
@@ -275,6 +278,7 @@ func benchAddNTable(b *testing.B, n int) {
 }
 
 func benchLookupNTable(b *testing.B, n int, shortLen int) {
+	b.ReportAllocs()
 	digests, err := createDigests(n)
 	if err != nil {
 		b.Fatal(err)
@@ -299,6 +303,7 @@ func benchLookupNTable(b *testing.B, n int, shortLen int) {
 }
 
 func benchRemoveNTable(b *testing.B, n int) {
+	b.ReportAllocs()
 	digests, err := createDigests(n)
 	if err != nil {
 		b.Fatal(err)
@@ -322,6 +327,7 @@ func benchRemoveNTable(b *testing.B, n int) {
 }
 
 func benchShortCodeNTable(b *testing.B, n int, shortLen int) {
+	b.ReportAllocs()
 	digests, err := createDigests(n)
 	if err != nil {
 		b.Fatal(err)
@@ -378,9 +384,39 @@ func BenchmarkLookup1000(b *testing.B) {
 func BenchmarkShortCode10(b *testing.B) {
 	benchShortCodeNTable(b, 10, 12)
 }
+
 func BenchmarkShortCode100(b *testing.B) {
 	benchShortCodeNTable(b, 100, 12)
 }
+
 func BenchmarkShortCode1000(b *testing.B) {
 	benchShortCodeNTable(b, 1000, 12)
+}
+
+// TestLookupAmbiguousAcrossAlgorithms verifies that an algorithm-scoped short
+// code is reported as ambiguous even when a digest of a different algorithm
+// sorts between the two matching entries. The two sha256 digests below share
+// the prefix "1234", so "sha256:1234" is ambiguous (see TestLookup). The sha512
+// digest's value also starts with "1234" and sorts lexically between them.
+func TestLookupAmbiguousAcrossAlgorithms(t *testing.T) {
+	sha256A := digest.Digest("sha256:1234" + strings.Repeat("0", 60))
+	sha256C := digest.Digest("sha256:1234" + strings.Repeat("1", 60))
+	sha512B := digest.Digest("sha512:12340" + strings.Repeat("5", 123))
+
+	dset := NewSet()
+	for _, d := range []digest.Digest{sha256A, sha512B, sha256C} {
+		if err := dset.Add(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := dset.Lookup("sha256:1234"); err != ErrDigestAmbiguous {
+		t.Fatalf("Lookup(%q) = %v; want ErrDigestAmbiguous", "sha256:1234", err)
+	}
+
+	// A different-algorithm entry that sorts first in the prefix run must not
+	// hide the matching entries either.
+	if _, err := dset.Lookup("sha512:12340"); err != nil {
+		t.Fatalf("Lookup(%q) = %v; want the sha512 digest", "sha512:12340", err)
+	}
 }

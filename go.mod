@@ -771,7 +771,7 @@ require (
 	github.com/openconfig/gnmi v0.10.0
 	github.com/openconfig/goyang v1.4.3
 	github.com/openconfig/ygot v0.29.15
-	github.com/opencontainers/go-digest v1.0.0
+	github.com/opencontainers/go-digest v1.0.1-0.20261015205711-63db54280247
 	github.com/opencontainers/image-spec v1.1.1
 	github.com/opencontainers/runtime-spec v1.2.1
 	github.com/openfga/api/proto v0.0.0-20250127102726-f9709139a369

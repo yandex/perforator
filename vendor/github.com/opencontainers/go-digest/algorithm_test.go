@@ -17,9 +17,9 @@ package digest
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/rand"
-	_ "crypto/sha256"
-	_ "crypto/sha512"
+	"errors"
 	"flag"
 	"fmt"
 	"strings"
@@ -57,7 +57,7 @@ func TestFlagInterface(t *testing.T) {
 	} {
 		t.Run(testcase.Name, func(t *testing.T) {
 			alg = Canonical
-			if err := flagSet.Parse(testcase.Args); err != testcase.Err {
+			if err := flagSet.Parse(testcase.Args); !errors.Is(err, testcase.Err) {
 				if testcase.Err == nil {
 					t.Fatal("unexpected error", err)
 				}
@@ -78,38 +78,87 @@ func TestFlagInterface(t *testing.T) {
 
 func TestFroms(t *testing.T) {
 	p := make([]byte, 1<<20)
-	rand.Read(p)
+	_, err := rand.Read(p)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for alg := range algorithms {
-		h := alg.Hash()
-		h.Write(p)
-		expected := Digest(fmt.Sprintf("%s:%x", alg, h.Sum(nil)))
-		readerDgst, err := alg.FromReader(bytes.NewReader(p))
-		if err != nil {
-			t.Fatalf("error calculating hash from reader: %v", err)
-		}
+		t.Run(string(alg), func(t *testing.T) {
+			h := alg.Hash()
+			h.Write(p)
+			expected := Digest(fmt.Sprintf("%s:%x", alg, h.Sum(nil)))
 
-		dgsts := []Digest{
-			alg.FromBytes(p),
-			alg.FromString(string(p)),
-			readerDgst,
-		}
-
-		if alg == Canonical {
-			readerDgst, err := FromReader(bytes.NewReader(p))
+			var readerDgst Digest
+			readerDgst, err = alg.FromReader(bytes.NewReader(p))
 			if err != nil {
 				t.Fatalf("error calculating hash from reader: %v", err)
 			}
 
-			dgsts = append(dgsts,
-				FromBytes(p),
-				FromString(string(p)),
-				readerDgst)
-		}
-		for _, dgst := range dgsts {
-			if dgst != expected {
-				t.Fatalf("unexpected digest %v != %v", dgst, expected)
+			dgsts := []Digest{
+				alg.FromBytes(p),
+				alg.FromString(string(p)),
+				readerDgst,
 			}
-		}
+
+			if alg == Canonical {
+				readerDgst, err = FromReader(bytes.NewReader(p))
+				if err != nil {
+					t.Fatalf("error calculating hash from reader: %v", err)
+				}
+
+				dgsts = append(dgsts,
+					FromBytes(p),
+					FromString(string(p)),
+					readerDgst)
+			}
+			for _, dgst := range dgsts {
+				if dgst != expected {
+					t.Errorf("unexpected digest %v != %v", dgst, expected)
+				}
+			}
+		})
 	}
+}
+
+func TestBadAlgorithmNameRegistration(t *testing.T) {
+	expectPanic := func(algorithm string) {
+		defer func() {
+			r := recover()
+			if r == nil {
+				t.Fatal("Expected panic and did not find one")
+			}
+			t.Logf("Captured panic: %v", r)
+		}()
+		// We just use SHA256 here as a test / stand-in
+		RegisterAlgorithm(Algorithm(algorithm), crypto.SHA256)
+	}
+
+	expectPanic("sha256-")
+	expectPanic("-")
+	expectPanic("SHA256")
+	expectPanic("sha25*")
+	expectPanic("")
+	expectPanic("+sha256")
+	expectPanic("sha256..test")
+	expectPanic("sha256 ")
+}
+
+func TestGoodAlgorithmNameRegistration(t *testing.T) {
+	expectNoPanic := func(algorithm string) {
+		defer func() {
+			r := recover()
+			if r != nil {
+				t.Fatalf("Expected panic and found one: %v", r)
+			}
+		}()
+
+		// We just use SHA256 here as a test / stand-in
+		RegisterAlgorithm(Algorithm(algorithm), crypto.SHA256)
+	}
+
+	expectNoPanic("sha256-test")
+	expectNoPanic("sha256_384")
+	expectNoPanic("s")
+	expectNoPanic("0sha+256.test_a-b")
 }

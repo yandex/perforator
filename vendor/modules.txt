@@ -14990,10 +14990,11 @@ github.com/openconfig/ygot/ytypes
 github.com/openconfig/ygot/ytypes/schema_tests
 # github.com/opencontainers/cgroups v0.0.6
 ## explicit; go 1.23.0
-# github.com/opencontainers/go-digest v1.0.0
-## explicit; go 1.13
+# github.com/opencontainers/go-digest v1.0.1-0.20261015205711-63db54280247
+## explicit; go 1.18
 github.com/opencontainers/go-digest
 github.com/opencontainers/go-digest/digestset
+github.com/opencontainers/go-digest/testdigest
 # github.com/opencontainers/image-spec v1.1.1
 ## explicit; go 1.18
 github.com/opencontainers/image-spec/identity
