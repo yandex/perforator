@@ -3,9 +3,10 @@ import { useLocation } from 'react-router-dom';
 
 import { afterEach, expect, it, jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { uiFactory } from 'src/factory';
 import type { ClusterTopQueryRow } from 'src/generated/perforator/proto/perforator/perforator';
 import { ClusterTopDimension, ClusterTopGenerationStatus } from 'src/generated/perforator/proto/perforator/perforator';
 import { renderWithRouter } from 'src/test/renderWithRouter';
@@ -25,6 +26,7 @@ function Location() {
 const defaultUrl = '/cluster-top?generation=212&query=codec&function=codec%3A%3Aoperator%25&view=source&build_id=old';
 
 interface SetupOptions {
+    functionName?: string;
     url?: string;
     partialBinaries?: boolean;
     functionHasLines?: boolean;
@@ -32,10 +34,12 @@ interface SetupOptions {
     status?: ClusterTopGenerationStatus;
     failTotals?: boolean;
     sourceRows?: ClusterTopQueryRow[];
+    sourceRowsPerPage?: number;
 }
 
 function setup(builds: ClusterTopQueryRow[], options: SetupOptions = {}) {
     const { url = defaultUrl, partialBinaries, functionHasLines, buildsPerPage = 100 } = options;
+    const currentGeneration = { ...generation, GenerationStatus: options.status ?? generation.GenerationStatus };
     const groups = new Map<string, ClusterTopQueryRow>();
     for (const build of builds) {
         const path = build.Key?.BinaryPath ?? '';
@@ -73,20 +77,25 @@ function setup(builds: ClusterTopQueryRow[], options: SetupOptions = {}) {
                 rows = rows.slice(offset, offset + limit);
             }
         } else if (options.sourceRows) {
-            rows = options.sourceRows;
+            const limit = Number(params.Pagination?.Limit);
+            const pageSize = options.sourceRowsPerPage ?? limit;
+            const offset = Number(params.Pagination?.Offset) / limit * pageSize;
+            const end = offset + pageSize;
+            rows = options.sourceRows.slice(offset, end);
+            hasMore = end < options.sourceRows.length;
         } else {
             const line = params.Pagination?.Offset === '0' ? 128 : 129;
-            rows = [{ Key: { Filename: 'src/codec.cc', SourceLine: line }, Metrics: { SelfCPU: build === 'a' ? 2 : 3, CumulativeCPU: 4 } }];
+            rows = [sample('src/codec.cc', line, build === 'a' ? 2 : 3, 4)];
             hasMore = line === 128;
         }
         return {
-            data: { Generation: generation, Rows: rows, HasMore: hasMore },
+            data: { Generation: currentGeneration, Rows: rows, HasMore: hasMore },
             status: 200, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() },
         };
     });
     renderWithRouter(
         <QueryClientProvider client={new QueryClient()}>
-            <ClusterTopFunctionDetails functionName={functionName} generation={{ ...generation, GenerationStatus: options.status ?? generation.GenerationStatus }}/>
+            <ClusterTopFunctionDetails functionName={options.functionName ?? functionName} generation={currentGeneration}/>
             <Location/>
         </QueryClientProvider>,
         [url],
@@ -95,6 +104,167 @@ function setup(builds: ClusterTopQueryRow[], options: SetupOptions = {}) {
 }
 
 afterEach(() => { jest.restoreAllMocks(); });
+
+function sample(Filename: string, SourceLine: number, SelfCPU = 1, CumulativeCPU = SelfCPU) {
+    return { Key: { Filename, SourceLine }, Metrics: { SelfCPU, CumulativeCPU } };
+}
+
+async function openSource(sourceRows: ClusterTopQueryRow[], options?: SetupOptions) {
+    setup([{ Key: { BinaryPath: 'bin/app', CommitID: 'r42' }, Metrics: undefined }], { ...options, sourceRows });
+    await userEvent.click(await screen.findByRole('button', { name: 'bin/app · r42' }));
+}
+
+function mockSource(file: string, lines: string[], url = 'https://example.org/code') {
+    return jest.spyOn(uiFactory(), 'useSourcePreviews').mockReturnValue(new Map([[file, {
+        renderLink: (label: string, line?: number) => <a href={line ? url + '#L' + line : url}>{label}</a>,
+        source: { lines, href: (line?: number) => line ? url + '&line=' + line : url },
+    }]]));
+}
+
+function lineHeat() {
+    return screen.getAllByRole('code').map(node => parseFloat(node.parentElement!.style.getPropertyValue('--heat')));
+}
+
+it('distinguishes small samples from zero CPU and unsampled context', async () => {
+    mockSource('a.cc', ['busy();', 'rare();', 'idle();', '// context']);
+    await openSource([sample('a.cc', 1, 1), sample('a.cc', 2, 0.001), sample('a.cc', 3, 0)]);
+    await screen.findByText('busy();');
+    expect(lineHeat()).toEqual([50, expect.closeTo(10.58), 0, 0]);
+});
+
+it('shows source order, switches CPU highlights and keeps unresolved samples in the build totals', async () => {
+    const user = userEvent.setup();
+    const filename = 'src/codec.cc';
+    const lines = ['void run() {', '  a();', '  // context', '  b();', '}'];
+    const url = 'https://example.org/code?rev=r42';
+    const preview = mockSource(filename, lines, url);
+    await openSource([sample(filename, 4, 6), sample(filename, 2, 3, 12), sample(filename, 0, 1, 2)]);
+    await screen.findByText('a();');
+    expect(preview).toHaveBeenCalledWith(new Map([[filename, 4]]), 'r42');
+    expect(screen.getAllByRole('code').map(node => node.textContent)).toEqual(lines);
+    const a = screen.getByText('a();').parentElement!;
+    const b = screen.getByText('b();').parentElement!;
+    expect(screen.getAllByRole('code').every(code => !code.closest('a,button'))).toBe(true);
+    expect(screen.getByRole('link', { name: filename }).getAttribute('href')).toBe(url);
+    expect(lineHeat()).toEqual([0, expect.closeTo(40.50), 0, 50, 0]);
+    within(b).getByText('60.00%');
+    screen.getByText('(unresolved line)', { exact: false });
+    await user.click(screen.getByText('Total', { selector: 'label *' }));
+    expect(screen.getByRole('link', { name: filename }).getAttribute('href')).toBe(url);
+    expect(lineHeat()).toEqual([0, 50, 0, expect.closeTo(40.50), 0]);
+    within(a).getByText('60.00%');
+    within(b).getByText('30.00%');
+});
+
+it('links the file heading to the function definition when it is known', async () => {
+    const url = 'https://example.org/code?rev=r42';
+    const lines = ['// header', 'void run() {', '  a();', '}'];
+    mockSource('src/codec.cc', lines, url);
+    await openSource([sample('src/codec.cc', 3)], { functionName: 'codec::run()' });
+    expect((await screen.findByRole('link', { name: 'src/codec.cc' })).getAttribute('href')).toBe(url + '&line=2');
+    const number = screen.getByRole('link', { name: '3' });
+    expect(number.getAttribute('href')).toBe(url + '&line=3');
+    expect(number.getAttribute('target')).toBe('_blank');
+    expect(number.draggable).toBe(false);
+    expect(fireEvent.click(number, { detail: 1 })).toBe(false);
+    expect(fireEvent.click(number, { detail: 1, metaKey: true })).toBe(true);
+    expect(fireEvent.click(number, { detail: 1, ctrlKey: true })).toBe(true);
+});
+
+it('expands context at both file edges and inside gaps without changing samples', async () => {
+    const lines = Array.from({ length: 95 }, (_, i) => 'statement ' + (i + 1));
+    mockSource('a.cc', lines);
+    await openSource([sample('a.cc', 25), sample('a.cc', 80, 3)]);
+    const user = userEvent.setup();
+    const click = async (name: string) => user.click(await screen.findByRole('button', { name }));
+    const visible = () => screen.getAllByRole('code').map(node => node.textContent);
+    expect(visible()).toEqual([...lines.slice(20, 29), ...lines.slice(75, 84)]);
+    await click('Show 11 lines below');
+    await user.click(screen.getAllByRole('button', { name: 'Show 20 lines above' })[0]);
+    expect(visible()).toEqual([...lines.slice(0, 29), ...lines.slice(75)]);
+    await click('Show 20 lines below');
+    await click('Show 20 lines above');
+    await click('Show lines 50–55');
+    expect(visible()).toEqual(lines);
+    await user.click(screen.getByText('Total', { selector: 'label *' }));
+    expect(visible()).toEqual(lines);
+    expect(screen.getAllByText(/%$/, { selector: 'strong' }).map(el => el.textContent)).toEqual(['25.00%', '75.00%']);
+    await click('Collapse context');
+    expect(visible()).toEqual([...lines.slice(20, 29), ...lines.slice(75, 84)]);
+    expect(screen.queryByRole('button', { name: 'Collapse context' })).toBeNull();
+});
+
+it('keeps the definition link when expanding beyond a known function', async () => {
+    mockSource('a.cc', ['before', 'void run() {', '  a();', '}', 'after']);
+    await openSource([sample('a.cc', 3)], { functionName: 'run()' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Show line 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show line 5' }));
+    expect(screen.getAllByRole('code')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: 'a.cc' }).getAttribute('href')).toContain('&line=2');
+    expect(screen.getByRole('link', { name: '5' }).getAttribute('href')).toContain('&line=5');
+});
+
+it('keeps one ranked fallback table for out-of-range and missing files', async () => {
+    mockSource('short.cc', ['unrelated']);
+    await openSource([sample('short.cc', 10, 9), sample('missing.cc', 10, 8), sample('short.cc', 11)]);
+    const table = await screen.findByRole('table', { name: 'Source lines' });
+    expect([...table.querySelectorAll('tbody td:first-child')].map(td => td.textContent))
+        .toEqual(['short.cc:10', 'missing.cc:10', 'short.cc:11']);
+    expect(within(table).getAllByRole('link').map(a => a.getAttribute('href')))
+        .toEqual(['https://example.org/code#L10', 'https://example.org/code#L11']);
+    expect(screen.queryByText('unrelated')).toBeNull();
+});
+
+it('keeps the public UI offline for source files even with a revision', async () => {
+    const original = globalThis.fetch;
+    const fetchFile = jest.fn<typeof fetch>();
+    globalThis.fetch = fetchFile;
+    try {
+        const previews = jest.spyOn(uiFactory(), 'useSourcePreviews');
+        await openSource([sample('src/codec.cc', 1)]);
+        await screen.findByText('src/codec.cc:1');
+        expect(screen.queryByRole('link')).toBeNull();
+        expect(previews.mock.results.at(-1)?.value).toEqual(new Map());
+        expect(fetchFile).not.toHaveBeenCalled();
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+it('keeps cores but hides shares when live metrics change between disjoint pages', async () => {
+    const sourceRows = [sample('a.cc', 1, 8), sample('a.cc', 2, 2)];
+    const request = setup([{ Key: { BinaryPath: 'bin/app', BuildID: 'a' }, Metrics: { SelfCPU: 10, CumulativeCPU: 10 } }], {
+        status: ClusterTopGenerationStatus.IN_PROGRESS, sourceRows, sourceRowsPerPage: 1,
+    });
+    const toggle = await screen.findByRole('button', { name: 'bin/app · a' });
+    const load = request.getMockImplementation()!;
+    request.mockImplementationOnce(load).mockRejectedValueOnce(new Error('HTTP 503'));
+    await userEvent.click(toggle);
+    await screen.findByText(/Couldn’t load all line metrics/);
+    const table = await screen.findByRole('table', { name: 'Source lines' });
+    expect(table.textContent).not.toContain('%');
+
+    sourceRows[0] = sample('a.cc', 1, 16);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await within(table).findByText('a.cc:2');
+    expect(within(table).getAllByText('8')).toHaveLength(2);
+    expect(within(table).getAllByText('2')).toHaveLength(2);
+    expect(table.textContent).not.toContain('%');
+    expect(screen.queryByText(/Source ranking changed/)).toBeNull();
+});
+
+it('keeps live shares hidden even after a retry resolves an overlap', async () => {
+    const sourceRows = [sample('a.cc', 1), sample('a.cc', 1)];
+    mockSource('a.cc', ['first', 'second']);
+    await openSource(sourceRows, { status: ClusterTopGenerationStatus.IN_PROGRESS, sourceRowsPerPage: 1 });
+    await screen.findByText(/Source ranking changed/);
+    expect(screen.getAllByText('—', { selector: 'strong' })).toHaveLength(1);
+    sourceRows[1] = sample('a.cc', 2);
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.getAllByText('—', { selector: 'strong' })).toHaveLength(2));
+    expect(lineHeat()).toEqual([50, 50]);
+    expect(screen.queryByText(/Source ranking changed/)).toBeNull();
+});
 
 it('keeps overlapping lines separate across builds of the same binary, including on the next page', async () => {
     const user = userEvent.setup();
@@ -106,18 +276,60 @@ it('keeps overlapping lines separate across builds of the same binary, including
         const toggle = await screen.findByRole('button', { name: `bin/codec · ${id} · ${id}123` });
         await user.click(toggle);
         const group = within(toggle.closest('tbody')!);
-        await group.findByText('src/codec.cc:128');
+        await group.findByText('src/codec.cc:129');
         expect(group.getByText('src/codec.cc:128').closest('a')).toBeNull();
-        expect(group.getAllByText(id === 'a' ? '2 (20.00%)' : '3 (30.00%)').length).toBeGreaterThan(0);
+        for (const line of [128, 129]) {
+            const row = group.getByText('src/codec.cc:' + line).closest('tr')!;
+            within(row).getAllByText(id === 'a' ? '2 (50.00%)' : '3 (50.00%)');
+        }
         const filters = [exactFunction, { String: { Field: 'BuildID', Exact: id } },
             { String: { Field: 'CommitID', Exact: id + '123' } }, { String: { Field: 'BinaryPath', Exact: 'bin/codec' } }];
-        expect(request.mock.lastCall?.[0]).toMatchObject({ Query: { Generation: 212, Filters: filters }, GroupBy: ['Filename', 'SourceLine'] });
-        await user.click(group.getByRole('button', { name: 'Load more' }));
-        await group.findByText('src/codec.cc:129');
-        expect(request.mock.lastCall?.[0]).toMatchObject({ Query: { Filters: filters }, Pagination: { Offset: '100' } });
+        expect(group.queryByRole('button', { name: 'Load more' })).toBeNull();
+        expect(request.mock.lastCall?.[0]).toMatchObject({ Query: { Generation: 212, Filters: filters },
+            GroupBy: ['Filename', 'SourceLine'], Pagination: { Limit: '1000', Offset: '1000' } });
     }
     await user.click(screen.getByRole('button', { name: 'Back to top functions' }));
     expect(screen.getByLabelText('URL').textContent).toBe('?generation=212&query=codec');
+});
+
+it('keeps loaded lines on failure and resumes at the failed page on retry', async () => {
+    const request = setup([{ Key: { BinaryPath: 'bin/app', BuildID: 'a' }, Metrics: { SelfCPU: 10, CumulativeCPU: 20 } }], {
+        sourceRows: [sample('a.cc', 1, 6), sample('a.cc', 2, 3), sample('a.cc', 3, 1, 11)], sourceRowsPerPage: 1,
+    });
+    const toggle = await screen.findByRole('button', { name: 'bin/app · a' });
+    const load = request.getMockImplementation()!;
+    request.mockImplementationOnce(load).mockRejectedValueOnce(new Error('HTTP 503'));
+    await userEvent.click(toggle);
+    await screen.findByText(/Couldn’t load all line metrics/);
+    within(screen.getByText('a.cc:1').closest('tr')!).getAllByText('6 (60.00%)');
+    expect(screen.queryByText('a.cc:2')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('a.cc:3');
+    screen.getByText('a.cc:2');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(request.mock.calls.filter(([q]) => q.GroupBy.includes(ClusterTopDimension.SourceLine))
+        .map(([q]) => q.Pagination?.Offset)).toEqual(['0', '1000', '1000', '2000']);
+});
+
+it('stops loading line metrics when the build is collapsed', async () => {
+    const request = setup([{ Key: { BinaryPath: 'bin/app', BuildID: 'a' }, Metrics: { SelfCPU: 10, CumulativeCPU: 20 } }]);
+    const toggle = await screen.findByRole('button', { name: 'bin/app · a' });
+    const load = request.getMockImplementation()!;
+    request.mockImplementationOnce(load).mockImplementationOnce(() => new Promise(() => {}));
+    await userEvent.click(toggle);
+    await waitFor(() => expect(request.mock.lastCall?.[0].Pagination?.Offset).toBe('1000'));
+    const signal = request.mock.lastCall?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    await userEvent.click(toggle);
+    expect(signal?.aborted).toBe(true);
+});
+
+it('stops at the API offset limit and warns about incomplete line metrics', async () => {
+    await openSource(Array.from({ length: 12 }, (_, i) => sample('a.cc', i + 1)), { sourceRowsPerPage: 1 });
+    await screen.findByText(/Result limit reached/);
+    screen.getByText('a.cc:11');
+    expect(screen.queryByText('a.cc:12')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
 });
 
 it('ranks binary totals before paging builds and paginates each expanded path independently', async () => {
@@ -187,7 +399,6 @@ it('uses the same static metric headers and keeps descending self order across p
             expect(column.getByRole('button', { name: /100%/ })).toBeTruthy();
         }
     }
-    await user.click(screen.getByRole('button', { name: 'Load more' }));
     await screen.findByText('src/codec.cc:129');
     for (const [q] of request.mock.calls) {
         expect(q.OrderBy).toEqual([{ Metric: 'SelfCPU', Direction: 'Descending' }]);

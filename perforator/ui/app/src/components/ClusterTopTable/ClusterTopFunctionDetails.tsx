@@ -9,6 +9,7 @@ import { Alert, Button, ClipboardButton, HelpMark, Icon, Loader, Popover, Segmen
 import { ErrorPanel } from 'src/components/ErrorPanel/ErrorPanel';
 import { routes } from 'src/const/routes';
 import { uiFactory } from 'src/factory';
+import type { SourcePreview } from 'src/factory/UIFactory';
 import type { ClusterTopQueryMetrics, ClusterTopQueryRow } from 'src/generated/perforator/proto/perforator/perforator';
 import { ClusterTopMetric } from 'src/generated/perforator/proto/perforator/perforator';
 import { apiClient } from 'src/utils/api';
@@ -19,6 +20,7 @@ import { type DetailsProps, useRankedRows, useSourceLines, useTotals } from './f
 import { type Build, buildKey, type FunctionView, readFunctionView, writeFunctionView } from './functionView';
 import i18n from './i18n';
 import { clusterTopServicesQueryKeys, getGenerationCachePolicy } from './queries';
+import { SourceHeatmap } from './SourceHeatmap';
 import { countHoursInterval, mapCount } from './utils';
 
 import './ClusterTopFunctionDetails.css';
@@ -35,14 +37,17 @@ interface ViewProps {
     onChange: (view: FunctionView) => void;
 }
 
-function TotalsWarning({ failure }: Pick<ReturnType<typeof useTotals>, 'failure'>) {
-    return failure && <Alert theme="warning" layout="horizontal" align="center" style={{ width: '100%' }}
-        message={i18n('totalsUnavailable')}
-        actions={<Button view="outlined" loading={failure.isFetching} onClick={() => failure.refetch()}>{i18n('retry')}</Button>}/>;
+function TotalsWarning({ failure, overlap }: Pick<ReturnType<typeof useTotals>, 'failure'> & {
+    overlap?: ReturnType<typeof useSourceLines>['result'];
+}) {
+    const query = overlap ?? failure;
+    return query && <Alert theme="warning" layout="horizontal" align="center" style={{ width: '100%' }}
+        message={i18n(overlap ? 'sourceChanged' : 'totalsUnavailable')}
+        actions={<Button view="outlined" loading={query.isFetching} onClick={() => query.refetch()}>{i18n('retry')}</Button>}/>;
 }
 
-function QueryStatus({ result, linking, linkedError, moreLabel = i18n('loadMore') }: {
-    result: ReturnType<typeof useSourceLines>['result']; linking?: boolean; linkedError?: Error | null; moreLabel?: string;
+function QueryStatus({ result, linking, linkedError, moreLabel }: {
+    result: ReturnType<typeof useRankedRows>['result']; linking?: boolean; linkedError?: Error | null; moreLabel: string;
 }) {
     if (result.isPending) {
         return <Loader/>;
@@ -78,7 +83,8 @@ function BreakdownTable({ name, itemHeading, scope, totals, busy, children }: Br
             <th scope="col">{itemHeading}</th>
             {metricColumns.map(({ metric, label }) => <th key={metric} scope="col" aria-label={i18n(label).trim()}>
                 <span className="cluster-top-details__metric-heading">{i18n(label)}
-                    <MetricHelp cumulative={metric === ClusterTopMetric.CumulativeCPU} scope={scope} value={totals?.[metric]}/>
+                    {scope === 'build' && !totals ? <HelpMark>{i18n('sourceSharesUnavailable')}</HelpMark> :
+                        <MetricHelp cumulative={metric === ClusterTopMetric.CumulativeCPU} scope={scope} value={totals?.[metric]}/>}
                 </span>
             </th>)}
         </tr></thead>
@@ -101,36 +107,66 @@ function MetricCells({ row, totals }: { row: ClusterTopQueryRow; totals?: Cluste
     })}</>;
 }
 
+function SourceTable({ rows, totals, busy, previews }: {
+    rows: ClusterTopQueryRow[]; totals?: ClusterTopQueryMetrics; busy: boolean; previews: Map<string, SourcePreview>;
+}) {
+    return <BreakdownTable name={i18n('sourceLines')} itemHeading={i18n('sourceLocation')} scope="build" totals={totals} busy={busy}>
+        <tbody>{rows.map(row => {
+            const { Filename: file = '', SourceLine: line } = row.Key ?? {};
+            const label = (file || '—') + (line ? ':' + line : '');
+            const preview = previews.get(file);
+            return <tr key={JSON.stringify([file, line])}>
+                <td>
+                    <span>{preview ? preview.renderLink(label, line) : label}</span>
+                    {file && !line && <Popover content={<div className="cluster-top-details__line-help">{i18n('unresolvedLineHelp')}</div>}>
+                        <button type="button" className="cluster-top-details__unresolved">
+                            <span>{i18n('unresolvedLine')}</span>
+                            <Icon data={CircleQuestion} size={14}/>
+                        </button>
+                    </Popover>}
+                </td>
+                <MetricCells row={row} totals={totals}/>
+            </tr>;
+        })}</tbody>
+    </BreakdownTable>;
+}
+
+function SourceStatus({ result, more }: ReturnType<typeof useSourceLines>) {
+    if (result.isError) {
+        return <Alert theme="warning" layout="horizontal" align="center" style={{ width: '100%' }}
+            message={i18n(result.data ? 'sourceIncomplete' : 'sourceFailed')}
+            actions={<Button view="outlined" loading={result.isFetching}
+                onClick={() => result.isFetchNextPageError ? result.fetchNextPage() : result.refetch()}>{i18n('retry')}</Button>}/>;
+    }
+    if (result.isPending || result.hasNextPage) {
+        return <Loader/>;
+    }
+    return more ? <Alert theme="warning" message={i18n('sourceLimit')}/> : null;
+}
+
 function BuildSourceLines({ build, parent, ...scope }: DetailsProps & { build: Build; parent?: ClusterTopQueryMetrics }) {
     const page = useSourceLines(scope, build);
-    const { result, rows, more } = page;
+    const { result, rows, more, overlap, files, peaks } = page;
     const { totals, failure, hasSourceLines } = useTotals(scope.generation, page, parent);
-    const complete = result.isSuccess && !more;
-    const unavailable = hasSourceLines === false || (complete && !rows.some(row => row.Key?.Filename && (row.Key.SourceLine ?? 0) > 0));
+    const lastLines = new Map(Array.from(files, ([file, samples]) => [file, file ? Math.max(0, ...samples.keys()) : 0]));
+    const previews = uiFactory().useSourcePreviews(lastLines, build.CommitID ?? '');
+    const unavailable = hasSourceLines === false || (result.isSuccess && !more && ![...lastLines.values()].some(Boolean));
+    const maps = new Map<string, ReactNode>();
+    for (const [filename, last] of lastLines) {
+        const source = previews.get(filename)?.source;
+        if (source && last > 0 && last <= source.lines.length) {
+            maps.set(filename, <SourceHeatmap key={filename} filename={filename} samples={files.get(filename)!}
+                {...source} functionName={scope.functionName} peaks={peaks} totals={totals}/>);
+        }
+    }
+    const fallback = rows.filter(row => !maps.has(row.Key?.Filename ?? ''));
     return <>
         {unavailable ? <span>{i18n('noSourceLines')}</span> : <div className="cluster-top-details__lines">
-            <TotalsWarning failure={failure}/>
+            <TotalsWarning failure={failure} overlap={overlap ? result : undefined}/>
             {!build.BuildID && <span>{i18n('unknownBuildHint')}</span>}
-            <BreakdownTable name={i18n('sourceLines')} itemHeading={i18n('sourceLocation')} scope="build" totals={totals} busy={result.isFetching}>
-                <tbody>{rows.map(row => {
-                    const file = row.Key?.Filename;
-                    const line = row.Key?.SourceLine;
-                    const label = (file || '—') + (line ? `:${line}` : '');
-                    return <tr key={JSON.stringify([file, line])}>
-                        <td>
-                            {file ? uiFactory().renderSourceLink(file, line, label, build.CommitID) : label}
-                            {file && !line && <Popover content={<div className="cluster-top-details__line-help">{i18n('unresolvedLineHelp')}</div>}>
-                                <button type="button" className="cluster-top-details__unresolved">
-                                    <span>{i18n('unresolvedLine')}</span>
-                                    <Icon data={CircleQuestion} size={14}/>
-                                </button>
-                            </Popover>}
-                        </td>
-                        <MetricCells row={row} totals={totals}/>
-                    </tr>;
-                })}</tbody>
-            </BreakdownTable>
-            <QueryStatus result={result}/>
+            <SourceStatus {...page}/>
+            {[...maps.values()]}
+            {fallback.length > 0 && <SourceTable rows={fallback} totals={totals} busy={result.isFetching} previews={previews}/>}
         </div>}
     </>;
 }

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 
 import type { ClusterTopGeneration, ClusterTopQueryMetrics, ClusterTopQueryRow } from 'src/generated/perforator/proto/perforator/perforator';
@@ -15,6 +17,7 @@ export interface DetailsProps {
 }
 
 const maxOffset = 10000;
+const sourcePageSize = '1000';
 const defaultOrder = { Metric: ClusterTopMetric.SelfCPU, Direction: Direction.Descending };
 
 function exact(field: Field, value: string) {
@@ -35,7 +38,7 @@ function breakdownQuery({ generation, functionName }: DetailsProps, filters: Fil
 function useBreakdown(scope: DetailsProps, groupBy: Dimension[], filters: Filters, limit = PAGE_LIMIT) {
     const query = breakdownQuery(scope, filters);
     const result = useInfiniteQuery({
-        queryKey: ['clusterTop', 'functionDetails', query, groupBy, defaultOrder, limit],
+        queryKey: ['clusterTop', 'functionDetails', query, groupBy, defaultOrder, limit, scope.generation.GenerationStatus],
         initialPageParam: 0,
         queryFn: async ({ pageParam, signal }) => (await apiClient.queryClusterTop({
             Query: query,
@@ -63,12 +66,16 @@ function sumMetrics(rows: ClusterTopQueryRow[]) {
     return sum;
 }
 
-export function useTotals(generation: ClusterTopGeneration, { query, rows, more }: ReturnType<typeof useBreakdown>, parent?: ClusterTopQueryMetrics) {
+export function useTotals(
+    generation: ClusterTopGeneration,
+    { query, rows, more, hideShares }: ReturnType<typeof useBreakdown> & { hideShares?: boolean },
+    parent?: ClusterTopQueryMetrics,
+) {
     // Only completed generations can safely reuse a parent from an earlier request.
     const fixed = generation.GenerationStatus === ClusterTopGenerationStatus.COMPLETED ? parent : undefined;
     const aggregate = useQuery({
-        queryKey: ['clusterTop', 'breakdownTotals', query],
-        enabled: more && !fixed,
+        queryKey: ['clusterTop', 'breakdownTotals', query, generation.GenerationStatus],
+        enabled: more && !fixed && !hideShares,
         queryFn: async ({ signal }) => {
             const { data } = await apiClient.queryClusterTop({
                 Query: query, GroupBy: [Dimension.Function], OrderBy: [], Pagination: { Limit: '1', Offset: '0' },
@@ -82,6 +89,9 @@ export function useTotals(generation: ClusterTopGeneration, { query, rows, more 
         ...getGenerationCachePolicy(generation.GenerationStatus),
         retry: 1,
     });
+    if (hideShares) {
+        return {};
+    }
     const failed = more && !fixed && aggregate.isError;
     return {
         totals: more ? fixed ?? (failed ? undefined : aggregate.data?.Metrics) : sumMetrics(rows),
@@ -91,7 +101,37 @@ export function useTotals(generation: ClusterTopGeneration, { query, rows, more 
 }
 
 export function useSourceLines(scope: DetailsProps, build: Build) {
-    return useBreakdown(scope, [Dimension.Filename, Dimension.SourceLine], buildFilters(build));
+    const page = useBreakdown(scope, [Dimension.Filename, Dimension.SourceLine], buildFilters(build), sourcePageSize);
+    const { data, fetchNextPage, fetchStatus, hasNextPage, isSuccess } = page.result;
+    useEffect(() => {
+        if (hasNextPage && isSuccess && fetchStatus === 'idle') {
+            fetchNextPage({ cancelRefetch: false });
+        }
+    }, [data?.pages.length, fetchNextPage, fetchStatus, hasNextPage, isSuccess]);
+
+    // A live ranking can shift between offsets. Count a location only on its first page.
+    const files = new Map<string, Map<number, ClusterTopQueryRow['Metrics']>>();
+    const peaks = { SelfCPU: 0, CumulativeCPU: 0 };
+    const rows = page.rows.filter(({ Key: key, Metrics: metrics }) => {
+        const file = key?.Filename ?? '';
+        const line = key?.SourceLine ?? 0;
+        const samples = files.get(file) ?? new Map();
+        if (samples.has(line)) {
+            return false;
+        }
+        samples.set(line, metrics);
+        files.set(file, samples);
+        if (file && line > 0) {
+            peaks.SelfCPU = Math.max(peaks.SelfCPU, metrics?.SelfCPU ?? 0);
+            peaks.CumulativeCPU = Math.max(peaks.CumulativeCPU, metrics?.CumulativeCPU ?? 0);
+        }
+        return true;
+    });
+    const overlap = rows.length !== page.rows.length;
+    // Even disjoint pages can come from different snapshots of a live generation.
+    const paginated = Boolean(data?.pages[0]?.HasMore);
+    const hideShares = overlap || (paginated && scope.generation.GenerationStatus !== ClusterTopGenerationStatus.COMPLETED);
+    return { ...page, rows, files, peaks, overlap, hideShares };
 }
 
 // A link may point beyond the loaded pages. Resolve those rows directly and

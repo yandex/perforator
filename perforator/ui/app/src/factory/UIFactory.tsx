@@ -16,6 +16,11 @@ import { fakeRum, type Rum } from 'src/utils/rum';
 import i18n from './i18n';
 
 
+export interface SourcePreview {
+    renderLink: (label: string, line?: number) => React.ReactNode;
+    source?: { lines: string[]; href: (line?: number) => string };
+}
+
 export class UIFactory {
     configureApp = (): void => {};
 
@@ -70,7 +75,7 @@ export class UIFactory {
     sampleSizes = () => [1, 10, 50, 100, 500, 1000];
     defaultSampleSize = () => 100;
     renderBuildCommit = (commitId: string): React.ReactNode => <CopyableId value={commitId}/>;
-    renderSourceLink = (_filename: string, _line: number | undefined, label: string, _commitId?: string): React.ReactNode => label;
+    useSourcePreviews = (_files: Map<string, number>, _commitId: string) => new Map<string, SourcePreview>();
     goToDefinitionHref = (_: StringifiedNode): string => '';
 
     reachGoal = (_: string) => {};

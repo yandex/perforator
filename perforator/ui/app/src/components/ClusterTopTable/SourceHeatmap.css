@@ -1,0 +1,113 @@
+.source-heatmap {
+    width: 100%;
+    container-type: inline-size;
+    font-variant-numeric: tabular-nums;
+}
+
+.source-heatmap_metric_self {
+    --heat-color: var(--g-color-base-danger-heavy);
+}
+
+.source-heatmap_metric_total {
+    --heat-color: var(--g-color-base-warning-heavy);
+}
+
+.source-heatmap__toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--g-spacing-2) var(--g-spacing-4);
+    padding: var(--g-spacing-2) var(--g-spacing-4);
+    overflow-wrap: anywhere;
+}
+
+.source-heatmap__toolbar > a {
+    font-family: var(--g-font-family-monospace);
+    margin-inline-end: auto;
+}
+
+.source-heatmap__viewport {
+    max-height: 440px;
+    overflow: auto;
+    overflow-anchor: none;
+    border-block: 1px solid var(--g-color-line-generic);
+}
+
+.source-heatmap__row {
+    display: grid;
+    grid-template-columns: 6ch minmax(0, 1fr) minmax(10ch, max-content) 12ch;
+    align-items: center;
+    gap: var(--g-spacing-2);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 26px;
+    padding: 2px var(--g-spacing-4);
+    font: inherit;
+    text-align: end;
+    color: var(--g-color-text-primary);
+}
+
+.source-heatmap__viewport .source-heatmap__row {
+    background-color: color-mix(in sRGB, var(--heat-color) var(--heat), transparent);
+}
+
+.source-heatmap__cores {
+    white-space: nowrap;
+}
+
+.source-heatmap__code {
+    font-family: var(--g-font-family-monospace);
+    text-align: start;
+    tab-size: 4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.source-heatmap__number {
+    color: var(--g-color-text-secondary);
+    font-family: var(--g-font-family-monospace);
+    justify-self: end;
+    cursor: text;
+    text-decoration: none;
+    user-select: text;
+}
+
+.source-heatmap__number:hover,
+.source-heatmap__number:focus-visible {
+    text-decoration: underline;
+}
+
+.source-heatmap__keyword {
+    color: var(--g-color-text-misc);
+}
+
+.source-heatmap__row_head,
+.source-heatmap__row_unknown,
+.source-heatmap__gap {
+    color: var(--g-color-text-secondary);
+    padding-block: var(--g-spacing-1);
+}
+
+.source-heatmap__label {
+    grid-column: span 2;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+.source-heatmap__gap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--g-spacing-2);
+    background: var(--g-color-base-generic);
+}
+
+@container (max-width: 560px) {
+    .source-heatmap__row {
+        grid-template-columns: 5ch minmax(0, 1fr) minmax(8ch, max-content) 11ch;
+        gap: var(--g-spacing-1);
+        padding-inline: var(--g-spacing-2);
+        font-size: var(--g-text-caption-2-font-size);
+    }
+}
