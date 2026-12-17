@@ -77,7 +77,7 @@ require (
 	cloud.google.com/go/gkemulticloud v1.6.0
 	cloud.google.com/go/grafeas v0.5.0
 	cloud.google.com/go/gsuiteaddons v1.7.8
-	cloud.google.com/go/iam v1.14.0
+	cloud.google.com/go/iam v1.15.1
 	cloud.google.com/go/iap v1.11.3
 	cloud.google.com/go/ids v1.5.7
 	cloud.google.com/go/iot v1.8.7
@@ -85,7 +85,7 @@ require (
 	cloud.google.com/go/language v1.19.0
 	cloud.google.com/go/lifesciences v0.10.7
 	cloud.google.com/go/logging v1.20.0
-	cloud.google.com/go/longrunning v1.3.0
+	cloud.google.com/go/longrunning v1.4.1
 	cloud.google.com/go/managedidentities v1.7.7
 	cloud.google.com/go/maps v1.29.0
 	cloud.google.com/go/mediatranslation v0.9.7
@@ -306,7 +306,7 @@ require (
 	github.com/blang/semver/v4 v4.0.0
 	github.com/bluenviron/gortsplib/v4 v4.10.6
 	github.com/bluenviron/mediacommon v1.12.4
-	github.com/bmatcuk/doublestar/v4 v4.9.1
+	github.com/bmatcuk/doublestar/v4 v4.10.4
 	github.com/bogdanfinn/fhttp v0.6.8
 	github.com/bogdanfinn/tls-client v1.14.0
 	github.com/bombsimon/wsl/v4 v4.0.1-0.20230528151643-09f4c06378eb
@@ -560,6 +560,7 @@ require (
 	github.com/google/tink/go v1.7.0
 	github.com/google/uuid v1.6.0
 	github.com/googleapis/api-linter v1.71.0
+	github.com/googleapis/api-linter/v2 v2.4.1
 	github.com/googleapis/gax-go/v2 v2.27.0
 	github.com/gordonklaus/ineffassign v0.0.0-20230107090616-13ace0543b28
 	github.com/gorilla/csrf v1.7.3
@@ -1203,9 +1204,9 @@ require (
 	gonum.org/v1/gonum v0.17.0
 	google.golang.org/api v0.304.0
 	google.golang.org/genai v1.40.0
-	google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941
-	google.golang.org/genproto/googleapis/api v0.0.0-20261012220534-4341edf3f941
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261012220534-4341edf3f941
+	google.golang.org/genproto v0.0.0-20261026165753-2ffab32bce7e
+	google.golang.org/genproto/googleapis/api v0.0.0-20261026165753-2ffab32bce7e
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261019180522-ce908d29299b
 	google.golang.org/grpc v1.85.0
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.5.1
 	google.golang.org/grpc/examples v0.0.0-20250407062114-b368379ef8f6
@@ -3020,10 +3021,15 @@ replace github.com/go-resty/resty/v2 => github.com/go-resty/resty/v2 v2.16.3
 // consumers can migrate together.
 replace go.opentelemetry.io/otel/log v1.47.0 => go.opentelemetry.io/otel/log v0.19.0
 
+// DIRECT-357193: api-linter v2.4.1 works with the existing Cloud modules.
+replace cloud.google.com/go/iam v1.15.1 => cloud.google.com/go/iam v1.14.0
+
+replace cloud.google.com/go/longrunning v1.4.1 => cloud.google.com/go/longrunning v1.3.0
+
 // Keep the root genproto revision that still exports the Compute aliases
 // required by the Arcadia vendor policy. The API and RPC submodules retain
 // their independently selected versions.
-replace google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941 => google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
+replace google.golang.org/genproto v0.0.0-20261026165753-2ffab32bce7e => google.golang.org/genproto v0.0.0-20260319201613-d00831a3d3e7
 
 // Workaround weird go.mod shipped with k8s.io submodules.
 // For the reasoning see
