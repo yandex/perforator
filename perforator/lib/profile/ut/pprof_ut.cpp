@@ -62,6 +62,41 @@ TEST(PProfParserTest, AcceptsGzipCompressedEmptyProfile) {
     EXPECT_NO_THROW(NPerforator::NProfile::ConvertFromPProf(compressed, &profile));
 }
 
+TEST(PProfConverterTest, DistinguishesZeroWithUnitFromEmptyString) {
+    using namespace NPerforator::NProfile;
+    NPerforator::NProto::NPProf::Profile input;
+    input.add_string_table("");
+    input.add_string_table("pid");
+    auto* zero = input.add_sample()->add_label();
+    zero->set_key(1);
+    zero->set_num(0);
+    zero->set_num_unit(1);
+    auto* empty = input.add_sample()->add_label();
+    empty->set_key(1);
+    empty->set_str(0);
+
+    for (bool viaBytes : {false, true}) {
+        SCOPED_TRACE(viaBytes);
+        NPerforator::NProto::NProfile::Profile profile;
+        if (viaBytes) {
+            ConvertFromPProf(input.SerializeAsString(), &profile);
+        } else {
+            ConvertFromPProf(input, &profile);
+        }
+
+        const auto samples = TProfile{&profile}.Samples();
+        ASSERT_EQ(samples.size(), 2);
+        const auto numbers = samples[0].GetKey().GetLabels();
+        const auto strings = samples[1].GetKey().GetLabels();
+        ASSERT_EQ(numbers.size(), 1);
+        ASSERT_EQ(strings.size(), 1);
+        ASSERT_TRUE(numbers.front().IsNumber());
+        EXPECT_EQ(numbers.front().GetNumber(), 0);
+        ASSERT_TRUE(strings.front().IsString());
+        EXPECT_TRUE(strings.front().GetString().View().empty());
+    }
+}
+
 TEST(PProfConverterTest, RestoresAgentNumericLabelUnits) {
     using namespace NPerforator::NProfile;
     struct TExpectedLabel {
