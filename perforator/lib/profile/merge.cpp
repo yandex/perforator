@@ -321,14 +321,12 @@ public:
         , SamplingCounter_(NumericHash(profileIndex) % Policy_.SamplePeriod())
         , Strings_{static_cast<i32>(Profile_.Strings().size())}
         , ValueTypes_{static_cast<i32>(Profile_.ValueTypes().size())}
-        , Samples_{static_cast<i32>(Profile_.Samples().size())}
         , SampleKeys_{static_cast<i32>(Profile_.SampleKeys().size())}
         , Stacks_{static_cast<i32>(Profile_.Stacks().size())}
         , Binaries_{static_cast<i32>(Profile_.Binaries().size())}
         , StackSegments_{static_cast<i32>(Profile_.StackSegments().size())}
         , StackFrames_{static_cast<i32>(Profile_.StackFrames().size())}
         , InlineChains_{static_cast<i32>(Profile_.InlineChains().size())}
-        , SourceLines_{static_cast<i32>(Profile_.SourceLines().size())}
         , Functions_{static_cast<i32>(Profile_.Functions().size())}
         , LabelGroups_{static_cast<i32>(Profile_.LabelGroups().size())}
         , Labels_{LabelIndexSpaceSize(Profile_)}
@@ -638,14 +636,12 @@ private:
 
     TIndexRemapping<TStringId> Strings_;
     TIndexRemapping<TValueTypeId> ValueTypes_;
-    TIndexRemapping<TSampleId> Samples_;
     TIndexRemapping<TSampleKeyId> SampleKeys_;
     TIndexRemapping<TStackId> Stacks_;
     TIndexRemapping<TBinaryId> Binaries_;
     TIndexRemapping<TStackSegmentId> StackSegments_;
     TIndexRemapping<TStackFrameId> StackFrames_;
     TIndexRemapping<TInlineChainId> InlineChains_;
-    TIndexRemapping<TSourceLineId> SourceLines_;
     TIndexRemapping<TFunctionId> Functions_;
     TIndexRemapping<TLabelGroupId> LabelGroups_;
     TIndexRemapping<TLabelId> Labels_;

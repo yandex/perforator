@@ -558,7 +558,7 @@ NProto::NProfile::Profile NormalizeProfileForRender(
     const NProto::NProfile::MergeOptions& mergeOptions
 ) {
     NProto::NProfile::Profile merged;
-    MergeProfiles({profile}, &merged, mergeOptions);
+    MergeProfiles({&profile, 1}, &merged, mergeOptions);
     return merged;
 }
 
