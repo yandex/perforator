@@ -5,7 +5,7 @@ import { RenderOptions } from './generated/render_options';
 import { parsePprofJson } from './json';
 import type { PprofLabelLayer, PprofRenderOptions } from './options';
 import { validatePprofOptions } from './options';
-import type { PprofRenderMetrics, PprofRenderResult, PprofWorkerRenderResult } from './protocol';
+import type { PprofRenderResult, PprofWorkerRenderResult } from './protocol';
 
 
 const layerKeys: Record<PprofLabelLayer, string[]> = {
@@ -22,6 +22,10 @@ interface NativeExports {
     free: (pointer: Pointer) => void;
     PerforatorProfileParsePProf: (data: Pointer, size: number, result: Pointer) => Pointer;
     PerforatorProfileDispose: (profile: Pointer) => void;
+    PerforatorWasmRenderStream?: (
+        profile: Pointer, merge: Pointer, mergeSize: number, render: Pointer, renderSize: number,
+    ) => Pointer;
+    // Older embedded engines return one native string.
     PerforatorWasmRenderWithOptions: (
         profile: Pointer, merge: Pointer, mergeSize: number, render: Pointer, renderSize: number, result: Pointer,
     ) => Pointer;
@@ -107,7 +111,11 @@ export class PprofRuntime {
         } catch (error) {
             throw new Error(`Could not compile the profile engine: ${String(error)}`);
         }
-        const imports = runtimeImports(() => native.memory);
+        // Native callbacks run only after instantiation, starting with the constructors.
+        // eslint-disable-next-line @typescript-eslint/no-use-before-define
+        const imports = runtimeImports(() => runtime.native.memory);
+        // eslint-disable-next-line @typescript-eslint/no-use-before-define
+        imports.env.writeJson = (ptr: Pointer, size: number) => runtime.writeJson(ptr, size);
         for (const item of WebAssembly.Module.imports(module)) {
             if (item.kind !== 'function' || typeof imports[item.module]?.[item.name] !== 'function') {
                 throw new Error(`Unsupported profile engine import: ${item.module}.${item.name}.`);
@@ -115,12 +123,16 @@ export class PprofRuntime {
         }
         const instance = await WebAssembly.instantiate(module, imports);
         const native = instance.exports as unknown as NativeExports;
+        const runtime = new PprofRuntime(native);
         native.__wasm_call_ctors();
-        return new PprofRuntime(native);
+        return runtime;
     }
 
     private profile: Pointer = 0;
     private readonly native: NativeExports;
+
+    private emit?: (chunk: ArrayBuffer) => void;
+    private copyMs = 0;
 
     private constructor(native: NativeExports) {
         this.native = native;
@@ -144,15 +156,10 @@ export class PprofRuntime {
     }
 
     async render(options: PprofRenderOptions): Promise<PprofRenderResult> {
-        return this.withJson(options, parseResult);
-    }
-
-    async renderForTransfer(options: PprofRenderOptions): Promise<PprofWorkerRenderResult> {
-        return this.withJson(options, (bytes, metrics) => {
-            const started = performance.now();
-            const json = bytes.slice().buffer;
-            return { json, metrics: { ...metrics, jsonCopyMs: performance.now() - started } };
-        });
+        const { json, metrics } = await this.renderForTransfer(options);
+        const started = performance.now();
+        const profile = await parsePprofJson(json);
+        return { profile, metrics: { ...metrics, jsonParseMs: performance.now() - started } };
     }
 
     dispose(): void {
@@ -162,8 +169,7 @@ export class PprofRuntime {
         }
     }
 
-    private async withJson<T>(options: PprofRenderOptions,
-        consume: (bytes: Uint8Array, metrics: PprofRenderMetrics) => T | Promise<T>): Promise<T> {
+    async renderForTransfer(options: PprofRenderOptions, onChunk?: (chunk: ArrayBuffer) => void): Promise<PprofWorkerRenderResult> {
         validatePprofOptions(options);
         if (this.profile === 0) {
             throw new Error('No profile is loaded.');
@@ -183,23 +189,57 @@ export class PprofRuntime {
             const renderPtr = mergePtr + mergeBytes.length;
             bytes.set(mergeBytes, mergePtr);
             bytes.set(renderBytes, renderPtr);
-            this.check(this.native.PerforatorWasmRenderWithOptions(
-                this.profile, mergePtr, mergeBytes.length, renderPtr, renderBytes.length, result,
-            ));
-            json = new DataView(this.native.memory.buffer).getUint32(offset(result), true);
-            const renderMs = performance.now() - started;
-            const start = offset(this.native.PerforatorStringData(json));
-            const jsonBytes = offset(this.native.PerforatorStringSize(json));
-            const memory = this.native.memory;
-            // Await the consumer before freeing the native output or making another native call.
-            return await consume(new Uint8Array(memory.buffer, start, jsonBytes), {
-                profileParseMs: 0, renderMs, jsonParseMs: 0, jsonBytes, wasmMemoryBytes: memory.buffer.byteLength,
-            });
+            const args = [this.profile, mergePtr, mergeBytes.length, renderPtr, renderBytes.length] as const;
+            const chunks: ArrayBuffer[] = [];
+            let jsonBytes = 0;
+            this.emit = chunk => {
+                // Transfer detaches the buffer synchronously.
+                jsonBytes += chunk.byteLength;
+                if (onChunk && this.native.PerforatorWasmRenderStream) {
+                    onChunk(chunk);
+                } else {
+                    chunks.push(chunk);
+                }
+            };
+            this.copyMs = 0;
+            if (this.native.PerforatorWasmRenderStream) {
+                this.check(this.native.PerforatorWasmRenderStream(...args));
+            } else {
+                this.check(this.native.PerforatorWasmRenderWithOptions(...args, result));
+                json = new DataView(this.native.memory.buffer).getUint32(offset(result), true);
+                if (!this.writeJson(this.native.PerforatorStringData(json), this.native.PerforatorStringSize(json))) {
+                    throw new Error('Failed to copy profile JSON to the host');
+                }
+            }
+            const renderMs = performance.now() - started - this.copyMs;
+            return {
+                json: chunks,
+                metrics: { profileParseMs: 0, renderMs, jsonParseMs: 0, jsonCopyMs: this.copyMs,
+                    jsonBytes, wasmMemoryBytes: this.native.memory.buffer.byteLength },
+            };
         } finally {
+            this.emit = undefined;
             if (json !== 0) {
                 this.native.PerforatorStringDispose(json);
             }
             this.native.free(result);
+        }
+    }
+
+    private writeJson(ptr: Pointer, size: number): number {
+        if (!this.emit) {
+            return 0;
+        }
+        const start = performance.now();
+        try {
+            // The renderer reuses its buffer, and memory growth invalidates views.
+            const bytes = new Uint8Array(this.native.memory.buffer, offset(ptr), offset(size));
+            this.emit(bytes.slice().buffer);
+            this.copyMs += performance.now() - start;
+            return 1;
+        } catch {
+            // Return through C++ so the renderer can unwind its native allocations.
+            return 0;
         }
     }
 
@@ -228,10 +268,4 @@ export class PprofRuntime {
         }
     }
 
-}
-
-async function parseResult(bytes: Uint8Array, metrics: PprofRenderMetrics): Promise<PprofRenderResult> {
-    const started = performance.now();
-    const profile = await parsePprofJson(bytes);
-    return { profile, metrics: { ...metrics, jsonParseMs: performance.now() - started } };
 }

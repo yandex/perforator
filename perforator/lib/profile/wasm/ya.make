@@ -16,10 +16,7 @@ LDFLAGS(
     -Wl,--export=free
     -Wl,--export=PerforatorProfileParsePProf
     -Wl,--export=PerforatorProfileDispose
-    -Wl,--export=PerforatorWasmRenderWithOptions
-    -Wl,--export=PerforatorStringData
-    -Wl,--export=PerforatorStringSize
-    -Wl,--export=PerforatorStringDispose
+    -Wl,--export=PerforatorWasmRenderStream
     -Wl,--export=PerforatorErrorString
     -Wl,--export=PerforatorErrorDispose
     -Wl,--export=__wasm_call_ctors

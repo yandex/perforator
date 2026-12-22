@@ -1,4 +1,4 @@
-import { parsePprofJson } from './json';
+import { parsePprofJson, startJsonStream } from './json';
 import type { PprofRenderOptions } from './options';
 import { validatePprofOptions } from './options';
 import type { PprofRenderResult, PprofWorkerRequest, PprofWorkerResponse } from './protocol';
@@ -17,6 +17,7 @@ export class PprofSession {
     private disposed = false;
     private pending?: {
         id: number;
+        stream?: ReturnType<typeof startJsonStream>;
         resolve: (result: PprofRenderResult) => void;
         reject: (error: Error) => void;
     };
@@ -67,36 +68,42 @@ export class PprofSession {
                         return;
                     }
                     const pending = this.pending;
+                    const reject = (error: unknown) => {
+                        if (this.worker === worker && this.pending === pending) {
+                            this.stopWorker(error instanceof Error ? error : new Error(String(error)));
+                        }
+                    };
                     try {
                         if ('error' in data) {
                             throw new Error(data.error);
                         }
+                        if ('chunk' in data) {
+                            if (!pending.stream) {
+                                pending.stream = startJsonStream();
+                                pending.stream.result.catch(reject);
+                            }
+                            pending.stream.push(data.chunk);
+                            return;
+                        }
                         const { json, metrics } = data.result;
                         const started = performance.now();
-                        const profile = await parsePprofJson(new Uint8Array(json));
-                        metrics.jsonParseMs = performance.now() - started;
+                        const parsed = pending.stream
+                            ? await pending.stream.finish()
+                            : { profile: await parsePprofJson(json), parseMs: performance.now() - started };
                         if (this.worker !== worker || this.pending !== pending) {
                             return;
                         }
+                        metrics.jsonParseMs = parsed.parseMs;
                         this.pending = undefined;
-                        pending.resolve({ profile, metrics });
+                        pending.resolve({ profile: parsed.profile, metrics });
                     } catch (error) {
-                        if (this.worker !== worker || this.pending !== pending) {
-                            return;
-                        }
-                        worker.terminate();
-                        this.worker = undefined;
-                        this.pending = undefined;
-                        pending.reject(error instanceof Error ? error : new Error(String(error)));
+                        reject(error);
                     }
                 };
                 const fail = (event: Event) => {
                     if (this.worker === worker) {
-                        worker.terminate();
-                        this.worker = undefined;
                         const detail = event instanceof ErrorEvent && event.message ? ` ${event.message}` : '';
-                        this.pending?.reject(new Error(`The local profile worker failed.${detail} You can retry or download the pprof.`));
-                        this.pending = undefined;
+                        this.stopWorker(new Error(`The local profile worker failed.${detail} You can retry or download the pprof.`));
                     }
                 };
                 worker.onerror = fail;
@@ -108,10 +115,7 @@ export class PprofSession {
                 try {
                     this.worker!.postMessage(request, [profileBytes, engineBytes].filter((buffer): buffer is ArrayBuffer => Boolean(buffer)));
                 } catch (error) {
-                    this.worker!.terminate();
-                    this.worker = undefined;
-                    this.pending = undefined;
-                    reject(error);
+                    this.stopWorker(error instanceof Error ? error : new Error(String(error)));
                 }
             });
         } finally {
@@ -128,10 +132,7 @@ export class PprofSession {
             this.downloadController = undefined;
             this.source = undefined;
         }
-        this.worker?.terminate();
-        this.worker = undefined;
-        this.pending?.reject(cancelled());
-        this.pending = undefined;
+        this.stopWorker(cancelled());
         this.busy = false;
     }
 
@@ -139,6 +140,14 @@ export class PprofSession {
         this.cancel();
         this.source = undefined;
         this.disposed = true;
+    }
+
+    private stopWorker(error: Error): void {
+        this.worker?.terminate();
+        this.worker = undefined;
+        this.pending?.stream?.abort(error);
+        this.pending?.reject(error);
+        this.pending = undefined;
     }
 
     private download(): Promise<Blob> {

@@ -84,6 +84,45 @@ describe('PprofRuntime initialization', () => {
         expect(native.PerforatorWasmRenderWithOptions).toHaveBeenCalledWith(64, expect.any(Number), 0, expect.any(Number), 0, 8);
     });
 
+    it('copies streamed chunks before buffer reuse and memory growth and resets them on retry', async () => {
+        const { runtime, native } = await renderingRuntime();
+        runtime.load(new ArrayBuffer(1));
+        const imports = jest.mocked(WebAssembly.instantiate).mock.calls[0][1]!;
+        const write = imports.env.writeJson as (ptr: number, size: number) => number;
+        const emit = (text: string) => {
+            const bytes = new TextEncoder().encode(text);
+            new Uint8Array(native.memory.buffer, 128, bytes.length).set(bytes);
+            expect(write(128, bytes.length)).toBe(1);
+        };
+        let fail = true;
+        Object.assign(native, {
+            PerforatorWasmRenderStream: () => {
+                emit('{"rows":');
+                if (fail) {
+                    throw new Error('test failure');
+                }
+                native.memory.grow(1);
+                emit('[]}');
+                return 0;
+            },
+        });
+        await expect(runtime.render(defaultPprofOptions)).rejects.toThrow('test failure');
+        fail = false;
+        const output = await runtime.renderForTransfer(defaultPprofOptions);
+        expect(output.json).toHaveLength(2);
+        const transferred: ArrayBuffer[] = [];
+        const streamed = await runtime.renderForTransfer(defaultPprofOptions, chunk => {
+            transferred.push(structuredClone(chunk, { transfer: [chunk] }));
+        });
+        expect(streamed.json).toEqual([]);
+        expect(streamed.metrics.jsonBytes).toBe(outputBytes.length);
+        expect(transferred).toEqual(output.json);
+        expect(output.metrics.jsonBytes).toBe(outputBytes.length);
+        expect(native.PerforatorWasmRenderWithOptions).not.toHaveBeenCalled();
+        expect(native.PerforatorStringDispose).not.toHaveBeenCalled();
+        await expect(runtime.render(defaultPprofOptions)).resolves.toMatchObject({ profile: { rows: [] } });
+    });
+
     it('keeps transferable JSON alive after native output disposal without exposing WASM memory', async () => {
         const { runtime, native } = await renderingRuntime();
         runtime.load(new ArrayBuffer(1));
@@ -93,8 +132,8 @@ describe('PprofRuntime initialization', () => {
 
         const output = await runtime.renderForTransfer(defaultPprofOptions);
 
-        expect(JSON.parse(new TextDecoder().decode(output.json))).toEqual({ rows: [] });
-        expect(output.json).not.toBe(native.memory.buffer);
+        expect(JSON.parse(new TextDecoder().decode(output.json[0]))).toEqual({ rows: [] });
+        expect(output.json[0]).not.toBe(native.memory.buffer);
         expect(output.metrics.jsonBytes).toBe(outputBytes.length);
         expect(output.metrics.jsonCopyMs).toEqual(expect.any(Number));
         expect(output.metrics.jsonParseMs).toBe(0);
@@ -123,8 +162,8 @@ describe('PprofRuntime initialization', () => {
 
         const output = await runtime.renderForTransfer(defaultPprofOptions);
 
-        expect(output.json.byteLength).toBe(size);
-        expect(output.json).not.toBe(native.memory.buffer);
+        expect(output.json[0].byteLength).toBe(size);
+        expect(output.json[0]).not.toBe(native.memory.buffer);
         expect(output.metrics).toMatchObject({ jsonBytes: size, jsonParseMs: 0, jsonCopyMs: expect.any(Number) });
         expect(native.PerforatorStringDispose).toHaveBeenCalledTimes(1);
     });

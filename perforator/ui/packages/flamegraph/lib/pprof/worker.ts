@@ -34,9 +34,11 @@ export function installPprofWorker(wasmUrl?: string): void {
             if (!runtime) {
                 throw new Error('No profile is loaded.');
             }
-            const result = await runtime.renderForTransfer(data.options);
+            const result = await runtime.renderForTransfer(data.options, chunk => {
+                worker.postMessage({ id: data.id, chunk }, [chunk]);
+            });
             result.metrics.profileParseMs = profileParseMs;
-            worker.postMessage({ id: data.id, result }, [result.json]);
+            worker.postMessage({ id: data.id, result }, result.json);
         } catch (error) {
             worker.postMessage({ id: data.id, error: error instanceof Error ? error.message : String(error) });
         } finally {

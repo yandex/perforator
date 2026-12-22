@@ -20,7 +20,7 @@ describe('parsePprofJson', () => {
         const profile = { rows: [null, [{ parentIndex: -1, textId: 0, sampleCount: 1, eventCount: 2 }]],
             stringTable: ['профиль 🦄 "quoted"\nline\u0000'], meta: { version: 1, eventType: 0, frameType: 0 } };
 
-        const parsed = await parsePprofJson(new TextEncoder().encode(JSON.stringify(profile)));
+        const parsed = await parsePprofJson(Array.from(new TextEncoder().encode(JSON.stringify(profile)), byte => Uint8Array.of(byte).buffer));
 
         expect(parsed).toEqual({ ...profile, rows: profile.rows.filter(Boolean) });
         expect(parseChunked).not.toHaveBeenCalled();
@@ -37,15 +37,15 @@ describe('parsePprofJson', () => {
         const bytes = new Uint8Array(maxDirectJsonBytes + 1).fill(32);
         bytes.set(json);
 
-        const direct = await parsePprofJson(bytes.subarray(0, maxDirectJsonBytes));
+        const direct = await parsePprofJson([bytes.slice(0, maxDirectJsonBytes).buffer]);
         expect(direct).toEqual({ rows: [[{ parentIndex: -1, textId: 0, sampleCount: 1, eventCount: 2 }]],
             stringTable: [name], meta: { version: 2, eventType: 0, frameType: 0 } });
         expect(parseChunked).not.toHaveBeenCalled();
-        await expect(parsePprofJson(bytes)).resolves.toEqual(direct);
+        await expect(parsePprofJson([bytes.buffer])).resolves.toEqual(direct);
         expect(parseChunked).toHaveBeenCalledTimes(1);
     });
 
     it('should report invalid JSON rather than returning a partial profile', async () => {
-        await expect(parsePprofJson(new TextEncoder().encode('{"rows":['))).rejects.toThrow(SyntaxError);
+        await expect(parsePprofJson([new TextEncoder().encode('{"rows":[').buffer])).rejects.toThrow(SyntaxError);
     });
 });

@@ -13,6 +13,7 @@ export interface PprofWorkerRequest {
 export interface PprofRenderMetrics {
     profileParseMs: number;
     renderMs: number;
+    /** Active decoding and parsing time can overlap worker rendering. */
     jsonParseMs: number;
     /** Copying native JSON bytes for transferable Worker delivery, before receiver parsing. */
     jsonCopyMs?: number;
@@ -26,10 +27,12 @@ export interface PprofRenderResult {
 }
 
 export interface PprofWorkerRenderResult {
-    json: ArrayBuffer;
+    /** Empty when chunks were already transferred individually. */
+    json: ArrayBuffer[];
     metrics: PprofRenderMetrics;
 }
 
 export type PprofWorkerResponse =
+    | { id: number; chunk: ArrayBuffer }
     | { id: number; result: PprofWorkerRenderResult }
     | { id: number; error: string };

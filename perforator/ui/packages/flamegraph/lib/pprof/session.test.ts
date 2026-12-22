@@ -110,13 +110,53 @@ describe('PprofSession', () => {
         const json = new TextEncoder().encode(JSON.stringify(expected.profile)).buffer;
         const metrics = { ...expected.metrics, jsonBytes: json.byteLength, jsonCopyMs: 2 };
 
-        worker.reply({ id: request.id, result: { json, metrics } });
+        worker.reply({ id: request.id, result: { json: [json], metrics } });
         const actual = await render;
 
         expect(actual.profile).toEqual(expected.profile);
         expect(actual.metrics).toBe(metrics);
         expect(actual.metrics.jsonCopyMs).toBe(2);
         expect(actual.metrics.jsonParseMs).toEqual(expect.any(Number));
+        session.dispose();
+    });
+
+    it('decodes split UTF-8 while rendering and waits for completion', async () => {
+        const worker = new WorkerStub();
+        const session = new PprofSession('/profile', () => worker.asWorker());
+        const expected = result(42);
+        expected.profile.stringTable = ['🦄'];
+        const render = session.render(defaultPprofOptions);
+        const { id } = await worker.next();
+        const bytes = new TextEncoder().encode(JSON.stringify(expected.profile));
+        const split = bytes.indexOf(0xf0) + 2;
+        worker.reply({ id, chunk: bytes.slice(0, split).buffer });
+        worker.reply({ id, chunk: bytes.slice(split).buffer });
+        worker.reply({ id, result: { json: [], metrics: expected.metrics } });
+        expect((await render).profile).toEqual(expected.profile);
+        expect(parsePprofJson).not.toHaveBeenCalled();
+        session.dispose();
+    });
+
+    it('rejects broken chunks before completion', async () => {
+        const worker = new WorkerStub();
+        const session = new PprofSession('/profile', () => worker.asWorker());
+        const render = session.render(defaultPprofOptions);
+        const { id } = await worker.next();
+        worker.reply({ id, chunk: new TextEncoder().encode('{"rows":[broken],').buffer });
+        await expect(render).rejects.toThrow(SyntaxError);
+        expect(worker.terminated).toBe(true);
+        session.dispose();
+    });
+
+    it('discards partial JSON on cancellation and ignores late chunks', async () => {
+        const worker = new WorkerStub();
+        const session = new PprofSession('/profile', () => worker.asWorker());
+        const render = session.render(defaultPprofOptions);
+        const { id } = await worker.next();
+        worker.reply({ id, chunk: new TextEncoder().encode('{"rows":[').buffer });
+        session.cancel();
+        worker.reply({ id, chunk: new TextEncoder().encode(']}').buffer });
+        await expect(render).rejects.toMatchObject({ name: 'AbortError' });
         session.dispose();
     });
 
@@ -128,7 +168,7 @@ describe('PprofSession', () => {
         const first = session.render(defaultPprofOptions);
         const failed = expect(first).rejects.toThrow(SyntaxError);
         const request = await firstWorker.next();
-        firstWorker.reply({ id: request.id, result: { json: new TextEncoder().encode('broken').buffer, metrics: result(0).metrics } });
+        firstWorker.reply({ id: request.id, result: { json: [new TextEncoder().encode('broken').buffer], metrics: result(0).metrics } });
         await failed;
         expect(firstWorker.terminated).toBe(true);
 
@@ -176,6 +216,7 @@ describe('PprofSession', () => {
         const first = session.render(defaultPprofOptions);
         const failed = expect(first).rejects.toThrow('bad pprof');
         const request = await workers[0].next();
+        workers[0].reply({ id: request.id, chunk: new TextEncoder().encode('{"rows":[').buffer });
         workers[0].reply({ id: request.id, error: 'bad pprof' });
         await failed;
         const retry = session.render(defaultPprofOptions);
@@ -244,5 +285,5 @@ function result(eventCount: number): PprofRenderResult {
 function workerResult(eventCount: number): PprofWorkerRenderResult {
     const { profile, metrics } = result(eventCount);
     const json = new TextEncoder().encode(JSON.stringify(profile)).buffer;
-    return { json, metrics: { ...metrics, jsonBytes: json.byteLength } };
+    return { json: [json], metrics: { ...metrics, jsonBytes: json.byteLength } };
 }
