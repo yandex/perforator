@@ -1,6 +1,6 @@
 module github.com/yandex/perforator
 
-go 1.27.1
+go 1.27.3
 
 require (
 	4d63.com/gochecknoglobals v0.2.2-0.20230617165002-a9cb75083ef8
@@ -1263,7 +1263,7 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
 	sigs.k8s.io/yaml v1.6.0
 	software.sslmate.com/src/go-pkcs12 v0.7.3
-	src.yandex.cloud/yc/quantum/license/lib v0.0.0-20260827090626-385a126ca950
+	src.yandex.cloud/yc/quantum/license/lib v0.0.0-20261221112906-fe7f6bdae6ab
 	tags.cncf.io/container-device-interface/specs-go v1.0.0
 )
 

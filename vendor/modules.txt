@@ -25307,9 +25307,10 @@ software.sslmate.com/src/go-pkcs12/internal/rc2
 ## explicit
 # sourcegraph.com/sourcegraph/appdash-data v0.0.0-20151005221446-73f23eafcf67
 ## explicit
-# src.yandex.cloud/yc/quantum/license/lib v0.0.0-20260827090626-385a126ca950
-## explicit; go 1.24.13
+# src.yandex.cloud/yc/quantum/license/lib v0.0.0-20261221112906-fe7f6bdae6ab
+## explicit; go 1.27.3
 src.yandex.cloud/yc/quantum/license/lib
+src.yandex.cloud/yc/quantum/license/lib/internal/metadata
 src.yandex.cloud/yc/quantum/license/lib/offline
 src.yandex.cloud/yc/quantum/license/lib/online
 # tags.cncf.io/container-device-interface v1.0.1
