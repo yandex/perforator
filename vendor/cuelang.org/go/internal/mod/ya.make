@@ -1,0 +1,9 @@
+RECURSE(
+    modimports
+    modload
+    modpkgload
+    modrequirements
+    modresolve
+    mvs
+    semver
+)

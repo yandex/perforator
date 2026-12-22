@@ -1,0 +1,17 @@
+RECURSE(
+    cache
+    cmd
+    cuelang
+    debug
+    file
+    filecache
+    hooks
+    lsprpc
+    progress
+    protocol
+    server
+    settings
+    telemetry
+    util
+    version
+)

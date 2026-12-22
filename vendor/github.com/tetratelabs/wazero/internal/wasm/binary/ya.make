@@ -1,0 +1,64 @@
+GO_LIBRARY()
+
+LICENSE(Apache-2.0)
+
+VERSION(v1.12.0)
+
+GO_SKIP_TESTS(
+    TestDecodeConstantExpression
+    TestDecodeConstantExpression_errors
+    Test_decodeDataSegment
+    TestDecodeModule
+    TestDecodeModule_Errors
+    Test_ensureElementKindFuncRef
+    Test_decodeElementInitValueVector
+    Test_decodeElementConstExprVector
+    Test_decodeElementConstExprVector_errors
+    TestDecodeElementSegment
+    TestDecodeElementSegment_errors
+    TestFunctionType
+    TestDecodeFunctionType_Errors
+    TestEncodeImport
+    TestLimitsType
+    Test_newMemorySizer
+    TestMemoryType
+    TestDecodeMemoryType_Errors
+    TestDecodeNameSection
+    TestDecodeNameSection_Errors
+    TestTableSection
+    TestTableSection_Errors
+    TestMemorySection
+    TestMemorySection_Errors
+    TestDecodeExportSection
+    TestDecodeExportSection_Errors
+    TestEncodeFunctionSection
+    TestEncodeStartSection
+    TestDecodeDataCountSection
+    TestTableType
+    TestDecodeTableType_Errors
+    TestEncodeValTypes
+    Test_decodeUTF8
+)
+
+SRCS(
+    code.go
+    const_expr.go
+    custom.go
+    data.go
+    decoder.go
+    element.go
+    errors.go
+    export.go
+    function.go
+    global.go
+    header.go
+    import.go
+    limits.go
+    memory.go
+    names.go
+    section.go
+    table.go
+    value.go
+)
+
+END()

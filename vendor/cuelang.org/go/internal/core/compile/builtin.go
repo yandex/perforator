@@ -16,6 +16,7 @@ package compile
 
 import (
 	"cuelang.org/go/cue/errors"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 )
 
@@ -24,19 +25,23 @@ import (
 const supportedByLen = adt.StructKind | adt.BytesKind | adt.StringKind | adt.ListKind
 
 var (
-	stringParam = adt.Param{Value: &adt.BasicType{K: adt.StringKind}}
 	structParam = adt.Param{Value: &adt.BasicType{K: adt.StructKind}}
 	listParam   = adt.Param{Value: &adt.BasicType{K: adt.ListKind}}
 	intParam    = adt.Param{Value: &adt.BasicType{K: adt.IntKind}}
+	topParam    = adt.Param{Value: &adt.BasicType{K: adt.TopKind}}
 )
 
 var lenBuiltin = &adt.Builtin{
 	Name:   "len",
 	Params: []adt.Param{{Value: &adt.BasicType{K: supportedByLen}}},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		v := args[0]
 		if x, ok := v.(*adt.Vertex); ok {
+			x.LockArcs = true
 			switch x.BaseValue.(type) {
 			case nil:
 				// This should not happen, but be defensive.
@@ -48,7 +53,7 @@ var lenBuiltin = &adt.Builtin{
 				n := 0
 				v, _ := v.(*adt.Vertex)
 				for _, a := range v.Arcs {
-					if a.Label.IsRegular() {
+					if a.Label.IsRegular() && a.IsDefined(c) {
 						n++
 					}
 				}
@@ -80,18 +85,29 @@ var closeBuiltin = &adt.Builtin{
 	Name:   "close",
 	Params: []adt.Param{structParam},
 	Result: adt.StructKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		s, ok := args[0].(*adt.Vertex)
 		if !ok {
 			return c.NewErrf("struct argument must be concrete")
 		}
-		if s.IsClosedStruct() {
-			return s
+		var v *adt.Vertex
+		if c.Version == internal.DevVersion {
+			// TODO(evalv3) this is a rather convoluted and inefficient way to
+			// accomplish signaling vertex should be closed. In most cases, it
+			// would suffice to set IsClosed in the CloseInfo. However, that
+			// does not cover all code paths. Consider simplifying this.
+			v = c.Wrap(s, c.CloseInfo())
+			v.ClosedNonRecursive = true
+		} else {
+			if m, ok := s.BaseValue.(*adt.StructMarker); ok && m.NeedClose {
+				return s
+			}
+			v = s.Clone()
+			v.BaseValue = &adt.StructMarker{NeedClose: true}
 		}
-		v := s.Clone()
-		// TODO(perf): do not copy the arc, but rather find a way to mark the
-		// calling nodeContext.
-		v.BaseValue = &adt.StructMarker{NeedClose: true}
 		return v
 	},
 }
@@ -100,8 +116,11 @@ var andBuiltin = &adt.Builtin{
 	Name:   "and",
 	Params: []adt.Param{listParam},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
-		list := c.Elems(args[0])
+	RawFunc: func(call *adt.CallContext) adt.Value {
+		c := call.OpContext()
+		arg := call.Expr(0)
+
+		list := c.RawElems(arg)
 		if len(list) == 0 {
 			return &adt.Top{}
 		}
@@ -114,12 +133,16 @@ var andBuiltin = &adt.Builtin{
 }
 
 var orBuiltin = &adt.Builtin{
-	Name:   "or",
-	Params: []adt.Param{listParam},
-	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Name:        "or",
+	Params:      []adt.Param{listParam},
+	Result:      adt.IntKind,
+	NonConcrete: true,
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		d := []adt.Disjunct{}
-		for _, c := range c.Elems(args[0]) {
+		for _, c := range c.RawElems(args[0]) {
 			d = append(d, adt.Disjunct{Val: c, Default: false})
 		}
 		if len(d) == 0 {
@@ -132,15 +155,18 @@ var orBuiltin = &adt.Builtin{
 			// status if the source is open.
 			return &adt.Bottom{
 				Code: adt.IncompleteError,
-				Err:  errors.Newf(c.Pos(), "empty list in call to or"),
+				// TODO: get and set Vertex
+				Err: errors.Newf(c.Pos(), "empty list in call to or"),
 			}
 		}
 		v := &adt.Vertex{}
 		// TODO: make a Disjunction.
-		v.AddConjunct(adt.MakeRootConjunct(nil,
+		closeInfo := c.CloseInfo()
+		v.AddConjunct(adt.MakeConjunct(nil,
 			&adt.DisjunctionExpr{Values: d, HasDefaults: false},
+			closeInfo,
 		))
-		c.Unify(v, adt.Finalized)
+		v.CompleteArcs(c)
 		return v
 	},
 }
@@ -149,7 +175,10 @@ var divBuiltin = &adt.Builtin{
 	Name:   "div",
 	Params: []adt.Param{intParam, intParam},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		const name = "argument to div builtin"
 
 		return intDivOp(c, (*adt.OpContext).IntDiv, name, args)
@@ -160,7 +189,10 @@ var modBuiltin = &adt.Builtin{
 	Name:   "mod",
 	Params: []adt.Param{intParam, intParam},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		const name = "argument to mod builtin"
 
 		return intDivOp(c, (*adt.OpContext).IntMod, name, args)
@@ -171,7 +203,10 @@ var quoBuiltin = &adt.Builtin{
 	Name:   "quo",
 	Params: []adt.Param{intParam, intParam},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		const name = "argument to quo builtin"
 
 		return intDivOp(c, (*adt.OpContext).IntQuo, name, args)
@@ -182,7 +217,10 @@ var remBuiltin = &adt.Builtin{
 	Name:   "rem",
 	Params: []adt.Param{intParam, intParam},
 	Result: adt.IntKind,
-	Func: func(c *adt.OpContext, args []adt.Value) adt.Expr {
+	Func: func(call *adt.CallContext) adt.Expr {
+		c := call.OpContext()
+		args := call.Args()
+
 		const name = "argument to rem builtin"
 
 		return intDivOp(c, (*adt.OpContext).IntRem, name, args)

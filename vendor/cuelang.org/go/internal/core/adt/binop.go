@@ -32,12 +32,14 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 		return &Bottom{
 			Code: IncompleteError,
 			Err:  c.Newf(msg, left, op),
+			Node: c.vertex,
 		}
 	}
 	if right.Concreteness() > Concrete {
 		return &Bottom{
 			Code: IncompleteError,
 			Err:  c.Newf(msg, right, op),
+			Node: c.vertex,
 		}
 	}
 
@@ -64,7 +66,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 		case leftKind == BytesKind:
 			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
-		case leftKind&NumKind != 0 && rightKind&NumKind != 0:
+		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			// n := c.newNum()
 			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 
@@ -75,8 +77,8 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 				return c.newBool(false)
 			}
 			for i, e := range x {
-				a, _ := c.Concrete(nil, e, op)
-				b, _ := c.Concrete(nil, y[i], op)
+				a, _ := c.concrete(nil, e, op)
+				b, _ := c.concrete(nil, y[i], op)
 				if !test(c, EqualOp, a, b) {
 					return c.newBool(false)
 				}
@@ -102,7 +104,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 		case leftKind == BytesKind:
 			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
-		case leftKind&NumKind != 0 && rightKind&NumKind != 0:
+		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			// n := c.newNum()
 			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 
@@ -110,11 +112,11 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 			x := c.Elems(left)
 			y := c.Elems(right)
 			if len(x) != len(y) {
-				return c.newBool(false)
+				return c.newBool(true)
 			}
 			for i, e := range x {
-				a, _ := c.Concrete(nil, e, op)
-				b, _ := c.Concrete(nil, y[i], op)
+				a, _ := c.concrete(nil, e, op)
+				b, _ := c.concrete(nil, y[i], op)
 				if !test(c, EqualOp, a, b) {
 					return c.newBool(true)
 				}
@@ -131,7 +133,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 		case leftKind == BytesKind && rightKind == BytesKind:
 			return cmpTonode(c, op, bytes.Compare(c.bytesValue(left, op), c.bytesValue(right, op)))
 
-		case leftKind&NumKind != 0 && rightKind&NumKind != 0:
+		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			// n := c.newNum(left, right)
 			return cmpTonode(c, op, c.Num(left, op).X.Cmp(&c.Num(right, op).X))
 		}
@@ -158,7 +160,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 
 	case AddOp:
 		switch {
-		case leftKind&NumKind != 0 && rightKind&NumKind != 0:
+		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			return c.Add(c.Num(left, op), c.Num(right, op))
 
 		case leftKind == StringKind && rightKind == StringKind:
@@ -173,41 +175,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 			return c.newBytes(b)
 
 		case leftKind == ListKind && rightKind == ListKind:
-			// TODO: get rid of list addition. Semantically it is somewhat
-			// unclear and, as it turns out, it is also hard to get right.
-			// Simulate addition with comprehensions now.
-			if err := c.Err(); err != nil {
-				return err
-			}
-
-			x := MakeIdentLabel(c, "x", "")
-
-			forClause := func(src Expr) *Comprehension {
-				s := &StructLit{Decls: []Decl{
-					&FieldReference{UpCount: 1, Label: x},
-				}}
-				return &Comprehension{
-					Clauses: &ForClause{
-						Value: x,
-						Src:   src,
-						Dst:   &ValueClause{s},
-					},
-					Value: s,
-				}
-			}
-
-			list := &ListLit{
-				Elems: []Elem{
-					forClause(left),
-					forClause(right),
-				},
-			}
-
-			n := &Vertex{}
-			n.AddConjunct(MakeRootConjunct(c.Env(0), list))
-			n.Finalize(c)
-
-			return n
+			return c.NewErrf("Addition of lists is superseded by list.Concat; see https://cuelang.org/e/v0.11-list-arithmetic")
 		}
 
 	case SubtractOp:
@@ -216,7 +184,7 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 	case MultiplyOp:
 		switch {
 		// float
-		case leftKind&NumKind != 0 && rightKind&NumKind != 0:
+		case leftKind&NumberKind != 0 && rightKind&NumberKind != 0:
 			return c.Mul(c.Num(left, op), c.Num(right, op))
 
 		case leftKind == StringKind && rightKind == IntKind:
@@ -235,44 +203,14 @@ func BinOp(c *OpContext, op Op, left, right Value) Value {
 			const as = "bytes multiplication"
 			return c.newBytes(bytes.Repeat(c.bytesValue(right, as), int(c.uint64(left, as))))
 
-		case leftKind == ListKind && rightKind == IntKind:
-			left, right = right, left
-			fallthrough
-
 		case leftKind == IntKind && rightKind == ListKind:
-			// TODO: get rid of list multiplication.
-
-			list := &ListLit{}
-			x := MakeIdentLabel(c, "x", "")
-
-			for i := c.uint64(left, "list multiplier"); i > 0; i-- {
-				st := &StructLit{Decls: []Decl{
-					&FieldReference{UpCount: 1, Label: x},
-				}}
-				list.Elems = append(list.Elems,
-					&Comprehension{
-						Clauses: &ForClause{
-							Value: x,
-							Src:   right,
-							Dst:   &ValueClause{st},
-						},
-						Value: st,
-					},
-				)
-			}
-			if err := c.Err(); err != nil {
-				return err
-			}
-
-			n := &Vertex{}
-			n.AddConjunct(MakeRootConjunct(c.Env(0), list))
-			n.Finalize(c)
-
-			return n
+			fallthrough
+		case leftKind == ListKind && rightKind == IntKind:
+			return c.NewErrf("Multiplication of lists is superseded by list.Repeat; see https://cuelang.org/e/v0.11-list-arithmetic")
 		}
 
 	case FloatQuotientOp:
-		if leftKind&NumKind != 0 && rightKind&NumKind != 0 {
+		if leftKind&NumberKind != 0 && rightKind&NumberKind != 0 {
 			return c.Quo(c.Num(left, op), c.Num(right, op))
 		}
 

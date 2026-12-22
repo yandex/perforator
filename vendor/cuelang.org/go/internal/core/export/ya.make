@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.4.3)
+VERSION(v0.13.2)
 
 SRCS(
     adt.go
@@ -11,20 +11,9 @@ SRCS(
     expr.go
     extract.go
     label.go
+    self.go
     toposort.go
     value.go
 )
 
-GO_TEST_SRCS(toposort_test.go)
-
-GO_XTEST_SRCS(
-    # export_test.go
-    # extract_test.go
-    # value_test.go
-)
-
 END()
-
-RECURSE(
-    gotest
-)

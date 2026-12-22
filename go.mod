@@ -148,7 +148,7 @@ require (
 	connectrpc.com/connect v1.20.0
 	connectrpc.com/vanguard v0.3.0
 	contrib.go.opencensus.io/exporter/prometheus v0.4.2
-	cuelang.org/go v0.4.3
+	cuelang.org/go v0.13.2
 	firebase.google.com/go v3.13.0+incompatible
 	fyne.io/systray v1.12.2
 	git.apache.org/thrift.git v0.13.0
@@ -843,7 +843,7 @@ require (
 	github.com/prometheus/otlptranslator v1.0.0
 	github.com/prometheus/procfs v0.21.1
 	github.com/prometheus/prometheus v0.309.2-0.20260113170727-c7bc56cf6c8f
-	github.com/protocolbuffers/txtpbfmt v0.0.0-20240116145035-ef3ab179eed6
+	github.com/protocolbuffers/txtpbfmt v0.0.0-20250129171521-feedd8250727
 	github.com/proxy-wasm/proxy-wasm-go-sdk v0.0.0-20260105142703-44c7d5847745
 	github.com/pseudomuto/protoc-gen-doc v1.5.1
 	github.com/qdrant/go-client v1.15.2
@@ -1292,6 +1292,7 @@ require (
 	contrib.go.opencensus.io/exporter/stackdriver v0.13.15-0.20230702191903-2de6d2748484 // indirect
 	contrib.go.opencensus.io/integrations/ocsql v0.1.7 // indirect
 	contrib.go.opencensus.io/resource v0.1.2 // indirect
+	cuelabs.dev/go/oci/ociregistry v0.0.0-20250304105642-27e071d2c9b1 // indirect
 	cyphar.com/go-pathrs v0.2.2 // indirect
 	dario.cat/mergo v1.0.2 // indirect
 	deps.dev/api/v3 v3.0.0-20250307021655-d811e36f9cad // indirect
@@ -1773,7 +1774,7 @@ require (
 	github.com/emersion/go-textwrapper v0.0.0-20200911093747-65d896831594 // indirect
 	github.com/emicklei/go-restful v2.16.0+incompatible // indirect
 	github.com/emicklei/go-restful-swagger12 v0.0.0-20201014110547-68ccff494617 // indirect
-	github.com/emicklei/proto v1.11.0 // indirect
+	github.com/emicklei/proto v1.14.0 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.3 // indirect
 	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect

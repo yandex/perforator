@@ -2,45 +2,50 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.4.3)
+VERSION(v0.13.2)
 
 SRCS(
     adt.go
     binop.go
+    call.go
     closed.go
     closed2.go
     composite.go
     comprehension.go
+    conjunct.go
+    constraints.go
     context.go
+    cycle.go
+    debug.go
     decimal.go
     default.go
+    dev.go
     disjunct.go
+    disjunct2.go
     doc.go
     equality.go
+    errorcode_string.go
     errors.go
     eval.go
     expr.go
     feature.go
+    fields.go
     kind.go
+    log.go
     op.go
+    op_string.go
     optional.go
+    overlay.go
+    prof.go
+    runmode_string.go
+    sched.go
+    share.go
     simplify.go
-)
-
-GO_TEST_SRCS(
-    expr_test.go
-    kind_test.go
-)
-
-GO_XTEST_SRCS(
-    # closed_test.go
-    # eval_test.go
-    # feature_test.go
-    # optional_test.go
+    states.go
+    tasks.go
+    typocheck.go
+    unify.go
+    vertexstatus_string.go
 )
 
 END()
-
-RECURSE(
-    gotest
-)

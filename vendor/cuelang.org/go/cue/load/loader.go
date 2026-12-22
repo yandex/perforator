@@ -14,130 +14,46 @@
 
 package load
 
-// Files in package are to a large extent based on Go files from the following
+// Files in this package are to a large extent based on Go files from the following
 // Go packages:
 //    - cmd/go/internal/load
 //    - go/build
 
 import (
-	pathpkg "path"
 	"path/filepath"
-	"strings"
 
-	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/build"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
-	"cuelang.org/go/internal/encoding"
-	"cuelang.org/go/internal/filetypes"
-
-	// Trigger the unconditional loading of all core builtin packages if load
-	// is used. This was deemed the simplest way to avoid having to import
-	// this line explicitly, and thus breaking existing code, for the majority
-	// of cases, while not introducing an import cycle.
-	_ "cuelang.org/go/pkg"
-)
-
-// Instances returns the instances named by the command line arguments 'args'.
-// If errors occur trying to load an instance it is returned with Incomplete
-// set. Errors directly related to loading the instance are recorded in this
-// instance, but errors that occur loading dependencies are recorded in these
-// dependencies.
-func Instances(args []string, c *Config) []*build.Instance {
-	if c == nil {
-		c = &Config{}
-	}
-	newC, err := c.complete()
-	if err != nil {
-		return []*build.Instance{c.newErrInstance(token.NoPos, "", err)}
-	}
-	c = newC
-
-	l := c.loader
-
-	// TODO: require packages to be placed before files. At some point this
-	// could be relaxed.
-	i := 0
-	for ; i < len(args) && filetypes.IsPackage(args[i]); i++ {
-	}
-
-	a := []*build.Instance{}
-
-	if len(args) == 0 || i > 0 {
-		for _, m := range l.importPaths(args[:i]) {
-			if m.Err != nil {
-				inst := c.newErrInstance(token.NoPos, "", m.Err)
-				a = append(a, inst)
-				continue
-			}
-			a = append(a, m.Pkgs...)
-		}
-	}
-
-	if args = args[i:]; len(args) > 0 {
-		files, err := filetypes.ParseArgs(args)
-		if err != nil {
-			return []*build.Instance{c.newErrInstance(token.NoPos, "", err)}
-		}
-		a = append(a, l.cueFilesPackage(files))
-	}
-
-	for _, p := range a {
-		tags, err := findTags(p)
-		if err != nil {
-			p.ReportError(err)
-		}
-		l.tags = append(l.tags, tags...)
-	}
-
-	// TODO(api): have API call that returns an error which is the aggregate
-	// of all build errors. Certain errors, like these, hold across builds.
-	if err := injectTags(c.Tags, l); err != nil {
-		for _, p := range a {
-			p.ReportError(err)
-		}
-		return a
-	}
-
-	if l.replacements == nil {
-		return a
-	}
-
-	for _, p := range a {
-		for _, f := range p.Files {
-			ast.Walk(f, nil, func(n ast.Node) {
-				if ident, ok := n.(*ast.Ident); ok {
-					if v, ok := l.replacements[ident.Node]; ok {
-						ident.Node = v
-					}
-				}
-			})
-		}
-	}
-
-	return a
-}
-
-// Mode flags for loadImport and download (in get.go).
-const (
-	// resolveImport means that loadImport should do import path expansion.
-	// That is, resolveImport means that the import path came from
-	// a source file and has not been expanded yet to account for
-	// vendoring or possible module adjustment.
-	// Every import path should be loaded initially with resolveImport,
-	// and then the expanded version (for example with the /vendor/ in it)
-	// gets recorded as the canonical import path. At that point, future loads
-	// of that package must not pass resolveImport, because
-	// disallowVendor will reject direct use of paths containing /vendor/.
-	resolveImport = 1 << iota
+	"cuelang.org/go/internal/mod/modpkgload"
 )
 
 type loader struct {
-	cfg          *Config
-	stk          importStack
-	tags         []*tag // tags found in files
-	buildTags    map[string]bool
-	replacements map[ast.Node]ast.Node
+	cfg    *Config
+	tagger *tagger
+	stk    importStack
+	pkgs   *modpkgload.Packages
+
+	// dirCachedBuildFiles caches the work involved when reading a
+	// directory. It is keyed by directory name. When we descend into
+	// subdirectories to load patterns such as ./... we often end up
+	// loading parent directories many times over; this cache
+	// amortizes that work.
+	dirCachedBuildFiles map[string]cachedDirFiles
+}
+
+type cachedDirFiles struct {
+	err       errors.Error
+	filenames []string
+}
+
+func newLoader(c *Config, tg *tagger, pkgs *modpkgload.Packages) *loader {
+	return &loader{
+		cfg:                 c,
+		tagger:              tg,
+		pkgs:                pkgs,
+		dirCachedBuildFiles: make(map[string]cachedDirFiles),
+	}
 }
 
 func (l *loader) abs(filename string) string {
@@ -147,20 +63,20 @@ func (l *loader) abs(filename string) string {
 	return filepath.Join(l.cfg.Dir, filename)
 }
 
+func (l *loader) errPkgf(importPos []token.Pos, format string, args ...interface{}) *PackageError {
+	err := &PackageError{
+		ImportStack: l.stk.Copy(),
+		Message:     errors.NewMessagef(format, args...),
+	}
+	err.fillPos(l.cfg.Dir, importPos)
+	return err
+}
+
 // cueFilesPackage creates a package for building a collection of CUE files
 // (typically named on the command line).
 func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
-	pos := token.NoPos
-	cfg := l.cfg
-	cfg.filesMode = true
 	// ModInit() // TODO: support modules
-	pkg := l.cfg.Context.NewInstance(cfg.Dir, l.loadFunc())
-
-	_, err := filepath.Abs(cfg.Dir)
-	if err != nil {
-		return cfg.newErrInstance(pos, toImportPath(cfg.Dir),
-			errors.Wrapf(err, pos, "could not convert '%s' to absolute path", cfg.Dir))
-	}
+	pkg := l.cfg.Context.NewInstance(l.cfg.Dir, nil)
 
 	for _, bf := range files {
 		f := bf.Filename
@@ -168,26 +84,28 @@ func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
 			continue
 		}
 		if !filepath.IsAbs(f) {
-			f = filepath.Join(cfg.Dir, f)
+			f = filepath.Join(l.cfg.Dir, f)
 		}
-		fi, err := cfg.fileSystem.stat(f)
+		fi, err := l.cfg.fileSystem.stat(f)
 		if err != nil {
-			return cfg.newErrInstance(pos, toImportPath(f),
-				errors.Wrapf(err, pos, "could not find file"))
+			return l.cfg.newErrInstance(errors.Wrapf(err, token.NoPos, "could not find file %v", f))
 		}
 		if fi.IsDir() {
-			return cfg.newErrInstance(token.NoPos, toImportPath(f),
-				errors.Newf(pos, "file is a directory %v", f))
+			return l.cfg.newErrInstance(errors.Newf(token.NoPos, "file is a directory %v", f))
 		}
 	}
 
-	fp := newFileProcessor(cfg, pkg)
-	for _, file := range files {
-		fp.add(pos, cfg.Dir, file, allowAnonymous)
+	fp := newFileProcessor(l.cfg, pkg, l.tagger)
+	if l.cfg.Package == "*" {
+		fp.allPackages = true
+		pkg.PkgName = "_"
+	}
+	for _, bf := range files {
+		fp.add(l.cfg.Dir, bf, allowAnonymous|allowExcludedFiles)
 	}
 
 	// TODO: ModImportFromFiles(files)
-	pkg.Dir = cfg.Dir
+	pkg.Dir = l.cfg.Dir
 	rewriteFiles(pkg, pkg.Dir, true)
 	for _, err := range errors.Errors(fp.finalize(pkg)) { // ImportDir(&ctxt, dir, 0)
 		var x *NoFilesError
@@ -202,57 +120,22 @@ func (l *loader) cueFilesPackage(files []*build.File) *build.Instance {
 	// 	bp.ImportPath = ModDirImportPath(dir)
 	// }
 
-	l.addFiles(cfg.Dir, pkg)
+	pkg.User = true
+	l.addFiles(pkg)
 
-	pkg.User = true
-	l.stk.Push("user")
 	_ = pkg.Complete()
-	l.stk.Pop()
-	pkg.User = true
-	//pkg.LocalPrefix = dirToImportPath(dir)
 	pkg.DisplayPath = "command-line-arguments"
 
 	return pkg
 }
 
-func (l *loader) addFiles(dir string, p *build.Instance) {
-	for _, f := range p.BuildFiles {
-		d := encoding.NewDecoder(f, &encoding.Config{
-			Stdin:     l.cfg.stdin(),
-			ParseFile: l.cfg.ParseFile,
-		})
-		for ; !d.Done(); d.Next() {
-			_ = p.AddSyntax(d.File())
-		}
-		if err := d.Err(); err != nil {
+// addFiles populates p.Files by reading CUE syntax from p.BuildFiles.
+func (l *loader) addFiles(p *build.Instance) {
+	for _, bf := range p.BuildFiles {
+		f, err := l.cfg.fileSystem.getCUESyntax(bf)
+		if err != nil {
 			p.ReportError(errors.Promote(err, "load"))
 		}
-		d.Close()
+		_ = p.AddSyntax(f)
 	}
-}
-
-func cleanImport(path string) string {
-	orig := path
-	path = pathpkg.Clean(path)
-	if strings.HasPrefix(orig, "./") && path != ".." && !strings.HasPrefix(path, "../") {
-		path = "./" + path
-	}
-	return path
-}
-
-// An importStack is a stack of import paths, possibly with the suffix " (test)" appended.
-// The import path of a test package is the import path of the corresponding
-// non-test package with the suffix "_test" added.
-type importStack []string
-
-func (s *importStack) Push(p string) {
-	*s = append(*s, p)
-}
-
-func (s *importStack) Pop() {
-	*s = (*s)[0 : len(*s)-1]
-}
-
-func (s *importStack) Copy() []string {
-	return append([]string{}, *s...)
 }

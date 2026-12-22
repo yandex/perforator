@@ -15,18 +15,18 @@
 // Package internal exposes some cue internals to other packages.
 //
 // A better name for this package would be technicaldebt.
-package internal // import "cuelang.org/go/internal"
+package internal
 
 // TODO: refactor packages as to make this package unnecessary.
 
 import (
 	"bufio"
 	"fmt"
-	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
-	"github.com/cockroachdb/apd/v2"
+	"github.com/cockroachdb/apd/v3"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
@@ -39,15 +39,103 @@ import (
 // Right now Decimal is aliased to apd.Decimal. This may change in the future.
 type Decimal = apd.Decimal
 
+// Context wraps apd.Context for CUE's custom logic.
+//
+// Note that it avoids pointers to make it easier to make copies.
+type Context struct {
+	apd.Context
+}
+
+// WithPrecision mirrors upstream, but returning our type without a pointer.
+func (c Context) WithPrecision(p uint32) Context {
+	c.Context = *c.Context.WithPrecision(p)
+	return c
+}
+
+// apd/v2 used to call Reduce on the result of Quo and Rem,
+// so that the operations always trimmed all but one trailing zeros.
+// apd/v3 does not do that at all.
+// For now, get the old behavior back by calling Reduce ourselves.
+// Note that v3's Reduce also removes all trailing zeros,
+// whereas v2's Reduce would leave ".0" behind.
+// Get that detail back as well, to consistently show floats with decimal points.
+//
+// TODO: Rather than reducing all trailing zeros,
+// we should keep a number of zeros that makes sense given the operation.
+
+func reduceKeepingFloats(d *apd.Decimal) {
+	oldExponent := d.Exponent
+	d.Reduce(d)
+	// If the decimal had decimal places, like "3.000" and "5.000E+5",
+	// Reduce gives us "3" and "5E+5", but we want "3.0" and "5.0E+5".
+	if oldExponent < 0 && d.Exponent >= 0 {
+		d.Exponent--
+		// TODO: we can likely make the NewBigInt(10) a static global to reduce allocs
+		d.Coeff.Mul(&d.Coeff, apd.NewBigInt(10))
+	}
+}
+
+func (c Context) Quo(d, x, y *apd.Decimal) (apd.Condition, error) {
+	res, err := c.Context.Quo(d, x, y)
+	reduceKeepingFloats(d)
+	return res, err
+}
+
+func (c Context) Sqrt(d, x *apd.Decimal) (apd.Condition, error) {
+	res, err := c.Context.Sqrt(d, x)
+	reduceKeepingFloats(d)
+	return res, err
+}
+
 // ErrIncomplete can be used by builtins to signal the evaluation was
 // incomplete.
 var ErrIncomplete = errors.New("incomplete value")
 
-// MakeInstance makes a new instance from a value.
-var MakeInstance func(value interface{}) (instance interface{})
+// BaseContext is used as CUE's default context for arbitrary-precision decimals.
+var BaseContext = Context{*apd.BaseContext.WithPrecision(34)}
 
-// BaseContext is used as CUEs default context for arbitrary-precision decimals
-var BaseContext = apd.BaseContext.WithPrecision(24)
+// APIVersionSupported is the back version until which deprecated features
+// are still supported.
+var APIVersionSupported = Version(MinorSupported, PatchSupported)
+
+const (
+	MinorCurrent   = 5
+	MinorSupported = 4
+	PatchSupported = 0
+)
+
+func Version(minor, patch int) int {
+	return -1000 + 100*minor + patch
+}
+
+// EvaluatorVersion is declared here so it can be used everywhere without import cycles,
+// but the canonical documentation lives at [cuelang.org/go/cue/cuecontext.EvalVersion].
+//
+// TODO(mvdan): rename to EvalVersion for consistency with cuecontext.
+type EvaluatorVersion int
+
+const (
+	// EvalVersionUnset is the zero value, which signals that no evaluator version is provided.
+	EvalVersionUnset EvaluatorVersion = 0
+
+	// DefaultVersion is a special value as it selects a version depending on the current
+	// value of CUE_EXPERIMENT. It exists separately to [EvalVersionUnset], even though both
+	// implement the same version selection logic, so that we can distinguish between
+	// a user explicitly asking for the default version versus an entirely unset version.
+	DefaultVersion EvaluatorVersion = -1 // TODO(mvdan): rename to EvalDefault for consistency with cuecontext
+
+	// The values below are documented under [cuelang.org/go/cue/cuecontext.EvalVersion].
+	// We should never change or delete the values below, as they describe all known past versions
+	// which is useful for understanding old debug output.
+
+	EvalV2 EvaluatorVersion = 2
+	EvalV3 EvaluatorVersion = 3
+
+	// The current default, stable, and experimental versions.
+
+	StableVersion = EvalV3 // TODO(mvdan): rename to EvalStable for consistency with cuecontext
+	DevVersion    = EvalV3 // TODO(mvdan): rename to EvalExperiment for consistency with cuecontext
+)
 
 // ListEllipsis reports the list type and remaining elements of a list. If we
 // ever relax the usage of ellipsis, this function will likely change. Using
@@ -64,49 +152,31 @@ func ListEllipsis(n *ast.ListLit) (elts []ast.Expr, e *ast.Ellipsis) {
 	return elts, e
 }
 
-type PkgInfo struct {
-	Package *ast.Package
-	Index   int // position in File.Decls
-	Name    string
-}
-
-// IsAnonymous reports whether the package is anonymous.
-func (p *PkgInfo) IsAnonymous() bool {
-	return p.Name == "" || p.Name == "_"
-}
-
-func GetPackageInfo(f *ast.File) PkgInfo {
-	for i, d := range f.Decls {
-		switch x := d.(type) {
+// Package finds the package declaration from the preamble of a file.
+func Package(f *ast.File) *ast.Package {
+	for _, d := range f.Decls {
+		switch d := d.(type) {
 		case *ast.CommentGroup:
 		case *ast.Attribute:
 		case *ast.Package:
-			if x.Name == nil {
-				break
+			if d.Name == nil { // malformed package declaration
+				return nil
 			}
-			return PkgInfo{x, i, x.Name.Name}
+			return d
+		default:
+			return nil
 		}
 	}
-	return PkgInfo{}
-}
-
-// Deprecated: use GetPackageInfo
-func PackageInfo(f *ast.File) (p *ast.Package, name string, tok token.Pos) {
-	x := GetPackageInfo(f)
-	if p := x.Package; p != nil {
-		return p, x.Name, p.Name.Pos()
-	}
-	return nil, "", f.Pos()
+	return nil
 }
 
 func SetPackage(f *ast.File, name string, overwrite bool) {
-	p, str, _ := PackageInfo(f)
-	if p != nil {
-		if !overwrite || str == name {
+	if pkg := Package(f); pkg != nil {
+		if !overwrite || pkg.Name.Name == name {
 			return
 		}
 		ident := ast.NewIdent(name)
-		astutil.CopyMeta(ident, p.Name)
+		astutil.CopyMeta(ident, pkg.Name)
 		return
 	}
 
@@ -166,35 +236,61 @@ func NewComment(isDoc bool, s string) *ast.CommentGroup {
 	return cg
 }
 
-func FileComment(f *ast.File) *ast.CommentGroup {
-	pkg, _, _ := PackageInfo(f)
-	var cgs []*ast.CommentGroup
-	if pkg != nil {
-		cgs = pkg.Comments()
-	} else if cgs = f.Comments(); len(cgs) > 0 {
-		// Use file comment.
-	} else {
-		// Use first comment before any declaration.
-		for _, d := range f.Decls {
-			if cg, ok := d.(*ast.CommentGroup); ok {
-				return cg
-			}
-			if cgs = ast.Comments(d); cgs != nil {
-				break
-			}
-			// TODO: what to do here?
-			if _, ok := d.(*ast.Attribute); !ok {
-				break
-			}
+func FileComments(f *ast.File) (docs, rest []*ast.CommentGroup) {
+	hasPkg := false
+	if pkg := Package(f); pkg != nil {
+		hasPkg = true
+		docs = pkg.Comments()
+	}
+
+	for _, c := range f.Comments() {
+		if c.Doc {
+			docs = append(docs, c)
+		} else {
+			rest = append(rest, c)
 		}
 	}
-	var cg *ast.CommentGroup
-	for _, c := range cgs {
-		if c.Position == 0 {
-			cg = c
+
+	if !hasPkg && len(docs) == 0 && len(rest) > 0 {
+		// use the first file comment group as as doc comment.
+		docs, rest = rest[:1], rest[1:]
+		docs[0].Doc = true
+	}
+
+	return
+}
+
+// MergeDocs merges multiple doc comments into one single doc comment.
+func MergeDocs(comments []*ast.CommentGroup) []*ast.CommentGroup {
+	if len(comments) <= 1 || !hasDocComment(comments) {
+		return comments
+	}
+
+	comments1 := make([]*ast.CommentGroup, 0, len(comments))
+	comments1 = append(comments1, nil)
+	var docComment *ast.CommentGroup
+	for _, c := range comments {
+		switch {
+		case !c.Doc:
+			comments1 = append(comments1, c)
+		case docComment == nil:
+			docComment = c
+		default:
+			docComment.List = append(slices.Clip(docComment.List), &ast.Comment{Text: "//"})
+			docComment.List = append(docComment.List, c.List...)
 		}
 	}
-	return cg
+	comments1[0] = docComment
+	return comments1
+}
+
+func hasDocComment(comments []*ast.CommentGroup) bool {
+	for _, c := range comments {
+		if c.Doc {
+			return true
+		}
+	}
+	return false
 }
 
 func NewAttr(name, str string) *ast.Attribute {
@@ -202,9 +298,8 @@ func NewAttr(name, str string) *ast.Attribute {
 	buf.WriteByte('@')
 	buf.WriteString(name)
 	buf.WriteByte('(')
-	fmt.Fprintf(buf, str)
+	buf.WriteString(str)
 	buf.WriteByte(')')
-
 	return &ast.Attribute{Text: buf.String()}
 }
 
@@ -248,46 +343,23 @@ func ToExpr(n ast.Node) ast.Expr {
 //
 // Adjusts the spacing of x when needed.
 func ToFile(n ast.Node) *ast.File {
-	switch x := n.(type) {
-	case nil:
+	if n == nil {
 		return nil
+	}
+	switch n := n.(type) {
 	case *ast.StructLit:
-		return &ast.File{Decls: x.Elts}
+		f := &ast.File{Decls: n.Elts}
+		// Ensure that the comments attached to the struct literal are not lost.
+		ast.SetComments(f, ast.Comments(n))
+		return f
 	case ast.Expr:
-		ast.SetRelPos(x, token.NoSpace)
-		return &ast.File{Decls: []ast.Decl{&ast.EmbedDecl{Expr: x}}}
+		ast.SetRelPos(n, token.NoSpace)
+		return &ast.File{Decls: []ast.Decl{&ast.EmbedDecl{Expr: n}}}
 	case *ast.File:
-		return x
+		return n
 	default:
-		panic(fmt.Sprintf("Unsupported node type %T", x))
+		panic(fmt.Sprintf("Unsupported node type %T", n))
 	}
-}
-
-// ToStruct gets the non-preamble declarations of a file and puts them in a
-// struct.
-func ToStruct(f *ast.File) *ast.StructLit {
-	start := 0
-	for i, d := range f.Decls {
-		switch d.(type) {
-		case *ast.Package, *ast.ImportDecl:
-			start = i + 1
-		case *ast.Attribute, *ast.CommentGroup:
-		default:
-			break
-		}
-	}
-	s := ast.NewStruct()
-	s.Elts = f.Decls[start:]
-	return s
-}
-
-func IsBulkField(d ast.Decl) bool {
-	if f, ok := d.(*ast.Field); ok {
-		if _, ok := f.Label.(*ast.ListLit); ok {
-			return true
-		}
-	}
-	return false
 }
 
 func IsDef(s string) bool {
@@ -315,9 +387,6 @@ func IsDefinition(label ast.Label) bool {
 }
 
 func IsRegularField(f *ast.Field) bool {
-	if f.Token == token.ISA {
-		return false
-	}
 	var ident *ast.Ident
 	switch x := f.Label.(type) {
 	case *ast.Alias:
@@ -332,6 +401,30 @@ func IsRegularField(f *ast.Field) bool {
 		return false
 	}
 	return true
+}
+
+// ConstraintToken reports which constraint token (? or !) is associated
+// with a field (if any), taking into account compatibility of deprecated
+// fields.
+func ConstraintToken(f *ast.Field) (t token.Token, ok bool) {
+	if f.Constraint != token.ILLEGAL {
+		return f.Constraint, true
+	}
+	if f.Optional != token.NoPos {
+		return token.OPTION, true
+	}
+	return f.Constraint, false
+}
+
+// SetConstraints sets both the main and deprecated fields of f according to the
+// given constraint token.
+func SetConstraint(f *ast.Field, t token.Token) {
+	f.Constraint = t
+	if t == token.ILLEGAL {
+		f.Optional = token.NoPos
+	} else {
+		f.Optional = token.Blank.Pos()
+	}
 }
 
 func EmbedStruct(s *ast.StructLit) *ast.EmbedDecl {
@@ -380,43 +473,7 @@ func IsEllipsis(x ast.Decl) bool {
 
 // GenPath reports the directory in which to store generated files.
 func GenPath(root string) string {
-	info, err := os.Stat(filepath.Join(root, "cue.mod"))
-	if os.IsNotExist(err) || !info.IsDir() {
-		// Try legacy pkgDir mode
-		pkgDir := filepath.Join(root, "pkg")
-		if err == nil && !info.IsDir() {
-			return pkgDir
-		}
-		if info, err := os.Stat(pkgDir); err == nil && info.IsDir() {
-			return pkgDir
-		}
-	}
 	return filepath.Join(root, "cue.mod", "gen")
 }
 
 var ErrInexact = errors.New("inexact subsumption")
-
-func DecorateError(info error, err errors.Error) errors.Error {
-	return &decorated{cueError: err, info: info}
-}
-
-type cueError = errors.Error
-
-type decorated struct {
-	cueError
-
-	info error
-}
-
-func (e *decorated) Is(err error) bool {
-	return errors.Is(e.info, err) || errors.Is(e.cueError, err)
-}
-
-// MaxDepth indicates the maximum evaluation depth. This is there to break
-// cycles in the absence of cycle detection.
-//
-// It is registered in a central place to make it easy to find all spots where
-// cycles are broken in this brute-force manner.
-//
-// TODO(eval): have cycle detection.
-const MaxDepth = 20

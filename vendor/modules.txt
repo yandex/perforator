@@ -1363,11 +1363,23 @@ contrib.go.opencensus.io/exporter/stackdriver/propagation
 ## explicit
 # contrib.go.opencensus.io/resource v0.1.2
 ## explicit
-# cuelang.org/go v0.4.3
-## explicit; go 1.17
+# cuelabs.dev/go/oci/ociregistry v0.0.0-20250304105642-27e071d2c9b1
+## explicit; go 1.23
+cuelabs.dev/go/oci/ociregistry
+cuelabs.dev/go/oci/ociregistry/internal/ocirequest
+cuelabs.dev/go/oci/ociregistry/ociauth
+cuelabs.dev/go/oci/ociregistry/ociclient
+cuelabs.dev/go/oci/ociregistry/ocifilter
+cuelabs.dev/go/oci/ociregistry/ocimem
+cuelabs.dev/go/oci/ociregistry/ociref
+cuelabs.dev/go/oci/ociregistry/ociserver
+# cuelang.org/go v0.13.2
+## explicit; go 1.23.0
+cuelang.org/go
 cuelang.org/go/cmd/cue
 cuelang.org/go/cmd/cue/cmd
-cuelang.org/go/cmd/cue/cmd/interfaces
+cuelang.org/go/cmd/cue/cmd/integration/base
+cuelang.org/go/cmd/cue/cmd/integration/workspace
 cuelang.org/go/cue
 cuelang.org/go/cue/ast
 cuelang.org/go/cue/ast/astutil
@@ -1375,14 +1387,15 @@ cuelang.org/go/cue/build
 cuelang.org/go/cue/cuecontext
 cuelang.org/go/cue/errors
 cuelang.org/go/cue/format
+cuelang.org/go/cue/interpreter/embed
+cuelang.org/go/cue/interpreter/wasm
 cuelang.org/go/cue/literal
 cuelang.org/go/cue/load
 cuelang.org/go/cue/parser
 cuelang.org/go/cue/scanner
+cuelang.org/go/cue/stats
 cuelang.org/go/cue/token
 cuelang.org/go/cuego
-cuelang.org/go/doc/tutorial/basics
-cuelang.org/go/doc/tutorial/kubernetes
 cuelang.org/go/encoding
 cuelang.org/go/encoding/gocode
 cuelang.org/go/encoding/gocode/gocodec
@@ -1390,19 +1403,22 @@ cuelang.org/go/encoding/gocode/testdata/pkg1
 cuelang.org/go/encoding/gocode/testdata/pkg2
 cuelang.org/go/encoding/json
 cuelang.org/go/encoding/jsonschema
+cuelang.org/go/encoding/jsonschema/internal/externaltest
 cuelang.org/go/encoding/openapi
 cuelang.org/go/encoding/protobuf
 cuelang.org/go/encoding/protobuf/jsonpb
 cuelang.org/go/encoding/protobuf/pbinternal
 cuelang.org/go/encoding/protobuf/textproto
+cuelang.org/go/encoding/toml
+cuelang.org/go/encoding/xml/koala
 cuelang.org/go/encoding/yaml
 cuelang.org/go/internal
 cuelang.org/go/internal/astinternal
+cuelang.org/go/internal/buildattr
 cuelang.org/go/internal/ci
-cuelang.org/go/internal/ci/updatetxtar
+cuelang.org/go/internal/ci/checks
 cuelang.org/go/internal/cli
-cuelang.org/go/internal/cmd/embedpkg
-cuelang.org/go/internal/cmd/qgo
+cuelang.org/go/internal/cmd/cue-ast
 cuelang.org/go/internal/copy
 cuelang.org/go/internal/core/adt
 cuelang.org/go/internal/core/compile
@@ -1411,23 +1427,135 @@ cuelang.org/go/internal/core/debug
 cuelang.org/go/internal/core/dep
 cuelang.org/go/internal/core/eval
 cuelang.org/go/internal/core/export
+cuelang.org/go/internal/core/path
 cuelang.org/go/internal/core/runtime
 cuelang.org/go/internal/core/subsume
+cuelang.org/go/internal/core/toposort
 cuelang.org/go/internal/core/validate
 cuelang.org/go/internal/core/walk
+cuelang.org/go/internal/cueconfig
+cuelang.org/go/internal/cuedebug
+cuelang.org/go/internal/cueexperiment
+cuelang.org/go/internal/cueimports
+cuelang.org/go/internal/cuetdtest
 cuelang.org/go/internal/cuetest
 cuelang.org/go/internal/cuetxtar
+cuelang.org/go/internal/cueversion
 cuelang.org/go/internal/diff
 cuelang.org/go/internal/encoding
+cuelang.org/go/internal/encoding/gotypes
 cuelang.org/go/internal/encoding/json
 cuelang.org/go/internal/encoding/yaml
+cuelang.org/go/internal/envflag
 cuelang.org/go/internal/filetypes
+cuelang.org/go/internal/filetypes/internal
+cuelang.org/go/internal/filetypes/internal/genfunc
+cuelang.org/go/internal/filetypes/internal/genstruct
+cuelang.org/go/internal/filetypes/internal/opt
+cuelang.org/go/internal/golangorgx/gopls/cache
+cuelang.org/go/internal/golangorgx/gopls/cache/metadata
+cuelang.org/go/internal/golangorgx/gopls/cache/methodsets
+cuelang.org/go/internal/golangorgx/gopls/cache/parsego
+cuelang.org/go/internal/golangorgx/gopls/cache/typerefs
+cuelang.org/go/internal/golangorgx/gopls/cache/xrefs
+cuelang.org/go/internal/golangorgx/gopls/cmd
+cuelang.org/go/internal/golangorgx/gopls/cuelang
+cuelang.org/go/internal/golangorgx/gopls/debug
+cuelang.org/go/internal/golangorgx/gopls/debug/log
+cuelang.org/go/internal/golangorgx/gopls/file
+cuelang.org/go/internal/golangorgx/gopls/filecache
+cuelang.org/go/internal/golangorgx/gopls/hooks
+cuelang.org/go/internal/golangorgx/gopls/lsprpc
+cuelang.org/go/internal/golangorgx/gopls/progress
+cuelang.org/go/internal/golangorgx/gopls/protocol
+cuelang.org/go/internal/golangorgx/gopls/protocol/command
+cuelang.org/go/internal/golangorgx/gopls/protocol/semtok
+cuelang.org/go/internal/golangorgx/gopls/server
+cuelang.org/go/internal/golangorgx/gopls/settings
+cuelang.org/go/internal/golangorgx/gopls/telemetry
+cuelang.org/go/internal/golangorgx/gopls/test/integration
+cuelang.org/go/internal/golangorgx/gopls/test/integration/fake
+cuelang.org/go/internal/golangorgx/gopls/test/integration/fake/glob
+cuelang.org/go/internal/golangorgx/gopls/util/astutil
+cuelang.org/go/internal/golangorgx/gopls/util/browser
+cuelang.org/go/internal/golangorgx/gopls/util/bug
+cuelang.org/go/internal/golangorgx/gopls/util/constraints
+cuelang.org/go/internal/golangorgx/gopls/util/frob
+cuelang.org/go/internal/golangorgx/gopls/util/immutable
+cuelang.org/go/internal/golangorgx/gopls/util/lru
+cuelang.org/go/internal/golangorgx/gopls/util/maps
+cuelang.org/go/internal/golangorgx/gopls/util/pathutil
+cuelang.org/go/internal/golangorgx/gopls/util/persistent
+cuelang.org/go/internal/golangorgx/gopls/util/safetoken
+cuelang.org/go/internal/golangorgx/gopls/util/typesutil
+cuelang.org/go/internal/golangorgx/gopls/version
+cuelang.org/go/internal/golangorgx/telemetry
+cuelang.org/go/internal/golangorgx/telemetry/counter
+cuelang.org/go/internal/golangorgx/telemetry/crashmonitor
+cuelang.org/go/internal/golangorgx/telemetry/internal/config
+cuelang.org/go/internal/golangorgx/telemetry/internal/configstore
+cuelang.org/go/internal/golangorgx/telemetry/internal/counter
+cuelang.org/go/internal/golangorgx/telemetry/internal/mmap
+cuelang.org/go/internal/golangorgx/telemetry/internal/telemetry
+cuelang.org/go/internal/golangorgx/telemetry/internal/upload
+cuelang.org/go/internal/golangorgx/telemetry/upload
+cuelang.org/go/internal/golangorgx/tools/analysisinternal
+cuelang.org/go/internal/golangorgx/tools/astutil
+cuelang.org/go/internal/golangorgx/tools/diff
+cuelang.org/go/internal/golangorgx/tools/diff/lcs
+cuelang.org/go/internal/golangorgx/tools/event
+cuelang.org/go/internal/golangorgx/tools/event/core
+cuelang.org/go/internal/golangorgx/tools/event/export
+cuelang.org/go/internal/golangorgx/tools/event/export/metric
+cuelang.org/go/internal/golangorgx/tools/event/export/ocagent
+cuelang.org/go/internal/golangorgx/tools/event/export/ocagent/wire
+cuelang.org/go/internal/golangorgx/tools/event/export/prometheus
+cuelang.org/go/internal/golangorgx/tools/event/keys
+cuelang.org/go/internal/golangorgx/tools/event/label
+cuelang.org/go/internal/golangorgx/tools/event/tag
+cuelang.org/go/internal/golangorgx/tools/facts
+cuelang.org/go/internal/golangorgx/tools/fakenet
+cuelang.org/go/internal/golangorgx/tools/fuzzy
+cuelang.org/go/internal/golangorgx/tools/gcimporter
+cuelang.org/go/internal/golangorgx/tools/gocommand
+cuelang.org/go/internal/golangorgx/tools/gopathwalk
+cuelang.org/go/internal/golangorgx/tools/imports
+cuelang.org/go/internal/golangorgx/tools/jsonrpc2
+cuelang.org/go/internal/golangorgx/tools/jsonrpc2/servertest
+cuelang.org/go/internal/golangorgx/tools/jsonrpc2_v2
+cuelang.org/go/internal/golangorgx/tools/memoize
+cuelang.org/go/internal/golangorgx/tools/packagesinternal
+cuelang.org/go/internal/golangorgx/tools/proxydir
+cuelang.org/go/internal/golangorgx/tools/robustio
+cuelang.org/go/internal/golangorgx/tools/testenv
+cuelang.org/go/internal/golangorgx/tools/tool
+cuelang.org/go/internal/golangorgx/tools/typeparams
+cuelang.org/go/internal/golangorgx/tools/typesinternal
+cuelang.org/go/internal/golangorgx/tools/versions
+cuelang.org/go/internal/golangorgx/tools/xcontext
+cuelang.org/go/internal/httplog
+cuelang.org/go/internal/mod/modimports
+cuelang.org/go/internal/mod/modload
+cuelang.org/go/internal/mod/modpkgload
+cuelang.org/go/internal/mod/modrequirements
+cuelang.org/go/internal/mod/modresolve
+cuelang.org/go/internal/mod/mvs
+cuelang.org/go/internal/mod/semver
+cuelang.org/go/internal/par
+cuelang.org/go/internal/pkg
 cuelang.org/go/internal/source
-cuelang.org/go/internal/str
 cuelang.org/go/internal/task
-cuelang.org/go/internal/third_party/yaml
+cuelang.org/go/internal/tdtest
 cuelang.org/go/internal/types
 cuelang.org/go/internal/value
+cuelang.org/go/internal/vcs
+cuelang.org/go/mod/modcache
+cuelang.org/go/mod/modconfig
+cuelang.org/go/mod/modfile
+cuelang.org/go/mod/modregistry
+cuelang.org/go/mod/modregistrytest
+cuelang.org/go/mod/module
+cuelang.org/go/mod/modzip
 cuelang.org/go/pkg
 cuelang.org/go/pkg/crypto/ed25519
 cuelang.org/go/pkg/crypto/hmac
@@ -1439,8 +1567,8 @@ cuelang.org/go/pkg/encoding/base64
 cuelang.org/go/pkg/encoding/csv
 cuelang.org/go/pkg/encoding/hex
 cuelang.org/go/pkg/encoding/json
+cuelang.org/go/pkg/encoding/toml
 cuelang.org/go/pkg/encoding/yaml
-cuelang.org/go/pkg/gen
 cuelang.org/go/pkg/html
 cuelang.org/go/pkg/internal
 cuelang.org/go/pkg/internal/builtintest
@@ -6611,7 +6739,6 @@ github.com/cncf/xds/go/xds/type/v3
 github.com/cockroachdb/apd
 # github.com/cockroachdb/apd/v2 v2.0.2
 ## explicit
-github.com/cockroachdb/apd/v2
 # github.com/cockroachdb/apd/v3 v3.2.1
 ## explicit; go 1.17
 github.com/cockroachdb/apd/v3
@@ -8064,7 +8191,7 @@ github.com/emiago/sipgo/sip
 ## explicit; go 1.13
 github.com/emicklei/go-restful/v3
 github.com/emicklei/go-restful/v3/log
-# github.com/emicklei/proto v1.11.0
+# github.com/emicklei/proto v1.14.0
 ## explicit; go 1.12
 github.com/emicklei/proto
 # github.com/emirpasic/gods v1.18.1
@@ -14112,7 +14239,6 @@ github.com/mostynb/zstdpool-syncpool
 ## explicit; go 1.15
 # github.com/mpvl/unique v0.0.0-20150818121801-cbe035fff7de
 ## explicit
-github.com/mpvl/unique
 # github.com/mrknow-all/go-oae v0.0.0-20221221002406-36600e4f6b43
 ## explicit; go 1.17
 github.com/mrknow-all/go-oae
@@ -16193,8 +16319,9 @@ github.com/prometheus/statsd_exporter/pkg/mapper
 github.com/prometheus/statsd_exporter/pkg/mapper/fsm
 # github.com/prometheus/tsdb v0.10.0
 ## explicit
-# github.com/protocolbuffers/txtpbfmt v0.0.0-20240116145035-ef3ab179eed6
+# github.com/protocolbuffers/txtpbfmt v0.0.0-20250129171521-feedd8250727
 ## explicit; go 1.18
+github.com/protocolbuffers/txtpbfmt
 github.com/protocolbuffers/txtpbfmt/ast
 github.com/protocolbuffers/txtpbfmt/cmd/txtpbfmt
 github.com/protocolbuffers/txtpbfmt/parser

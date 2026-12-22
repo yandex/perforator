@@ -1,0 +1,4 @@
+RECURSE(
+    embed
+    wasm
+)

@@ -21,6 +21,7 @@ import (
 	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/cue/token"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/source"
 )
 
@@ -44,6 +45,15 @@ var (
 	ParseComments Option = parseComments
 	parseComments        = func(p *parser) {
 		p.mode |= parseCommentsMode
+	}
+
+	// ParseFuncs causes function declarations to be parsed.
+	//
+	// This is an experimental function and the API is likely to
+	// change or dissapear.
+	ParseFuncs Option = parseFuncs
+	parseFuncs        = func(p *parser) {
+		p.mode |= parseFuncsMode
 	}
 
 	// Trace causes parsing to print a trace of parsed productions.
@@ -83,10 +93,6 @@ func FromVersion(version int) Option {
 	return func(p *parser) { p.version = version }
 }
 
-func version0(minor, patch int) int {
-	return -1000 + 100*minor + patch
-}
-
 // DeprecationError is a sentinel error to indicate that an error is
 // related to an unsupported old CUE syntax.
 type DeprecationError struct {
@@ -97,15 +103,25 @@ func (e *DeprecationError) Error() string {
 	return "try running `cue fix` (possibly with an earlier version, like v0.2.2) to upgrade"
 }
 
-// Latest specifies the latest version of the parser, effectively setting
-// the strictest implementation.
-const Latest = latest
+const (
+	// Latest specifies the latest version of the parser, effectively setting
+	// the strictest implementation.
+	Latest = latest
 
-const latest = -600
+	latest = -1000 + (100 * internal.MinorCurrent) + 0
+
+	// FullBackwardCompatibility enables all deprecated features that are
+	// currently still supported by the parser.
+	FullBackwardCompatibility = fullCompatibility
+
+	fullCompatibility = -1000
+)
 
 // FileOffset specifies the File position info to use.
+//
+// Deprecated: this has no effect.
 func FileOffset(pos int) Option {
-	return func(p *parser) { p.offset = pos }
+	return func(p *parser) {}
 }
 
 // A mode value is a set of flags (or 0).
@@ -117,6 +133,7 @@ const (
 	packageClauseOnlyMode mode = 1 << iota // stop parsing after package clause
 	importsOnlyMode                        // stop parsing after import declarations
 	parseCommentsMode                      // parse comments and add them to AST
+	parseFuncsMode                         // parse function declarations (experimental)
 	partialMode
 	traceMode             // print a trace of parsed productions
 	declarationErrorsMode // report declaration errors
@@ -144,7 +161,7 @@ const (
 func ParseFile(filename string, src interface{}, mode ...Option) (f *ast.File, err error) {
 
 	// get source
-	text, err := source.Read(filename, src)
+	text, err := source.ReadAll(filename, src)
 	if err != nil {
 		return nil, err
 	}
@@ -157,9 +174,8 @@ func ParseFile(filename string, src interface{}, mode ...Option) (f *ast.File, e
 
 		// set result values
 		if f == nil {
-			// source is not a valid Go source file - satisfy
-			// ParseFile API and return a valid (but) empty
-			// *File
+			// source is not a valid CUE source file - satisfy
+			// ParseFile API and return a valid (but) empty *File
 			f = &ast.File{
 				// Scope: NewScope(nil),
 			}
@@ -186,7 +202,7 @@ func ParseFile(filename string, src interface{}, mode ...Option) (f *ast.File, e
 // be nil.
 func ParseExpr(filename string, src interface{}, mode ...Option) (ast.Expr, error) {
 	// get source
-	text, err := source.Read(filename, src)
+	text, err := source.ReadAll(filename, src)
 	if err != nil {
 		return nil, err
 	}

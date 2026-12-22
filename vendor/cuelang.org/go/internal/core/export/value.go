@@ -16,12 +16,14 @@ package export
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"cuelang.org/go/cue/ast"
 	"cuelang.org/go/cue/ast/astutil"
 	"cuelang.org/go/cue/literal"
 	"cuelang.org/go/cue/token"
+	"cuelang.org/go/internal"
 	"cuelang.org/go/internal/core/adt"
 )
 
@@ -47,16 +49,17 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 		attrs = ExtractDeclAttrs(n)
 	}
 
-	s, saved := e.pushFrame(n.Conjuncts)
+	s, saved := e.pushFrame(n, n.Conjuncts)
 	e.top().upCount++
 	defer func() {
 		e.top().upCount--
 		e.popFrame(saved)
 	}()
 
-	for _, c := range n.Conjuncts {
-		e.markLets(c.Expr().Source())
-	}
+	n.VisitLeafConjuncts(func(c adt.Conjunct) bool {
+		e.markLets(c.Expr().Source(), s)
+		return true
+	})
 
 	switch x := n.BaseValue.(type) {
 	case nil:
@@ -73,6 +76,9 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 
 	case *adt.Bottom:
 		switch {
+		case n.ArcType == adt.ArcOptional:
+			// Optional fields may always be the original value.
+
 		case e.cfg.ShowErrors && x.ChildError:
 			// TODO(perf): use precompiled arc statistics
 			if len(n.Arcs) > 0 && n.Arcs[0].Label.IsInt() && !e.showArcs(n) && attrs == nil {
@@ -81,7 +87,7 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 				result = e.structComposite(n, attrs)
 			}
 
-		case !x.IsIncomplete() || len(n.Conjuncts) == 0 || e.cfg.Final:
+		case !x.IsIncomplete() || !n.HasConjuncts() || e.cfg.Final:
 			result = e.bottom(x)
 		}
 
@@ -97,11 +103,23 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 	}
 	if result == nil {
 		// fall back to expression mode
-		a := []ast.Expr{}
-		for _, c := range n.Conjuncts {
-			a = append(a, e.expr(c.Elem()))
+		a := []adt.Conjunct{}
+		n.VisitLeafConjuncts(func(c adt.Conjunct) bool {
+			a = append(a, c)
+			return true
+		})
+		// Use stable sort to ensure that tie breaks (for instance if elements
+		// are not associated with a position) are deterministic.
+		slices.SortStableFunc(a, cmpConjuncts)
+
+		exprs := make([]ast.Expr, 0, len(a))
+		for _, c := range a {
+			if x := e.expr(c.Env, c.Elem()); x != dummyTop {
+				exprs = append(exprs, x)
+			}
 		}
-		result = ast.NewBinExpr(token.AND, a...)
+
+		result = ast.NewBinExpr(token.AND, exprs...)
 	}
 
 	if len(s.Elts) > 0 {
@@ -110,26 +128,10 @@ func (e *exporter) vertex(n *adt.Vertex) (result ast.Expr) {
 	if result != s && len(s.Elts) > 0 {
 		// There are used let expressions within a non-struct.
 		// For now we just fall back to the original expressions.
-		result = e.adt(n, n.Conjuncts)
+		result = e.adt(nil, n)
 	}
 
 	return result
-}
-
-// TODO: do something more principled. Best would be to have a similar
-// mechanism in ast.Ident as others do.
-func stripRefs(x ast.Expr) ast.Expr {
-	ast.Walk(x, nil, func(n ast.Node) {
-		switch x := n.(type) {
-		case *ast.Ident:
-			switch x.Node.(type) {
-			case *ast.ImportSpec:
-			default:
-				x.Node = nil
-			}
-		}
-	})
-	return x
 }
 
 func (e *exporter) value(n adt.Value, a ...adt.Conjunct) (result ast.Expr) {
@@ -185,7 +187,7 @@ func (e *exporter) value(n adt.Value, a ...adt.Conjunct) (result ast.Expr) {
 			return ast.NewIdent("_")
 		case 1:
 			if e.cfg.Simplify {
-				return e.expr(x.Values[0])
+				return e.expr(nil, x.Values[0])
 			}
 			return e.bareValue(x.Values[0])
 		}
@@ -203,18 +205,21 @@ func (e *exporter) value(n adt.Value, a ...adt.Conjunct) (result ast.Expr) {
 			a = x.Values
 		}
 
+		slices.SortStableFunc(a, cmpLeafNodes)
+
 		for _, x := range a {
 			result = wrapBin(result, e.bareValue(x), adt.AndOp)
 		}
 
 	case *adt.Disjunction:
 		a := []ast.Expr{}
+
 		for i, v := range x.Values {
 			var expr ast.Expr
 			if e.cfg.Simplify {
 				expr = e.bareValue(v)
 			} else {
-				expr = e.expr(v)
+				expr = e.expr(nil, v)
 			}
 			if i < x.NumDefaults {
 				expr = &ast.UnaryExpr{Op: token.MUL, X: expr}
@@ -254,13 +259,15 @@ func (e *exporter) bool(n *adt.Bool) (b *ast.BasicLit) {
 	return ast.NewBool(n.B)
 }
 
-func extractBasic(a []adt.Conjunct) *ast.BasicLit {
-	for _, v := range a {
-		if b, ok := v.Source().(*ast.BasicLit); ok {
-			return &ast.BasicLit{Kind: b.Kind, Value: b.Value}
+func extractBasic(a []adt.Conjunct) (lit *ast.BasicLit) {
+	adt.VisitConjuncts(a, func(c adt.Conjunct) bool {
+		if b, ok := c.Source().(*ast.BasicLit); ok {
+			lit = &ast.BasicLit{Kind: b.Kind, Value: b.Value}
+			return false
 		}
-	}
-	return nil
+		return true
+	})
+	return lit
 }
 
 func (e *exporter) num(n *adt.Num, orig []adt.Conjunct) *ast.BasicLit {
@@ -339,8 +346,10 @@ func (e *exporter) listComposite(v *adt.Vertex) ast.Expr {
 		}
 		elem := e.vertex(a)
 
-		docs := ExtractDoc(a)
-		ast.SetComments(elem, docs)
+		if e.cfg.ShowDocs {
+			docs := ExtractDoc(a)
+			ast.SetComments(elem, docs)
+		}
 
 		l.Elts = append(l.Elts, elem)
 	}
@@ -439,29 +448,21 @@ func (e *exporter) structComposite(v *adt.Vertex, attrs []*ast.Attribute) ast.Ex
 			e.inDefinition++
 		}
 
-		arc := v.Lookup(label)
-		switch {
-		case arc == nil:
-			if !p.ShowOptional {
-				continue
-			}
-			f.Optional = token.NoSpace.Pos()
-
-			arc = &adt.Vertex{Label: label}
-			v.MatchAndInsert(e.ctx, arc)
-			if len(arc.Conjuncts) == 0 {
-				continue
-			}
-
-			// fall back to expression mode.
-			f.Value = stripRefs(e.expr(arc))
-
-			// TODO: remove use of stripRefs.
-			// f.Value = e.expr(arc)
-
-		default:
-			f.Value = e.vertex(arc)
+		arc := v.LookupRaw(label)
+		if arc == nil {
+			continue
 		}
+
+		if arc.ArcType == adt.ArcOptional && !p.ShowOptional {
+			continue
+		}
+		// TODO: report an error for required fields in Final mode?
+		// This package typically does not create errors that did not result
+		// from evaluation already.
+
+		internal.SetConstraint(f, arc.ArcType.Token())
+
+		f.Value = e.vertex(arc.DerefValue())
 
 		if label.IsDef() {
 			e.inDefinition--

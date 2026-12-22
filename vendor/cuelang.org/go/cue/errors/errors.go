@@ -17,23 +17,21 @@
 // The pivotal error type in CUE packages is the interface type Error.
 // The information available in such errors can be most easily retrieved using
 // the Path, Positions, and Print functions.
-package errors // import "cuelang.org/go/cue/errors"
+package errors
 
 import (
-	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
-
-	"github.com/mpvl/unique"
 
 	"cuelang.org/go/cue/token"
 )
 
-// New is a convenience wrapper for errors.New in the core library.
+// New is a convenience wrapper for [errors.New] in the core library.
 // It does not return a CUE error.
 func New(msg string) error {
 	return errors.New(msg)
@@ -74,11 +72,22 @@ type Message struct {
 	args   []interface{}
 }
 
-// NewMessage creates an error message for human consumption. The arguments
+// NewMessagef creates an error message for human consumption. The arguments
 // are for later consumption, allowing the message to be localized at a later
 // time. The passed argument list should not be modified.
-func NewMessage(format string, args []interface{}) Message {
+func NewMessagef(format string, args ...interface{}) Message {
+	if false {
+		// Let go vet know that we're expecting printf-like arguments.
+		_ = fmt.Sprintf(format, args...)
+	}
 	return Message{format: format, args: args}
+}
+
+// NewMessage creates an error message for human consumption.
+//
+// Deprecated: Use [NewMessagef] instead.
+func NewMessage(format string, args []interface{}) Message {
+	return NewMessagef(format, args...)
 }
 
 // Msg returns a printf-style format string and its arguments for human
@@ -124,12 +133,11 @@ func Positions(err error) []token.Pos {
 
 	a := make([]token.Pos, 0, 3)
 
-	sortOffset := 0
 	pos := e.Position()
 	if pos.IsValid() {
 		a = append(a, pos)
-		sortOffset = 1
 	}
+	sortOffset := len(a)
 
 	for _, p := range e.InputPositions() {
 		if p.IsValid() && p != pos {
@@ -137,18 +145,23 @@ func Positions(err error) []token.Pos {
 		}
 	}
 
-	byPos := byPos(a[sortOffset:])
-	sort.Sort(byPos)
-	k := unique.ToFront(byPos)
-	return a[:k+sortOffset]
+	slices.SortFunc(a[sortOffset:], comparePosWithNoPosFirst)
+	return slices.Compact(a)
 }
 
-type byPos []token.Pos
-
-func (s *byPos) Truncate(n int)    { (*s) = (*s)[:n] }
-func (s byPos) Len() int           { return len(s) }
-func (s byPos) Swap(i, j int)      { s[i], s[j] = s[j], s[i] }
-func (s byPos) Less(i, j int) bool { return comparePos(s[i], s[j]) == -1 }
+// comparePosWithNoPosFirst wraps [token.Pos.Compare] to place [token.NoPos] first,
+// which is currently required for errors to be sorted correctly.
+// TODO: give all errors valid positions so that we can use the standard sorting directly.
+func comparePosWithNoPosFirst(a, b token.Pos) int {
+	if a == b {
+		return 0
+	} else if a == token.NoPos {
+		return -1
+	} else if b == token.NoPos {
+		return +1
+	}
+	return token.Pos.Compare(a, b)
+}
 
 // Path returns the path of an Error if err is of that type.
 func Path(err error) []string {
@@ -162,7 +175,7 @@ func Path(err error) []string {
 func Newf(p token.Pos, format string, args ...interface{}) Error {
 	return &posError{
 		pos:     p,
-		Message: NewMessage(format, args),
+		Message: NewMessagef(format, args...),
 	}
 }
 
@@ -171,7 +184,7 @@ func Newf(p token.Pos, format string, args ...interface{}) Error {
 func Wrapf(err error, p token.Pos, format string, args ...interface{}) Error {
 	pErr := &posError{
 		pos:     p,
-		Message: NewMessage(format, args),
+		Message: NewMessagef(format, args...),
 	}
 	return Wrap(pErr, err)
 }
@@ -224,7 +237,7 @@ func (e *wrapped) Msg() (format string, args []interface{}) {
 }
 
 func (e *wrapped) Path() []string {
-	if p := Path(e.main); p != nil {
+	if p := e.main.Path(); p != nil {
 		return p
 	}
 	return Path(e.wrap)
@@ -254,7 +267,7 @@ func Promote(err error, msg string) Error {
 	case Error:
 		return x
 	default:
-		return Wrapf(err, token.NoPos, msg)
+		return Wrapf(err, token.NoPos, "%s", msg)
 	}
 }
 
@@ -265,13 +278,12 @@ var _ Error = &posError{}
 // the offending token, and the error condition is described
 // by Msg.
 type posError struct {
-	pos    token.Pos
-	inputs []token.Pos
+	pos token.Pos
 	Message
 }
 
 func (e *posError) Path() []string              { return nil }
-func (e *posError) InputPositions() []token.Pos { return e.inputs }
+func (e *posError) InputPositions() []token.Pos { return nil }
 func (e *posError) Position() token.Pos         { return e.pos }
 
 // Append combines two errors, flattening Lists as necessary.
@@ -283,9 +295,7 @@ func Append(a, b Error) Error {
 		return appendToList(x, b)
 	}
 	// Preserve order of errors.
-	list := appendToList(nil, a)
-	list = appendToList(list, b)
-	return list
+	return appendToList(list{a}, b)
 }
 
 // Errors reports the individual errors associated with an error, which is
@@ -293,13 +303,16 @@ func Append(a, b Error) Error {
 // its individual elements. If the given error is not an Error, it will be
 // promoted to one.
 func Errors(err error) []Error {
-	switch x := err.(type) {
-	case nil:
+	if err == nil {
 		return nil
-	case list:
-		return []Error(x)
-	case Error:
-		return []Error{x}
+	}
+	var listErr list
+	var errorErr Error
+	switch {
+	case As(err, &listErr):
+		return listErr
+	case As(err, &errorErr):
+		return []Error{errorErr}
 	default:
 		return []Error{Promote(err, "")}
 	}
@@ -310,11 +323,19 @@ func appendToList(a list, err Error) list {
 	case nil:
 		return a
 	case list:
-		if a == nil {
+		if len(a) == 0 {
 			return x
 		}
-		return append(a, x...)
+		for _, e := range x {
+			a = appendToList(a, e)
+		}
+		return a
 	default:
+		for _, e := range a {
+			if e == err {
+				return a
+			}
+		}
 		return append(a, err)
 	}
 }
@@ -323,7 +344,7 @@ func appendToList(a list, err Error) list {
 // The zero value for an list is an empty list ready to use.
 type list []Error
 
-func (p list) Is(err, target error) bool {
+func (p list) Is(target error) bool {
 	for _, e := range p {
 		if errors.Is(e, target) {
 			return true
@@ -332,7 +353,7 @@ func (p list) Is(err, target error) bool {
 	return false
 }
 
-func (p list) As(err error, target interface{}) bool {
+func (p list) As(target interface{}) bool {
 	for _, e := range p {
 		if errors.As(e, target) {
 			return true
@@ -355,102 +376,51 @@ func (p *list) Add(err Error) {
 // Reset resets an List to no errors.
 func (p *list) Reset() { *p = (*p)[:0] }
 
-// List implements the sort Interface.
-func (p list) Len() int      { return len(p) }
-func (p list) Swap(i, j int) { p[i], p[j] = p[j], p[i] }
-
-func (p list) Less(i, j int) bool {
-	if c := comparePos(p[i].Position(), p[j].Position()); c != 0 {
-		return c == -1
-	}
-	// Note that it is not sufficient to simply compare file offsets because
-	// the offsets do not reflect modified line information (through //line
-	// comments).
-
-	if !equalPath(p[i].Path(), p[j].Path()) {
-		return lessPath(p[i].Path(), p[j].Path())
-	}
-	return p[i].Error() < p[j].Error()
-}
-
-func lessOrMore(isLess bool) int {
-	if isLess {
-		return -1
-	}
-	return 1
-}
-
-func comparePos(a, b token.Pos) int {
-	if a.Filename() != b.Filename() {
-		return lessOrMore(a.Filename() < b.Filename())
-	}
-	if a.Line() != b.Line() {
-		return lessOrMore(a.Line() < b.Line())
-	}
-	if a.Column() != b.Column() {
-		return lessOrMore(a.Column() < b.Column())
-	}
-	return 0
-}
-
-func lessPath(a, b []string) bool {
-	for i, x := range a {
-		if i >= len(b) {
-			return false
-		}
-		if x != b[i] {
-			return x < b[i]
-		}
-	}
-	return len(a) < len(b)
-}
-
-func equalPath(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i, x := range a {
-		if x != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 // Sanitize sorts multiple errors and removes duplicates on a best effort basis.
 // If err represents a single or no error, it returns the error as is.
 func Sanitize(err Error) Error {
-	if l, ok := err.(list); ok && err != nil {
-		a := make(list, len(l))
-		copy(a, l)
-		a.Sort()
-		a.RemoveMultiples()
+	if err == nil {
+		return nil
+	}
+	if l, ok := err.(list); ok {
+		a := l.sanitize()
+		if len(a) == 1 {
+			return a[0]
+		}
 		return a
 	}
 	return err
 }
 
+func (p list) sanitize() list {
+	if p == nil {
+		return p
+	}
+	a := slices.Clone(p)
+	a.RemoveMultiples()
+	return a
+}
+
 // Sort sorts an List. *posError entries are sorted by position,
 // other errors are sorted by error message, and before any *posError
 // entry.
-//
 func (p list) Sort() {
-	sort.Sort(p)
+	slices.SortFunc(p, func(a, b Error) int {
+		if c := comparePosWithNoPosFirst(a.Position(), b.Position()); c != 0 {
+			return c
+		}
+		if c := slices.Compare(a.Path(), b.Path()); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.Error(), b.Error())
+
+	})
 }
 
 // RemoveMultiples sorts an List and removes all but the first error per line.
 func (p *list) RemoveMultiples() {
 	p.Sort()
-	var last Error
-	i := 0
-	for _, e := range *p {
-		if last == nil || !approximateEqual(last, e) {
-			last = e
-			(*p)[i] = e
-			i++
-		}
-	}
-	(*p) = (*p)[0:i]
+	*p = slices.CompactFunc(*p, approximateEqual)
 }
 
 func approximateEqual(a, b Error) bool {
@@ -459,9 +429,7 @@ func approximateEqual(a, b Error) bool {
 	if aPos == token.NoPos || bPos == token.NoPos {
 		return a.Error() == b.Error()
 	}
-	return aPos.Filename() == bPos.Filename() &&
-		aPos.Line() == bPos.Line() &&
-		equalPath(a.Path(), b.Path())
+	return comparePosWithNoPosFirst(aPos, bPos) == 0 && slices.Compare(a.Path(), b.Path()) == 0
 }
 
 // An List implements the error interface.
@@ -528,18 +496,16 @@ type Config struct {
 	ToSlash bool
 }
 
+var zeroConfig = &Config{}
+
 // Print is a utility function that prints a list of errors to w,
 // one error per line, if the err parameter is an List. Otherwise
 // it prints the err string.
-//
 func Print(w io.Writer, err error, cfg *Config) {
 	if cfg == nil {
-		cfg = &Config{}
+		cfg = zeroConfig
 	}
-	if e, ok := err.(Error); ok {
-		err = Sanitize(e)
-	}
-	for _, e := range Errors(err) {
+	for _, e := range list(Errors(err)).sanitize() {
 		printError(w, e, cfg)
 	}
 }
@@ -547,19 +513,19 @@ func Print(w io.Writer, err error, cfg *Config) {
 // Details is a convenience wrapper for Print to return the error text as a
 // string.
 func Details(err error, cfg *Config) string {
-	w := &bytes.Buffer{}
-	Print(w, err, cfg)
-	return w.String()
+	var b strings.Builder
+	Print(&b, err, cfg)
+	return b.String()
 }
 
 // String generates a short message from a given Error.
 func String(err Error) string {
-	w := &strings.Builder{}
-	writeErr(w, err)
-	return w.String()
+	var b strings.Builder
+	writeErr(&b, err, zeroConfig)
+	return b.String()
 }
 
-func writeErr(w io.Writer, err Error) {
+func writeErr(w io.Writer, err Error, cfg *Config) {
 	if path := strings.Join(err.Path(), "."); path != "" {
 		_, _ = io.WriteString(w, path)
 		_, _ = io.WriteString(w, ": ")
@@ -568,18 +534,39 @@ func writeErr(w io.Writer, err Error) {
 	for {
 		u := errors.Unwrap(err)
 
-		printed := false
 		msg, args := err.Msg()
-		if msg != "" || u == nil { // print at least something
-			fmt.Fprintf(w, msg, args...)
-			printed = true
+
+		// Just like [printError] does when printing one position per line,
+		// make sure that any position formatting arguments print as relative paths.
+		//
+		// Note that [Error.Msg] isn't clear about whether we should treat args as read-only,
+		// so we make a copy if we need to replace any arguments.
+		didCopy := false
+		for i, arg := range args {
+			var pos token.Position
+			switch arg := arg.(type) {
+			case token.Pos:
+				pos = arg.Position()
+			case token.Position:
+				pos = arg
+			default:
+				continue
+			}
+			if !didCopy {
+				args = slices.Clone(args)
+				didCopy = true
+			}
+			pos.Filename = relPath(pos.Filename, cfg)
+			args[i] = pos
 		}
+
+		n, _ := fmt.Fprintf(w, msg, args...)
 
 		if u == nil {
 			break
 		}
 
-		if printed {
+		if n > 0 {
 			_, _ = io.WriteString(w, ": ")
 		}
 		err, _ = u.(Error)
@@ -603,49 +590,46 @@ func printError(w io.Writer, err error, cfg *Config) {
 		fprintf = defaultFprintf
 	}
 
-	positions := []string{}
-	for _, p := range Positions(err) {
-		pos := p.Position()
-		s := pos.Filename
-		if cfg.Cwd != "" {
-			if p, err := filepath.Rel(cfg.Cwd, s); err == nil {
-				s = p
-				// Some IDEs (e.g. VSCode) only recognize a path if it start
-				// with a dot. This also helps to distinguish between local
-				// files and builtin packages.
-				if !strings.HasPrefix(s, ".") {
-					s = fmt.Sprintf(".%s%s", string(filepath.Separator), s)
-				}
-			}
-		}
-		if cfg.ToSlash {
-			s = filepath.ToSlash(s)
-		}
-		if pos.IsValid() {
-			if s != "" {
-				s += ":"
-			}
-			s += fmt.Sprintf("%d:%d", pos.Line, pos.Column)
-		}
-		if s == "" {
-			s = "-"
-		}
-		positions = append(positions, s)
-	}
-
 	if e, ok := err.(Error); ok {
-		writeErr(w, e)
+		writeErr(w, e, cfg)
 	} else {
 		fprintf(w, "%v", err)
 	}
 
+	positions := Positions(err)
 	if len(positions) == 0 {
 		fprintf(w, "\n")
 		return
 	}
-
 	fprintf(w, ":\n")
-	for _, pos := range positions {
-		fprintf(w, "    %s\n", pos)
+	for _, p := range positions {
+		pos := p.Position()
+		path := relPath(pos.Filename, cfg)
+		fprintf(w, "    %s", path)
+		if pos.IsValid() {
+			if path != "" {
+				fprintf(w, ":")
+			}
+			fprintf(w, "%d:%d", pos.Line, pos.Column)
+		}
+		fprintf(w, "\n")
 	}
+}
+
+func relPath(path string, cfg *Config) string {
+	if cfg.Cwd != "" {
+		if p, err := filepath.Rel(cfg.Cwd, path); err == nil {
+			path = p
+			// Some IDEs (e.g. VSCode) only recognize a path if it starts
+			// with a dot. This also helps to distinguish between local
+			// files and builtin packages.
+			if !strings.HasPrefix(path, ".") {
+				path = fmt.Sprintf(".%c%s", filepath.Separator, path)
+			}
+		}
+	}
+	if cfg.ToSlash {
+		path = filepath.ToSlash(path)
+	}
+	return path
 }

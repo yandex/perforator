@@ -1,0 +1,5 @@
+RECURSE(
+    gopls
+    telemetry
+    tools
+)

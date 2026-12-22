@@ -20,6 +20,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/scanner"
@@ -47,7 +48,7 @@ func (s *Extractor) parse(filename string, src interface{}) (p *protoConverter, 
 		s.fileCache[filename] = result{p, err}
 	}()
 
-	b, err := source.Read(filename, src)
+	b, err := source.ReadAll(filename, src)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +62,7 @@ func (s *Extractor) parse(filename string, src interface{}) (p *protoConverter, 
 		return nil, errors.Newf(token.NoPos, "protobuf: %v", err)
 	}
 
-	tfile := token.NewFile(filename, 0, len(b))
+	tfile := token.NewFile(filename, -1, len(b))
 	tfile.SetLinesForContent(b)
 
 	p = &protoConverter{
@@ -260,8 +261,8 @@ func (p *protoConverter) resolve(pos scanner.Position, name string, options []*p
 	if strings.HasPrefix(name, ".") {
 		return p.resolveTopScope(pos, name[1:], options)
 	}
-	for i := len(p.scope) - 1; i > 0; i-- {
-		if m, ok := p.scope[i][name]; ok {
+	for _, scope := range slices.Backward(p.scope) {
+		if m, ok := scope[name]; ok {
 			return m.cue()
 		}
 	}
@@ -561,17 +562,17 @@ func (p *protoConverter) messageField(s *ast.StructLit, i int, v proto.Visitee) 
 //
 // An enum will generate two top-level definitions:
 //
-//    Enum:
-//      "Value1" |
-//      "Value2" |
-//      "Value3"
+//	Enum:
+//	  "Value1" |
+//	  "Value2" |
+//	  "Value3"
 //
 // and
 //
-//    Enum_value: {
-//        "Value1": 0
-//        "Value2": 1
-//    }
+//	Enum_value: {
+//	    "Value1": 0
+//	    "Value2": 1
+//	}
 //
 // Enums are always defined at the top level. The name of a nested enum
 // will be prefixed with the name of its parent and an underscore.
@@ -796,7 +797,10 @@ func (p *optionParser) parse(options []*proto.Option) {
 			if !p.required {
 				constraint.Optional = token.NoSpace.Pos()
 			}
-
+		case "(google.api.field_behavior)":
+			if o.Constant.Source == "REQUIRED" {
+				p.required = true
+			}
 		default:
 			// TODO: dropping comments. Maybe add dummy tag?
 

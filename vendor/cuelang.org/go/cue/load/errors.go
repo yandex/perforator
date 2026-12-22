@@ -36,15 +36,6 @@ func (p *PackageError) Position() token.Pos         { return p.Pos }
 func (p *PackageError) InputPositions() []token.Pos { return nil }
 func (p *PackageError) Path() []string              { return p.ImportStack }
 
-func (l *loader) errPkgf(importPos []token.Pos, format string, args ...interface{}) *PackageError {
-	err := &PackageError{
-		ImportStack: l.stk.Copy(),
-		Message:     errors.NewMessage(format, args),
-	}
-	err.fillPos(l.cfg.Dir, importPos)
-	return err
-}
-
 func (p *PackageError) fillPos(cwd string, positions []token.Pos) {
 	if len(positions) > 0 && !p.Pos.IsValid() {
 		p.Pos = positions[0]
@@ -74,7 +65,7 @@ func (p *PackageError) Error() string {
 type NoFilesError struct {
 	Package *build.Instance
 
-	ignored bool // whether any Go files were ignored due to build tags
+	ignored bool // whether any CUE files were ignored due to build tags
 }
 
 func (e *NoFilesError) Position() token.Pos         { return token.NoPos }
@@ -135,12 +126,14 @@ func (e *MultiplePackageError) InputPositions() []token.Pos { return nil }
 func (e *MultiplePackageError) Path() []string              { return nil }
 
 func (e *MultiplePackageError) Msg() (string, []interface{}) {
-	return "found packages %q (%s) and %s (%s) in %q", []interface{}{
+	return "found packages %q (%s) and %q (%s) in %q", []interface{}{
 		e.Packages[0],
 		e.Files[0],
 		e.Packages[1],
 		e.Files[1],
-		e.Dir,
+		// To make sure [cue/errors] prints this directory name as relative,
+		// use a [token.Position] even though it's really only meant for regular source files.
+		token.Position{Filename: e.Dir},
 	}
 }
 

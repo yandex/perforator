@@ -2,11 +2,10 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.4.3)
+VERSION(v0.13.2)
 
 SRCS(
-    doc.go
-    generate.go
+    pkg.go
 )
 
 END()

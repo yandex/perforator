@@ -20,7 +20,6 @@ import (
 	"strings"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/errors"
 	"cuelang.org/go/internal/core/adt"
 	"cuelang.org/go/internal/core/convert"
 	"cuelang.org/go/internal/core/eval"
@@ -28,13 +27,40 @@ import (
 	"cuelang.org/go/internal/types"
 )
 
-func ConvertToRuntime(c *cue.Context) *cue.Runtime {
-	return (*cue.Runtime)(c)
+// Context returns the cue.Context of the given argument.
+func Context[Ctx *cue.Runtime | *cue.Context | cue.Value | *adt.OpContext](ctx Ctx) *cue.Context {
+	switch x := any(ctx).(type) {
+	case *cue.Runtime:
+		(*runtime.Runtime)(x).Init()
+		return (*cue.Context)(x)
+	case *cue.Context:
+		return x
+	case cue.Value:
+		r, _ := ToInternal(x)
+		return (*cue.Context)(r)
+	case *adt.OpContext:
+		r := x.Runtime.(*runtime.Runtime)
+		return (*cue.Context)(r)
+	}
+	panic("unreachable")
 }
 
-func ConvertToContext(r *cue.Runtime) *cue.Context {
-	(*runtime.Runtime)(r).Init()
-	return (*cue.Context)(r)
+// OpContext returns an OpContext with proper node formatting initialized.
+func OpContext[Ctx *cue.Runtime | *cue.Context | cue.Value](c Ctx) *adt.OpContext {
+	var r *runtime.Runtime
+	var v *adt.Vertex
+	switch x := any(c).(type) {
+	case *cue.Runtime:
+		r = (*runtime.Runtime)(x)
+		r.Init()
+	case *cue.Context:
+		r = (*runtime.Runtime)(x)
+	case cue.Value:
+		r, v = ToInternal(x)
+	default:
+		panic("unreachable")
+	}
+	return eval.NewContext(r, v)
 }
 
 func ToInternal(v cue.Value) (*runtime.Runtime, *adt.Vertex) {
@@ -43,24 +69,21 @@ func ToInternal(v cue.Value) (*runtime.Runtime, *adt.Vertex) {
 	return t.R, t.V
 }
 
-// Make wraps cue.MakeValue.
-func Make(ctx *adt.OpContext, v adt.Value) cue.Value {
-	return (*cue.Context)(ctx.Impl().(*runtime.Runtime)).Encode(v)
+func Vertex(v cue.Value) *adt.Vertex {
+	var t types.Value
+	v.Core(&t)
+	return t.V
 }
 
-func MakeError(r *runtime.Runtime, err errors.Error) cue.Value {
-	b := &adt.Bottom{Err: err}
-	node := &adt.Vertex{BaseValue: b}
-	node.UpdateStatus(adt.Finalized)
-	node.AddConjunct(adt.MakeRootConjunct(nil, b))
-	return (*cue.Context)(r).Encode(node)
+// Make wraps cue.MakeValue.
+func Make(ctx *adt.OpContext, v adt.Value) cue.Value {
+	return Context(ctx).Encode(v)
 }
 
 // UnifyBuiltin returns the given Value unified with the given builtin template.
 func UnifyBuiltin(v cue.Value, kind string) cue.Value {
-	p := strings.Split(kind, ".")
-	pkg, name := p[0], p[1]
-	s := runtime.SharedRuntime.LoadImport(pkg)
+	pkg, name, _ := strings.Cut(kind, ".")
+	s := runtime.SharedRuntime().LoadImport(pkg)
 	if s == nil {
 		return v
 	}

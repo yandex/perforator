@@ -6,8 +6,10 @@ RECURSE(
     dep
     eval
     export
+    path
     runtime
     subsume
+    toposort
     validate
     walk
 )

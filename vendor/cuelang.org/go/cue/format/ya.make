@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.4.3)
+VERSION(v0.13.2)
 
 SRCS(
     format.go
@@ -12,13 +12,4 @@ SRCS(
     simplify.go
 )
 
-GO_TEST_SRCS(
-    format_test.go
-    node_test.go
-)
-
 END()
-
-RECURSE(
-    gotest
-)

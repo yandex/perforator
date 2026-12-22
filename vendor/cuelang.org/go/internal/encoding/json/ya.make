@@ -2,16 +2,10 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.4.3)
+VERSION(v0.13.2)
 
 SRCS(
     encode.go
 )
 
-GO_TEST_SRCS(encode_test.go)
-
 END()
-
-RECURSE(
-    gotest
-)

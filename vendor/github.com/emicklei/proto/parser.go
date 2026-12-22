@@ -190,10 +190,10 @@ func (p *Parser) nextInteger() (i int, err error) {
 		i, err = p.nextInteger()
 		return i * -1, err
 	}
-	if tok != tIDENT {
+	if tok != tNUMBER {
 		return 0, errors.New("non integer")
 	}
-	if strings.HasPrefix(lit, "0x") {
+	if strings.HasPrefix(lit, "0x") || strings.HasPrefix(lit, "0X") {
 		// hex decode
 		i64, err := strconv.ParseInt(lit, 0, 64)
 		return int(i64), err
@@ -209,6 +209,15 @@ func (p *Parser) nextIdentifier() (pos scanner.Position, tok token, lit string) 
 		// leading dot allowed
 		pos, tok, lit = p.nextIdent(false)
 		lit = "." + lit
+	}
+	return
+}
+
+func (p *Parser) nextMessageLiteralFieldName() (pos scanner.Position, tok token, lit string) {
+	pos, tok, lit = p.nextIdent(true)
+	if tok == tLEFTSQUARE {
+		pos, tok, lit = p.nextIdent(true)
+		_, _, _ = p.next() // consume right square
 	}
 	return
 }

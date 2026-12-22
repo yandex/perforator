@@ -15,6 +15,7 @@
 package token
 
 import (
+	"cmp"
 	"fmt"
 	"sort"
 	"sync"
@@ -43,7 +44,6 @@ func (pos *Position) IsValid() bool { return pos.Line > 0 }
 //	line:column         valid position without file name
 //	file                invalid position with file name
 //	-                   invalid position without file name
-//
 func (pos Position) String() string {
 	s := pos.Filename
 	if pos.IsValid() {
@@ -61,7 +61,6 @@ func (pos Position) String() string {
 // Pos is a compact encoding of a source position within a file, as well as
 // relative positioning information. It can be converted into a Position for a
 // more convenient, but much larger, representation.
-//
 type Pos struct {
 	file   *File
 	offset int
@@ -69,13 +68,16 @@ type Pos struct {
 
 // File returns the file that contains the position p or nil if there is no
 // such file (for instance for p == NoPos).
-//
 func (p Pos) File() *File {
 	if p.index() == 0 {
 		return nil
 	}
 	return p.file
 }
+
+// TODO(mvdan): The methods below don't need to build an entire Position
+// just to access some of the information. This could matter particularly for
+// Compare, as it is called many times when sorting by position.
 
 func (p Pos) Line() int {
 	if p.file == nil {
@@ -109,50 +111,68 @@ func (p Pos) String() string {
 	return p.Position().String()
 }
 
-// NoPos is the zero value for Pos; there is no file and line information
-// associated with it, and NoPos().IsValid() is false. NoPos is always
-// smaller than any other Pos value. The corresponding Position value
-// for NoPos is the zero value for Position.
+// Compare returns an integer comparing two positions. The result will be 0 if p == p2,
+// -1 if p < p2, and +1 if p > p2. Note that [NoPos] is always larger than any valid position.
+func (p Pos) Compare(p2 Pos) int {
+	if p == p2 {
+		return 0
+	} else if p == NoPos {
+		return +1
+	} else if p2 == NoPos {
+		return -1
+	}
+	pos, pos2 := p.Position(), p2.Position()
+	if c := cmp.Compare(pos.Filename, pos2.Filename); c != 0 {
+		return c
+	}
+	// Note that CUE doesn't currently use any directives which alter
+	// position information, like Go's //line, so comparing by offset is enough.
+	return cmp.Compare(pos.Offset, pos2.Offset)
+
+}
+
+// NoPos is the zero value for [Pos]; there is no file and line information
+// associated with it, and [Pos.IsValid] is false.
+//
+// NoPos is always larger than any valid [Pos] value, as it tends to relate
+// to values produced from evaluating existing values with valid positions.
+// The corresponding [Position] value for NoPos is the zero value.
 var NoPos = Pos{}
 
 // RelPos indicates the relative position of token to the previous token.
 type RelPos int
 
+//go:generate go run golang.org/x/tools/cmd/stringer -type=RelPos -linecomment
+
 const (
 	// NoRelPos indicates no relative position is specified.
-	NoRelPos RelPos = iota
+	NoRelPos RelPos = iota // invalid
 
 	// Elided indicates that the token for which this position is defined is
 	// not rendered at all.
-	Elided
+	Elided // elided
 
-	// NoSpace indicates there is no whitespace after this token.
-	NoSpace
+	// NoSpace indicates there is no whitespace before this token.
+	NoSpace // nospace
 
-	// Blank means there is horizontal space after this token.
-	Blank
+	// Blank means there is horizontal space before this token.
+	Blank // blank
 
-	// Newline means there is a single newline after this token.
-	Newline
+	// Newline means there is a single newline before this token.
+	Newline // newline
 
-	// NewSection means there are two or more newlines after this token.
-	NewSection
+	// NewSection means there are two or more newlines before this token.
+	NewSection // section
 
 	relMask  = 0xf
 	relShift = 4
 )
 
-var relNames = []string{
-	"invalid", "elided", "nospace", "blank", "newline", "section",
-}
-
-func (p RelPos) String() string { return relNames[p] }
-
 func (p RelPos) Pos() Pos {
 	return Pos{nil, int(p)}
 }
 
-// HasRelPos repors whether p has a relative position.
+// HasRelPos reports whether p has a relative position.
 func (p Pos) HasRelPos() bool {
 	return p.offset&relMask != 0
 
@@ -178,7 +198,7 @@ func (p Pos) IsValid() bool {
 }
 
 // IsNewline reports whether the relative information suggests this node should
-// be printed on a new lien.
+// be printed on a new line.
 func (p Pos) IsNewline() bool {
 	return p.RelPos() >= Newline
 }
@@ -202,26 +222,35 @@ func toPos(x index) int {
 // -----------------------------------------------------------------------------
 // File
 
+// index represents an offset into the file.
+// It's 1-based rather than zero-based so that
+// we can distinguish the zero Pos from a Pos that
+// just has a zero offset.
 type index int
 
 // A File has a name, size, and line offset table.
 type File struct {
 	mutex sync.RWMutex
 	name  string // file name as provided to AddFile
-	base  index  // Pos index range for this file is [base...base+size]
-	size  index  // file size as provided to AddFile
+	// base is deprecated and stored only so that [File.Base]
+	// can continue to return the same value passed to [NewFile].
+	base index
+	size index // file size as provided to AddFile
 
 	// lines and infos are protected by set.mutex
 	lines []index // lines contains the offset of the first character for each line (the first entry is always 0)
 	infos []lineInfo
 }
 
-// NewFile returns a new file.
-func NewFile(filename string, base, size int) *File {
-	if base < 0 {
-		base = 1
+// NewFile returns a new file with the given OS file name. The size provides the
+// size of the whole file.
+//
+// The second argument is deprecated. It has no effect.
+func NewFile(filename string, deprecatedBase, size int) *File {
+	if deprecatedBase < 0 {
+		deprecatedBase = 1
 	}
-	return &File{sync.RWMutex{}, filename, index(base), index(size), []index{0}, nil}
+	return &File{sync.RWMutex{}, filename, index(deprecatedBase), index(size), []index{0}, nil}
 }
 
 // Name returns the file name of file f as registered with AddFile.
@@ -229,12 +258,14 @@ func (f *File) Name() string {
 	return f.name
 }
 
-// Base returns the base offset of file f as registered with AddFile.
+// Base returns the base offset of file f as passed to NewFile.
+//
+// Deprecated: this method just returns the (deprecated) second argument passed to NewFile.
 func (f *File) Base() int {
 	return int(f.base)
 }
 
-// Size returns the size of file f as registered with AddFile.
+// Size returns the size of file f as passed to NewFile.
 func (f *File) Size() int {
 	return int(f.size)
 }
@@ -250,7 +281,6 @@ func (f *File) LineCount() int {
 // AddLine adds the line offset for a new line.
 // The line offset must be larger than the offset for the previous line
 // and smaller than the file size; otherwise the line offset is ignored.
-//
 func (f *File) AddLine(offset int) {
 	x := index(offset)
 	f.mutex.Lock()
@@ -264,7 +294,6 @@ func (f *File) AddLine(offset int) {
 // the newline character at the end of the line with a space (to not change the
 // remaining offsets). To obtain the line number, consult e.g. Position.Line.
 // MergeLine will panic if given an invalid line number.
-//
 func (f *File) MergeLine(line int) {
 	if line <= 0 {
 		panic("illegal line number (line numbering starts at 1)")
@@ -283,6 +312,19 @@ func (f *File) MergeLine(line int) {
 	f.lines = f.lines[:len(f.lines)-1]
 }
 
+// Lines returns the effective line offset table of the form described by [File.SetLines].
+// Callers must not mutate the result.
+func (f *File) Lines() []int {
+	var lines []int
+	f.mutex.Lock()
+	// Unfortunate that we have to loop, but we use our own type.
+	for _, line := range f.lines {
+		lines = append(lines, int(line))
+	}
+	f.mutex.Unlock()
+	return lines
+}
+
 // SetLines sets the line offsets for a file and reports whether it succeeded.
 // The line offsets are the offsets of the first character of each line;
 // for instance for the content "ab\nc\n" the line offsets are {0, 3}.
@@ -291,7 +333,6 @@ func (f *File) MergeLine(line int) {
 // and smaller than the file size; otherwise SetLines fails and returns
 // false.
 // Callers must not mutate the provided slice after SetLines returns.
-//
 func (f *File) SetLines(lines []int) bool {
 	// verify validity of lines table
 	size := f.size
@@ -349,7 +390,6 @@ type lineInfo struct {
 //
 // AddLineInfo is typically used to register alternative position
 // information for //line filename:line comments in source files.
-//
 func (f *File) AddLineInfo(offset int, filename string, line int) {
 	x := index(offset)
 	f.mutex.Lock()
@@ -362,29 +402,26 @@ func (f *File) AddLineInfo(offset int, filename string, line int) {
 // Pos returns the Pos value for the given file offset;
 // the offset must be <= f.Size().
 // f.Pos(f.Offset(p)) == p.
-//
 func (f *File) Pos(offset int, rel RelPos) Pos {
 	if index(offset) > f.size {
 		panic("illegal file offset")
 	}
-	return Pos{f, toPos(f.base+index(offset)) + int(rel)}
+	return Pos{f, toPos(1+index(offset)) + int(rel)}
 }
 
 // Offset returns the offset for the given file position p;
 // p must be a valid Pos value in that file.
 // f.Offset(f.Pos(offset)) == offset.
-//
 func (f *File) Offset(p Pos) int {
 	x := p.index()
-	if x < f.base || x > f.base+index(f.size) {
+	if x < 1 || x > 1+f.size {
 		panic("illegal Pos value")
 	}
-	return int(x - f.base)
+	return int(x - 1)
 }
 
 // Line returns the line number for the given file position p;
 // p must be a Pos value in that file or NoPos.
-//
 func (f *File) Line(p Pos) int {
 	return f.Position(p).Line
 }
@@ -396,11 +433,10 @@ func searchLineInfos(a []lineInfo, x int) int {
 // unpack returns the filename and line and column number for a file offset.
 // If adjusted is set, unpack will return the filename and line information
 // possibly adjusted by //line comments; otherwise those comments are ignored.
-//
 func (f *File) unpack(offset index, adjusted bool) (filename string, line, column int) {
 	filename = f.name
 	if i := searchInts(f.lines, offset); i >= 0 {
-		line, column = int(i+1), int(offset-f.lines[i]+1)
+		line, column = i+1, int(offset-f.lines[i]+1)
 	}
 	if adjusted && len(f.infos) > 0 {
 		// almost no files have extra line infos
@@ -416,7 +452,7 @@ func (f *File) unpack(offset index, adjusted bool) (filename string, line, colum
 }
 
 func (f *File) position(p Pos, adjusted bool) (pos Position) {
-	offset := p.index() - f.base
+	offset := p.index() - 1
 	pos.Offset = int(offset)
 	pos.Filename, pos.Line, pos.Column = f.unpack(offset, adjusted)
 	return
@@ -426,11 +462,10 @@ func (f *File) position(p Pos, adjusted bool) (pos Position) {
 // If adjusted is set, the position may be adjusted by position-altering
 // //line comments; otherwise those comments are ignored.
 // p must be a Pos value in f or NoPos.
-//
 func (f *File) PositionFor(p Pos, adjusted bool) (pos Position) {
 	x := p.index()
 	if p != NoPos {
-		if x < f.base || x > f.base+f.size {
+		if x < 1 || x > 1+f.size {
 			panic("illegal Pos value")
 		}
 		pos = f.position(p, adjusted)
@@ -440,7 +475,6 @@ func (f *File) PositionFor(p Pos, adjusted bool) (pos Position) {
 
 // Position returns the Position value for the given file position p.
 // Calling f.Position(p) is equivalent to calling f.PositionFor(p, true).
-//
 func (f *File) Position(p Pos) (pos Position) {
 	return f.PositionFor(p, true)
 }

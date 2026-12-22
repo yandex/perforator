@@ -16,12 +16,24 @@ package diff
 
 import (
 	"cuelang.org/go/cue"
-	"cuelang.org/go/cue/errors"
 )
 
 // Profile configures a diff operation.
 type Profile struct {
 	Concrete bool
+
+	// Hidden fields are only useful to compare when a values are from the same
+	// package.
+	SkipHidden bool
+
+	// TODO: Use this method instead of SkipHidden. To do this, we need to have
+	// access the package associated with a hidden field, which is only
+	// accessible through the Iterator API. And we should probably get rid of
+	// the cue.Struct API.
+	//
+	// HiddenPkg compares hidden fields for the package if this is not the empty
+	// string. Use "_" for the anonymous package.
+	// HiddenPkg string
 }
 
 var (
@@ -46,7 +58,7 @@ func (p *Profile) Diff(x, y cue.Value) (Kind, *EditScript) {
 	d := differ{cfg: *p}
 	k, es := d.diffValue(x, y)
 	if k == Modified && es == nil {
-		es = &EditScript{x: x, y: y}
+		es = &EditScript{X: x, Y: y}
 	}
 	return k, es
 }
@@ -68,94 +80,20 @@ const (
 // EditScript represents the series of differences between two CUE values.
 // x and y must be either both list or struct.
 type EditScript struct {
-	x, y  cue.Value
-	edits []Edit
-}
-
-// Len returns the number of edits.
-func (es *EditScript) Len() int {
-	return len(es.edits)
-}
-
-// Label returns a string representation of the label.
-//
-func (es *EditScript) LabelX(i int) string {
-	e := es.edits[i]
-	p := e.XPos()
-	if p < 0 {
-		return ""
-	}
-	return label(es.x, p)
-}
-
-func (es *EditScript) LabelY(i int) string {
-	e := es.edits[i]
-	p := e.YPos()
-	if p < 0 {
-		return ""
-	}
-	return label(es.y, p)
-}
-
-// TODO: support label expressions.
-func label(v cue.Value, i int) string {
-	st, err := v.Struct()
-	if err != nil {
-		return ""
-	}
-
-	// TODO: return formatted expression for optionals.
-	f := st.Field(i)
-	str := f.Selector
-	if f.IsOptional {
-		str += "?"
-	}
-	str += ":"
-	return str
-}
-
-// ValueX returns the value of X involved at step i.
-func (es *EditScript) ValueX(i int) (v cue.Value) {
-	p := es.edits[i].XPos()
-	if p < 0 {
-		return v
-	}
-	st, err := es.x.Struct()
-	if err != nil {
-		return v
-	}
-	return st.Field(p).Value
-}
-
-// ValueY returns the value of Y involved at step i.
-func (es *EditScript) ValueY(i int) (v cue.Value) {
-	p := es.edits[i].YPos()
-	if p < 0 {
-		return v
-	}
-	st, err := es.y.Struct()
-	if err != nil {
-		return v
-	}
-	return st.Field(p).Value
+	X, Y  cue.Value
+	Edits []Edit
 }
 
 // Edit represents a single operation within an edit-script.
 type Edit struct {
-	kind Kind
-	xPos int32       // 0 if UniqueY
-	yPos int32       // 0 if UniqueX
-	sub  *EditScript // non-nil if Modified
+	Kind Kind
+	XSel cue.Selector // valid if UniqueY
+	YSel cue.Selector // valid if UniqueX
+	Sub  *EditScript  // non-nil if Modified
 }
 
-func (e Edit) Kind() Kind { return e.kind }
-func (e Edit) XPos() int  { return int(e.xPos - 1) }
-func (e Edit) YPos() int  { return int(e.yPos - 1) }
-
 type differ struct {
-	cfg     Profile
-	options []cue.Option
-	errs    errors.Error
+	cfg Profile
 }
 
 func (d *differ) diffValue(x, y cue.Value) (Kind, *EditScript) {
@@ -195,9 +133,24 @@ func (d *differ) diffValue(x, y cue.Value) (Kind, *EditScript) {
 	return Identity, nil
 }
 
+type field struct {
+	sel cue.Selector
+	val cue.Value
+}
+
+// TODO(mvdan): use slices.Collect once we swap cue.Iterator for a Go iterator
+func (d *differ) collectFields(v cue.Value) []field {
+	iter, _ := v.Fields(cue.Hidden(!d.cfg.SkipHidden), cue.Definitions(true), cue.Optional(true))
+	var fields []field
+	for iter.Next() {
+		fields = append(fields, field{iter.Selector(), iter.Value()})
+	}
+	return fields
+}
+
 func (d *differ) diffStruct(x, y cue.Value) (Kind, *EditScript) {
-	sx, _ := x.Struct()
-	sy, _ := y.Struct()
+	xFields := d.collectFields(x)
+	yFields := d.collectFields(y)
 
 	// Best-effort topological sort, prioritizing x over y, using a variant of
 	// Kahn's algorithm (see, for instance
@@ -205,83 +158,73 @@ func (d *differ) diffStruct(x, y cue.Value) (Kind, *EditScript) {
 	// We assume that the order of the elements of each value indicate an edge
 	// in the graph. This means that only the next unprocessed nodes can be
 	// those with no incoming edges.
-	xMap := make(map[string]int32, sx.Len())
-	yMap := make(map[string]int32, sy.Len())
-	for i := 0; i < sx.Len(); i++ {
-		xMap[sx.Field(i).Selector] = int32(i + 1)
+	xMap := make(map[cue.Selector]struct{}, len(xFields))
+	yMap := make(map[cue.Selector]int, len(yFields))
+	for _, f := range xFields {
+		xMap[f.sel] = struct{}{}
 	}
-	for i := 0; i < sy.Len(); i++ {
-		yMap[sy.Field(i).Selector] = int32(i + 1)
+	for i, f := range yFields {
+		yMap[f.sel] = i + 1
 	}
 
 	edits := []Edit{}
 	differs := false
 
-	var xi, yi int
-	var xf, yf cue.FieldInfo
-	for xi < sx.Len() || yi < sy.Len() {
+	for xi, yi := 0, 0; xi < len(xFields) || yi < len(yFields); {
 		// Process zero nodes
-		for ; xi < sx.Len(); xi++ {
-			xf = sx.Field(xi)
-			yp := yMap[xf.Selector]
+		for ; xi < len(xFields); xi++ {
+			xf := xFields[xi]
+			yp := yMap[xf.sel]
 			if yp > 0 {
 				break
 			}
-			edits = append(edits, Edit{UniqueX, int32(xi + 1), 0, nil})
+			edits = append(edits, Edit{UniqueX, xf.sel, cue.Selector{}, nil})
 			differs = true
 		}
-		for ; yi < sy.Len(); yi++ {
-			yf = sy.Field(yi)
-			if yMap[yf.Selector] == 0 {
+		for ; yi < len(yFields); yi++ {
+			yf := yFields[yi]
+			if yMap[yf.sel] == 0 {
 				// already done
 				continue
 			}
-			xp := xMap[yf.Selector]
-			if xp > 0 {
+			if _, ok := xMap[yf.sel]; ok {
 				break
 			}
-			yMap[yf.Selector] = 0
-			edits = append(edits, Edit{UniqueY, 0, int32(yi + 1), nil})
+			yMap[yf.sel] = 0
+			edits = append(edits, Edit{UniqueY, cue.Selector{}, yf.sel, nil})
 			differs = true
 		}
 
 		// Compare nodes
-		for ; xi < sx.Len(); xi++ {
-			xf = sx.Field(xi)
-
-			yp := yMap[xf.Selector]
+		for ; xi < len(xFields); xi++ {
+			xf := xFields[xi]
+			yp := yMap[xf.sel]
 			if yp == 0 {
 				break
 			}
 			// If yp != xi+1, the topological sort was not possible.
-			yMap[xf.Selector] = 0
+			yMap[xf.sel] = 0
 
-			yf := sy.Field(int(yp - 1))
+			yf := yFields[yp-1]
 
-			kind := Identity
+			var kind Kind
 			var script *EditScript
 			switch {
-			case xf.IsDefinition != yf.IsDefinition,
-				xf.IsOptional != yf.IsOptional:
+			case xf.sel.IsDefinition() != yf.sel.IsDefinition(), xf.sel.ConstraintType() != yf.sel.ConstraintType():
 				kind = Modified
-
 			default:
-				xv := xf.Value
-				yv := yf.Value
 				// TODO(perf): consider evaluating lazily.
-				kind, script = d.diffValue(xv, yv)
+				kind, script = d.diffValue(xf.val, yf.val)
 			}
 
-			edits = append(edits, Edit{kind, int32(xi + 1), yp, script})
-			if kind != Identity {
-				differs = true
-			}
+			edits = append(edits, Edit{kind, xf.sel, yf.sel, script})
+			differs = differs || kind != Identity
 		}
 	}
 	if !differs {
 		return Identity, nil
 	}
-	return Modified, &EditScript{x: x, y: y, edits: edits}
+	return Modified, &EditScript{X: x, Y: y, Edits: edits}
 }
 
 // TODO: right now we do a simple element-by-element comparison. Instead,
@@ -293,7 +236,7 @@ func (d *differ) diffList(x, y cue.Value) (Kind, *EditScript) {
 
 	edits := []Edit{}
 	differs := false
-	i := int32(1)
+	i := 0
 
 	for {
 		// TODO: This would be much easier with a Next/Done API.
@@ -302,7 +245,7 @@ func (d *differ) diffList(x, y cue.Value) (Kind, *EditScript) {
 		if !hasX {
 			for hasY {
 				differs = true
-				edits = append(edits, Edit{UniqueY, 0, i, nil})
+				edits = append(edits, Edit{UniqueY, cue.Selector{}, cue.Index(i), nil})
 				hasY = iy.Next()
 				i++
 			}
@@ -311,7 +254,7 @@ func (d *differ) diffList(x, y cue.Value) (Kind, *EditScript) {
 		if !hasY {
 			for hasX {
 				differs = true
-				edits = append(edits, Edit{UniqueX, i, 0, nil})
+				edits = append(edits, Edit{UniqueX, cue.Index(i), cue.Selector{}, nil})
 				hasX = ix.Next()
 				i++
 			}
@@ -323,11 +266,11 @@ func (d *differ) diffList(x, y cue.Value) (Kind, *EditScript) {
 		if kind != Identity {
 			differs = true
 		}
-		edits = append(edits, Edit{kind, i, i, script})
+		edits = append(edits, Edit{kind, cue.Index(i), cue.Index(i), script})
 		i++
 	}
 	if !differs {
 		return Identity, nil
 	}
-	return Modified, &EditScript{x: x, y: y, edits: edits}
+	return Modified, &EditScript{X: x, Y: y, Edits: edits}
 }

@@ -1,0 +1,23 @@
+RECURSE(
+    analysisinternal
+    astutil
+    diff
+    event
+    facts
+    fakenet
+    fuzzy
+    gcimporter
+    gocommand
+    gopathwalk
+    imports
+    jsonrpc2
+    jsonrpc2_v2
+    memoize
+    packagesinternal
+    robustio
+    tool
+    typeparams
+    typesinternal
+    versions
+    xcontext
+)

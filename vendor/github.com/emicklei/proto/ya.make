@@ -2,10 +2,11 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v1.11.0)
+VERSION(v1.14.0)
 
 SRCS(
     comment.go
+    edition.go
     enum.go
     extensions.go
     field.go
@@ -28,31 +29,4 @@ SRCS(
     walk.go
 )
 
-GO_TEST_SRCS(
-    comment_test.go
-    enum_test.go
-    extensions_test.go
-    field_test.go
-    group_test.go
-    import_test.go
-    message_test.go
-    oneof_test.go
-    option_test.go
-    package_test.go
-    parent_test.go
-    parser_test.go
-    protobuf_test.go
-    range_test.go
-    reserved_test.go
-    service_test.go
-    syntax_test.go
-    token_test.go
-    visitor_test.go
-    walk_test.go
-)
-
 END()
-
-RECURSE(
-    gotest
-)
