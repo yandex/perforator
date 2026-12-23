@@ -219,6 +219,44 @@ describe('EditableTaskQuery', () => {
         });
     });
 
+    it('shows the selector and timeline for a raw task with a separate time interval', async () => {
+        const user = userEvent.setup();
+        const task = makeTask({ ...DEFAULT_TASK_OPTIONS, format: 'raw', maxProfiles: 25 });
+        const selector = '{service="api"}';
+        const { from, to } = DEFAULT_TASK_OPTIONS;
+        task.Spec!.MergeProfiles!.Query = { Selector: selector, MaxSamples: 25, TimeInterval: { From: from, To: to } };
+        renderEditableTaskQuery(task);
+
+        const input = screen.getByRole('textbox', { name: 'Selector' });
+        expect(input).toHaveValue(selector);
+        expect(screen.getByRole('button', { name: 'Use selected interval' })).toBeInTheDocument();
+        await user.clear(input);
+        await user.type(input, '{{service="worker"}');
+        await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+        const params = currentLocationUrl().searchParams;
+        expect(params.get('from')).toBe(from);
+        expect(params.get('to')).toBe(to);
+        expect(params.get('format')).toBe('raw');
+    });
+
+    it('keeps the service and replaces quoted timestamps when changing the interval', async () => {
+        const user = userEvent.setup();
+        const task = makeTask({ ...DEFAULT_TASK_OPTIONS, format: 'raw', maxProfiles: 10 });
+        task.Spec!.MergeProfiles!.Query!.Selector = '{"service"="klg-yt-kolmogorov-exe-nodes","timestamp">="2026-12-21T13:59:47.757971+03:00","timestamp"<="2026-12-21T14:59:47.757983+03:00"}';
+        renderEditableTaskQuery(task);
+
+        const selector = '{service="klg-yt-kolmogorov-exe-nodes"}';
+        expect(screen.getByRole('textbox', { name: 'Selector' })).toHaveValue(selector);
+        await user.click(screen.getByRole('button', { name: 'Use selected interval' }));
+        await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+        const params = currentLocationUrl().searchParams;
+        expect(params.get('selector')).toBe(selector);
+        expect(params.get('from')).toBe(mockSelectedInterval.start);
+        expect(params.get('to')).toBe(mockSelectedInterval.end);
+    });
+
     it('keeps raw format and pprof options while editing', async () => {
         const user = userEvent.setup();
         renderEditableTaskQuery(makeTask({ ...DEFAULT_TASK_OPTIONS, format: 'raw' }), '?maxDepth=8&minWeight=0.1&showFileNames=false&lineNumbers=true');

@@ -164,6 +164,17 @@ function splitSelectorConditions(selector: string): string[] {
     return conditions;
 }
 
+export function normalizeTaskSelector(selector: string | undefined): string | undefined {
+    if (!selector || !/[{,]\s*"/.test(selector)) {
+        return selector;
+    }
+
+    const conditions = splitSelectorConditions(selector)
+        .map(condition => condition.replace(/^"([a-zA-Z0-9_.-]+)"(?=\s*[=!<>])/, '$1'));
+
+    return `{${conditions.join(',')}}`;
+}
+
 function isProfileIdCondition(condition: string): boolean {
     return /^id\s*=\s*"([^"\\]|\\.)*"$/.test(condition);
 }

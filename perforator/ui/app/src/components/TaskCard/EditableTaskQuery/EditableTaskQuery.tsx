@@ -12,7 +12,7 @@ import type { TaskResult } from 'src/models/Task';
 import { boolToString } from 'src/utils/bool';
 import { redirectToTaskPage, taskFormatToQueryFormat } from 'src/utils/profileTask';
 import { preserveWellKnownQueryParams } from 'src/utils/profileTask/preserveWellKnown';
-import { cutIdFromSelector, cutSpaceFromSelector, cutTimeFromSelector, parseTimestampFromSelector, removeOptionalTailingComma } from 'src/utils/selector';
+import { cutIdFromSelector, cutSpaceFromSelector, cutTimeFromSelector, normalizeTaskSelector, parseTimestampFromSelector, removeOptionalTailingComma } from 'src/utils/selector';
 
 import { areIntervalsEqual, type TimeInterval } from '../../TimeIntervalInput/TimeInterval';
 import { TimeIntervalInput as TimeIntervalInputRaw } from '../../TimeIntervalInput/TimeIntervalInput';
@@ -36,7 +36,7 @@ const TimeIntervalInput = React.memo(TimeIntervalInputRaw);
 export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, additionalHeaderItems, header, embed }) => {
     const spec = task?.Spec?.MergeProfiles;
     const query = spec?.Query;
-    const selector = query?.Selector;
+    const selector = normalizeTaskSelector(query?.Selector);
     const maxSamples = query?.MaxSamples || spec?.MaxSamples as number;
     const format = spec?.Format?.JSONFlamegraph;
     const areLineNumbersEnabled = format?.ShowLineNumbers ?? new URLSearchParams(window.location.search).get('lineNumbers') === 'true';
@@ -45,9 +45,16 @@ export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, addi
     const isSingleProfile = maxSamples === 1;
 
     const time = React.useMemo<TimeInterval | null>(() => {
-        const baseTime = selector ? parseTimestampFromSelector(selector!) : null;
+        if (!selector) {
+            return null;
+        }
+        const timestamps = parseTimestampFromSelector(selector);
+        const baseTime = {
+            from: timestamps.from ?? query?.TimeInterval?.From,
+            to: timestamps.to ?? query?.TimeInterval?.To,
+        };
 
-        if (!baseTime?.from || !baseTime?.to) {
+        if (!baseTime.from || !baseTime.to) {
             return null;
         }
 
@@ -63,7 +70,7 @@ export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, addi
                 end: baseTime.to,
             } as TimeInterval;
         }
-    }, [isSingleProfile, selector]);
+    }, [isSingleProfile, selector, query?.TimeInterval]);
 
     const initialSelector = selector ? cutSpaceFromSelector(cutTimeFromSelector(selector)) : undefined;
     const [currentSelector, setCurrentSelector] = React.useState<string | undefined>(initialSelector);

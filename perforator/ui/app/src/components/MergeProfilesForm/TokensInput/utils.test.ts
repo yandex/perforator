@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { normalizeTaskSelector } from 'src/utils/selector';
+
 import {
     makeBasicTokensFromSelector,
     makeBasicTokensFromService,
@@ -11,6 +13,14 @@ import {
 
 
 describe('TokensInput utils', () => {
+    it('converts quoted task fields to tokens without splitting quoted values', () => {
+        const selector = normalizeTaskSelector('{"service"="api","container.0"="a,b"}');
+        expect(parseTokensString(parseSelectorToTokensString(selector!))).toEqual([
+            { field: 'service', operator: '=', value: 'api' },
+            { field: 'container.0', operator: '=', value: 'a,b' },
+        ]);
+    });
+
     describe('parseTokensString', () => {
         it('should parse serialized tokens', () => {
             expect(parseTokensString('[["service","=","perforator"],["cpu","=","AMD EPYC"]]')).toEqual([
