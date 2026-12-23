@@ -129,13 +129,13 @@ func TestSaveSerializedProfileCounts(t *testing.T) {
 			failedProfiles := solomon.NewCounter("profiles.count", 0)
 			p.metrics.failedProfiles = &failedProfiles
 			result := client.LabeledProfile{Profile: r, Labels: flushed.Labels}
-			p.trySaveProfile(t.Context(), result)
+			require.NoError(t, p.trySaveProfile(t.Context(), result))
 			require.Equal(t, int64(0), failedProfiles.Value())
 			require.Equal(t, test.stored, listener)
 			require.Len(t, storage.Profiles, 1)
 
 			p.storage = &failingProfileStorage{storage}
-			p.trySaveProfile(t.Context(), result)
+			require.Error(t, p.trySaveProfile(t.Context(), result))
 			require.Equal(t, int64(1), failedProfiles.Value())
 			require.Equal(t, test.stored, listener)
 			require.Len(t, storage.Profiles, 1)
@@ -144,7 +144,7 @@ func TestSaveSerializedProfileCounts(t *testing.T) {
 			empty := b.RestartProfiles()
 			require.Len(t, empty.Profiles, 1)
 			require.Zero(t, empty.Profiles[0].Meta.SampleCount)
-			p.trySaveProfile(t.Context(), client.LabeledProfile{Profile: empty.Profiles[0]})
+			require.NoError(t, p.trySaveProfile(t.Context(), client.LabeledProfile{Profile: empty.Profiles[0]}))
 			require.Equal(t, int64(1), failedProfiles.Value())
 			require.Len(t, storage.Profiles, 1)
 			require.Equal(t, test.stored, listener)
