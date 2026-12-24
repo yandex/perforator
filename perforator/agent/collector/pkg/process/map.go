@@ -158,7 +158,14 @@ func (p *processRegistration) observeStartTime(startTime uint64) uint64 {
 	}
 }
 
+type processActivation struct {
+	startTime uint64
+	info      unwinder.ProcessInfo
+	tlsNames  map[uint64]string
+}
+
 type processInfo struct {
+	active               *processActivation // protected by lifecycleMu, set only after native publication and BPF activation
 	currentNamespaceID   linux.CurrentNamespacePID
 	pidNamespaceIndexKey *pidNamespaceIndexKey
 	*processRegistration
@@ -983,7 +990,45 @@ func newProcessInfo() *unwinder.ProcessInfo {
 	}
 }
 
+func (a *processAnalyzer) processInfo(ctx context.Context, mainMapping *dso.Mapping) *unwinder.ProcessInfo {
+	pi := newProcessInfo()
+	if mainMapping != nil && mainMapping.DSO != nil {
+		pi.MainBinaryId = unwinder.BinaryId(mainMapping.DSO.ID)
+	}
+	a.fillMappedBinaryInfo(pi, a.exemappings)
+	if python, ok := MainPythonMapping(a.proc.Mappings()); ok {
+		pi.PythonBinary = python
+	}
+	if pi.LibjvmBinary.BaseAddress != math.MaxUint64 {
+		pi.UnwindType = unwinder.UnwindTypeMixed
+		a.log.Debug(ctx, "Enabling mixed unwinder", log.UInt32("pid", uint32(a.proc.currentNamespaceID)))
+	}
+
+	return pi
+}
+
+func (a *processAnalyzer) unchanged(ctx context.Context, main *dso.Mapping, tlsNames map[uint64]string) bool {
+	active := a.proc.active
+	if active == nil || active.startTime == 0 || active.startTime != a.proc.startTime.Load() {
+		return false
+	}
+	if a.envs != nil && !maps.Equal(a.envs, a.proc.Env()) {
+		return false
+	}
+	return maps.Equal(active.tlsNames, tlsNames) &&
+		a.reg.dsoStorage.MatchesMappings(a.proc.currentNamespaceID, a.preparedMappings) &&
+		active.info == *a.processInfo(ctx, main)
+}
+
 func (a *processAnalyzer) storeBPFMaps(ctx context.Context) error {
+	sort.Slice(a.exemappings, func(i, j int) bool {
+		return a.exemappings[i].Begin < a.exemappings[j].Begin
+	})
+	var mainMapping *dso.Mapping
+	if len(a.exemappings) > 0 {
+		mainMapping = a.exemappings[0]
+	}
+
 	// Publication and activation must belong to the same process lifetime.
 	a.proc.lifecycleMu.Lock()
 	defer a.proc.lifecycleMu.Unlock()
@@ -1000,7 +1045,23 @@ func (a *processAnalyzer) storeBPFMaps(ctx context.Context) error {
 			return fmt.Errorf("process exited before metadata publication: %w", err)
 		}
 	}
+
+	var tlsNames map[uint64]string
+	if a.reg.metadataPublisher != nil && mainMapping != nil {
+		tlsNames = mainMapping.DSO.CopyTLSNames()
+	}
+	if a.reg.metadataPublisher != nil && a.unchanged(ctx, mainMapping, tlsNames) {
+		a.reg.tryRegisterPidNamespaceCorrelation(ctx, a.proc)
+	} else if err := a.activateProcess(ctx, mainMapping, tlsNames); err != nil {
+		return err
+	}
+	a.reg.notifyProcessUpdateLocked(ctx, a.proc)
+	return nil
+}
+
+func (a *processAnalyzer) activateProcess(ctx context.Context, mainMapping *dso.Mapping, tlsNames map[uint64]string) error {
 	if a.reg.metadataPublisher != nil {
+		a.proc.active = nil
 		// Failed publication or activation must leave the updated mappings
 		// unavailable for new sampling, including for an already active PID.
 		if err := ignoreMissingBPFEntry(a.reg.state.RemoveProcess(a.proc.currentNamespaceID)); err != nil {
@@ -1015,15 +1076,8 @@ func (a *processAnalyzer) storeBPFMaps(ctx context.Context) error {
 	if a.envs != nil {
 		a.proc.setEnvs(a.envs)
 	}
-	if a.reg.pidNamespaceIndex != nil {
-		a.reg.tryRegisterPidNamespaceCorrelation(ctx, a.proc)
-	}
+	a.reg.tryRegisterPidNamespaceCorrelation(ctx, a.proc)
 	a.proc.mapslock.Lock()
-
-	sort.Slice(a.exemappings, func(i, j int) bool {
-		return a.exemappings[i].Begin < a.exemappings[j].Begin
-	})
-
 	err := a.syncMapsLocked(ctx)
 	a.proc.mapslock.Unlock()
 	if err != nil {
@@ -1035,46 +1089,27 @@ func (a *processAnalyzer) storeBPFMaps(ctx context.Context) error {
 		return fmt.Errorf("failed to synchronize process mappings: %w", err)
 	}
 
-	var mainMapping *dso.Mapping
-	if len(a.exemappings) > 0 {
-		mainMapping = a.exemappings[0]
-	}
-
 	if a.reg.metadataPublisher != nil {
 		snapshot := MetadataSnapshot{
 			Key:         a.proc.Key(),
 			Mappings:    a.reg.dsoStorage.SnapshotMappings(ctx, a.proc.currentNamespaceID),
 			Environment: maps.Clone(a.proc.Env()),
-		}
-		if mainMapping != nil && mainMapping.DSO != nil {
-			snapshot.TLSNames = mainMapping.DSO.CopyTLSNames()
+			TLSNames:    maps.Clone(tlsNames),
 		}
 		if err := a.reg.metadataPublisher.PublishProcess(ctx, snapshot); err != nil {
 			return fmt.Errorf("failed to publish process metadata: %w", err)
 		}
 	}
-	pi := newProcessInfo()
-	if mainMapping != nil && mainMapping.DSO != nil {
-		pi.MainBinaryId = unwinder.BinaryId(mainMapping.DSO.ID)
-	}
-	a.fillMappedBinaryInfo(pi, a.exemappings)
-	if python, ok := MainPythonMapping(a.proc.Mappings()); ok {
-		pi.PythonBinary = python
-	}
-	if pi.LibjvmBinary.BaseAddress != math.MaxUint64 {
-		pi.UnwindType = unwinder.UnwindTypeMixed
-		a.log.Debug(ctx, "Enabling mixed unwinder", log.UInt32("pid", uint32(a.proc.currentNamespaceID)))
-	}
-
+	pi := a.processInfo(ctx, mainMapping)
 	a.log.Debug(ctx, "Put process info", log.Any("info", pi))
 	err = a.reg.state.AddProcess(a.proc.currentNamespaceID, pi)
 	if err != nil {
 		return err
 	}
 
-	// Listener callbacks report a process ready to sample and may synchronously
-	// read its metadata.
-	a.reg.notifyProcessUpdateLocked(ctx, a.proc)
+	if a.reg.metadataPublisher != nil {
+		a.proc.active = &processActivation{startTime: a.proc.startTime.Load(), info: *pi, tlsNames: tlsNames}
+	}
 	return nil
 }
 
@@ -1338,6 +1373,9 @@ func (a *processAnalyzer) loadEnvs(ctx context.Context) error {
 
 // tryRegisterPidNamespaceCorrelation best-effort indexes pid namespace mapping to current namespace pid for a given process.
 func (r *ProcessRegistry) tryRegisterPidNamespaceCorrelation(ctx context.Context, pi *processInfo) {
+	if r.pidNamespaceIndex == nil {
+		return
+	}
 	pidnsInode, err := procfs.Open(pi.currentNamespaceID).GetNamespaces().GetPidInode()
 	if err != nil {
 		r.log.Debug(ctx, "Failed to get pid namespace inode", log.UInt32("pid", uint32(pi.currentNamespaceID)), log.Error(err))

@@ -27,14 +27,6 @@ TStringBuf Comm(const std::uint8_t (&value)[16]) {
     return {begin, terminator ? static_cast<size_t>(terminator - begin) : sizeof(value)};
 }
 
-size_t WorkloadCgroupCount(const TRawSample& sample) {
-    size_t count = sample.Cgroups().Count();
-    if (sample.Header().parent_cgroup == END_OF_CGROUP_LIST && count > 0 && count < PARENT_CGROUP_MAX_LEVELS) {
-        --count;
-    }
-    return count;
-}
-
 TSampleTimestamp NormalizeTimestamp(i64 timestampNanos) {
     constexpr i64 NanosPerSecond = 1'000'000'000;
     i64 seconds = timestampNanos / NanosPerSecond;
@@ -58,18 +50,16 @@ public:
         const TRuntimeFrameBatch& runtimeFrames,
         TRawSection<std::uint64_t> kernelStack,
         const TKernelSymbolState* kernelSymbols,
-        const TProcessState* process
+        TConstArrayRef<const TMapping*> mappings
     );
     bool AppendLbrStack(
         TLowLevelProfileBuilder::TSimpleSampleKeyBuilder& sampleKeyBuilder,
-        TRawSection<branch_record> branches,
-        const TProcessState* process
+        TConstArrayRef<TBranchFrame> frames
     );
 
 private:
-    TStackFrameId AddUserFrame(TResolvedFrameView frame, const TProcessState* process);
     TStackFrameId AddKernelFrame(ui64 address, const TKernelSymbolState* symbols);
-    TStackFrameId AddNativeFrame(ui64 address, const TProcessState* process);
+    TStackFrameId AddNativeFrame(ui64 address, const TMapping* mapping);
     TStackFrameId AddRuntimeFrame(TResolvedFrameView frame);
     TStackFrameId AddFrame(
         ui64 address,
@@ -87,7 +77,7 @@ bool TProfileStackWriter::AppendStack(
     const TRuntimeFrameBatch& runtimeFrames,
     TRawSection<std::uint64_t> kernelStack,
     const TKernelSymbolState* kernelSymbols,
-    const TProcessState* process
+    TConstArrayRef<const TMapping*> mappings
 )
 {
     bool hasFrames = false;
@@ -110,7 +100,10 @@ bool TProfileStackWriter::AppendStack(
     for (size_t i = 0; i < userFrames.size(); ++i) {
         const auto frame = userFrames[i];
         if (frame.HasData()) {
-            sampleKeyBuilder.AddFrame(AddUserFrame(frame, process));
+            const auto frameId = frame.IsNativeAddress()
+                                     ? AddNativeFrame(frame.Address(), mappings[i])
+                                     : AddRuntimeFrame(frame);
+            sampleKeyBuilder.AddFrame(frameId);
             hasFrames = true;
         }
     }
@@ -119,28 +112,13 @@ bool TProfileStackWriter::AppendStack(
 
 bool TProfileStackWriter::AppendLbrStack(
     TLowLevelProfileBuilder::TSimpleSampleKeyBuilder& sampleKeyBuilder,
-    TRawSection<branch_record> branches,
-    const TProcessState* process
+    TConstArrayRef<TBranchFrame> frames
 )
 {
-    bool hasFrames = false;
-    for (size_t i = 0; i < branches.Count(); ++i) {
-        const auto branch = branches.Read(i);
-        if (branch.from == 0 || branch.to == 0) {
-            break;
-        }
-        sampleKeyBuilder.AddFrame(AddNativeFrame(branch.from, process));
-        sampleKeyBuilder.AddFrame(AddNativeFrame(branch.to, process));
-        hasFrames = true;
+    for (const auto& frame : frames) {
+        sampleKeyBuilder.AddFrame(AddNativeFrame(frame.Address, frame.Mapping));
     }
-    return hasFrames;
-}
-
-TStackFrameId TProfileStackWriter::AddUserFrame(TResolvedFrameView frame, const TProcessState* process) {
-    if (frame.IsNativeAddress()) {
-        return AddNativeFrame(frame.Address(), process);
-    }
-    return AddRuntimeFrame(frame);
+    return !frames.empty();
 }
 
 TStackFrameId TProfileStackWriter::AddKernelFrame(ui64 address, const TKernelSymbolState* symbols) {
@@ -161,8 +139,7 @@ TStackFrameId TProfileStackWriter::AddKernelFrame(ui64 address, const TKernelSym
     return AddFrame(profileAddress, "[kernel]", {}, true, inlineChainId);
 }
 
-TStackFrameId TProfileStackWriter::AddNativeFrame(ui64 address, const TProcessState* process) {
-    const auto* mapping = address && process ? process->ResolveMapping(address) : nullptr;
+TStackFrameId TProfileStackWriter::AddNativeFrame(ui64 address, const TMapping* mapping) {
     if (mapping) {
         return AddFrame(address + mapping->Offset - mapping->Begin,
                         mapping->Path, mapping->BuildId, true, TInlineChainId::Zero());
@@ -234,21 +211,22 @@ TSampleAccumulator::TSampleAccumulator(
     for (const auto& type : valueTypes) {
         ValueTypeIds_.push_back(Builder_.AddValueType(type.Kind, type.Unit));
     }
+    if (!valueTypes.empty()) {
+        Builder_.Metadata().GetProto().set_default_sample_type(*Builder_.AddString(valueTypes.front().Kind));
+    }
 }
 
 void TSampleAccumulator::Accumulate(
-    const TGlobalProfilingState& state,
+    const TKernelSymbolState* kernelSymbols,
     const TProcessState* process,
     const TRawSample& sample,
     i64 timestampNanos,
     const TRuntimeFrameBatch* runtimeFrames,
     TConstArrayRef<ui64> values,
-    TConstArrayRef<TStringLabel> tlsLabels,
-    TStringBuf signalName
+    const TSampleMetadata& metadata
 )
 {
     Y_ENSURE(!Finished_, "sample accumulator has already been finished");
-    Y_ENSURE(state.Cgroups, "sample writing requires a cgroup snapshot");
     const auto& header = sample.Header();
     if (values.empty()) {
         return;
@@ -264,20 +242,20 @@ void TSampleAccumulator::Accumulate(
                                      sampleKeyBuilder,
                                      *runtimeFrames,
                                      sample.KernelStack(),
-                                     state.KernelSymbols.get(),
-                                     process)
-                               : stackWriter.AppendLbrStack(sampleKeyBuilder, sample.Lbr(), process);
+                                     kernelSymbols,
+                                     metadata.UserMappings)
+                               : stackWriter.AppendLbrStack(sampleKeyBuilder, metadata.BranchFrames);
     if (!hasFrames) {
         FeedTimestamp(timestampNanos);
         return;
     }
 
-    AddCommonLabels(sampleKeyBuilder, state, process, sample, tlsLabels);
+    AddCommonLabels(sampleKeyBuilder, process, sample, metadata);
     if (isFullStack && Options_.EnableAbsoluteTimestampLabel) {
         sampleKeyBuilder.AddLabel(Builder_.AddNumericLabel(GetWellKnownLabelKey(WellKnownLabel::AbsoluteTimestamp), timestampNanos));
     }
     if (header.sample_type == SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER) {
-        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::SignalName), signalName));
+        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::SignalName), metadata.SignalName));
     }
 
     TSampleInfo output{
@@ -328,10 +306,9 @@ void TSampleAccumulator::FeedTimestamp(i64 timestampNanos) {
 
 void TSampleAccumulator::AddCommonLabels(
     TLowLevelProfileBuilder::TSimpleSampleKeyBuilder& sampleKeyBuilder,
-    const TGlobalProfilingState& state,
     const TProcessState* process,
     const TRawSample& sample,
-    TConstArrayRef<TStringLabel> tlsLabels
+    const TSampleMetadata& metadata
 )
 {
     const auto& header = sample.Header();
@@ -341,41 +318,30 @@ void TSampleAccumulator::AddCommonLabels(
     sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::ProcessCommand), Comm(header.process_comm)));
     sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::ThreadCommand), Comm(header.thread_comm)));
 
-    const auto& cgroupNames = state.Cgroups->Names;
-    TStringBuf parentCgroupName;
-    if (auto it = cgroupNames.find(header.parent_cgroup); it != cgroupNames.end()) {
-        parentCgroupName = it->second.FullName;
-    }
-    sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::Cgroup), parentCgroupName));
+    sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::Cgroup), metadata.ParentCgroup));
 
     if (Options_.EnableInnermostPidns) {
         sampleKeyBuilder.AddLabel(Builder_.AddNumericLabel(GetWellKnownLabelKey(WellKnownLabel::InnermostPidnsThreadId), header.innermost_pidns_tid));
         sampleKeyBuilder.AddLabel(Builder_.AddNumericLabel(GetWellKnownLabelKey(WellKnownLabel::InnermostPidnsProcessId), header.innermost_pidns_pid));
     }
 
-    const auto cgroupIds = sample.Cgroups();
-    const auto& workloads = state.Cgroups->Workloads;
-    const size_t cgroupCount = WorkloadCgroupCount(sample);
-    for (size_t remainingCgroups = cgroupCount; remainingCgroups != 0; --remainingCgroups) {
-        TStringBuf cgroupName = "<unknown cgroup>";
-        if (auto it = cgroupNames.find(cgroupIds.Read(remainingCgroups - 1)); it != cgroupNames.end() && !it->second.BaseName.empty()) {
-            cgroupName = it->second.BaseName;
+    const auto& names = metadata.CgroupNames;
+    const auto workloadKey = GetWellKnownLabelKey(WellKnownLabel::Workload);
+    for (size_t i = names.size(); i != 0; --i) {
+        if (i == names.size() && metadata.Workload) {
+            sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(workloadKey, metadata.Workload->ServiceName));
+            sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(workloadKey, metadata.Workload->ContainerName));
+        } else {
+            const auto name = names[i - 1];
+            sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(workloadKey, name.empty() ? "<unknown cgroup>" : name));
         }
-        if (remainingCgroups == cgroupCount) {
-            if (auto it = workloads.find(cgroupName); it != workloads.end()) {
-                sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::Workload), it->second.ServiceName));
-                sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::Workload), it->second.ContainerName));
-                continue;
-            }
-        }
-        sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(GetWellKnownLabelKey(WellKnownLabel::Workload), cgroupName));
     }
     if (process) {
         for (const auto& environment : process->Environment) {
             sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(environment.Key, environment.Value));
         }
     }
-    for (const auto& label : tlsLabels) {
+    for (const auto& label : metadata.TLSLabels) {
         sampleKeyBuilder.AddLabel(Builder_.AddStringLabel(label.Key, label.Value));
     }
 }

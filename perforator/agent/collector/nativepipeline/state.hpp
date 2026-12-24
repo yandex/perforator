@@ -63,7 +63,7 @@ struct TWorkload {
 struct TCgroupState {
     ui64 Version = 0;
     THashMap<ui64, TCgroupName> Names;
-    THashMap<TString, TWorkload> Workloads;
+    THashMap<TString, THashMap<TString, TWorkload>> Workloads;
 };
 
 struct TPerfEventInfo {
@@ -94,6 +94,7 @@ struct TProfileOptions {
 struct TProfilingTarget {
     ui64 Id = 0;
     TProfileOptions ProfileOptions;
+    ui64 ActivatedAtNanos = 0;
     i64 CreatedTimestampNanos = 0;
     i64 StartTimestampNanos = 0;
     i64 EndTimestampNanos = 0;
@@ -101,6 +102,7 @@ struct TProfilingTarget {
     THashMap<ui64, TPerfEventInfo> PerfEvents;
     TUprobeBuildIdIndex Uprobes;
     bool Pending = false;
+    bool Custom = false;
 };
 
 struct TProfilingTargetState {
@@ -115,11 +117,13 @@ struct TProfilingTargetState {
     THashMap<ui64, std::shared_ptr<const TProfilingTarget>> ById;
 
     static std::shared_ptr<const TProfilingTargetState> FromSnapshot(
-        const TPerforatorTargetSnapshot& snapshot
+        const TPerforatorTargetSnapshot& snapshot,
+        const TProfilingTargetState& previous,
+        ui64 now
     );
 
     // Find borrows for this snapshot's lifetime; Get retains a selected target.
-    const TProfilingTarget* Find(ui32 pid, ui32 tid, ui64 parentCgroup) const noexcept;
+    const TProfilingTarget* Find(ui32 pid, ui32 tid, ui64 cgroup, ui64 collectedAt) const noexcept;
     std::shared_ptr<const TProfilingTarget> Get(ui64 targetId) const noexcept;
     bool Contains(ui64 targetId) const noexcept;
 };

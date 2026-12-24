@@ -95,6 +95,7 @@ public:
     TRawSection<branch_record> Lbr() const noexcept;
     TRawSection<thread_local_variable_collect_result> Tls() const noexcept;
     TRawSection<std::uint64_t> Cgroups() const noexcept;
+    std::size_t WorkloadCgroupCount() const noexcept;
     TStringBuf LanguageSections() const noexcept;
     const TRawLanguageSection* LanguageSection(language_id language) const noexcept;
     std::size_t LanguageSectionCount() const noexcept {

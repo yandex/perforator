@@ -146,6 +146,14 @@ TRawSection<std::uint64_t> TRawSample::Cgroups() const noexcept {
     return GetSection<std::uint64_t>(Header_.cgroups);
 }
 
+std::size_t TRawSample::WorkloadCgroupCount() const noexcept {
+    std::size_t count = Cgroups().Count();
+    if (Header_.parent_cgroup == END_OF_CGROUP_LIST && count > 0 && count < PARENT_CGROUP_MAX_LEVELS) {
+        --count;
+    }
+    return count;
+}
+
 TStringBuf TRawSample::LanguageSections() const noexcept {
     return {Data_ + Header_.language_sections.offset, Header_.language_sections.size};
 }

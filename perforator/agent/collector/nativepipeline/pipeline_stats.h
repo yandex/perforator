@@ -16,5 +16,10 @@ typedef struct {
     uint64_t ProfileBuildFailures;
     uint64_t UnresolvedPerfEvents;
     uint64_t ClockUpdateErrors;
+    // Nonzero user IPs and the innermost cgroup, once per record before fan-out.
+    uint64_t MappingHits;
+    uint64_t MappingMisses;
+    uint64_t CgroupHits;
+    uint64_t CgroupMisses;
     TPerforatorSampleLabelStats SampleLabels;
 } TPerforatorNativePipelineStats;

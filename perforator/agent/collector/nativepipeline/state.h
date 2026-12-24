@@ -83,6 +83,7 @@ typedef struct {
     TPerforatorStringView CgroupBaseName;
     TPerforatorStringView ServiceName;
     TPerforatorStringView ContainerName;
+    TPerforatorStringView ParentPath;
 } TPerforatorWorkload;
 
 typedef struct {

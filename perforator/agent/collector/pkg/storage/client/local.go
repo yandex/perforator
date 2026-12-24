@@ -12,6 +12,7 @@ import (
 
 	"github.com/yandex/perforator/library/go/core/log"
 	"github.com/yandex/perforator/perforator/agent/collector/pkg/binary"
+	"github.com/yandex/perforator/perforator/agent/collector/pkg/profileformat"
 	"github.com/yandex/perforator/perforator/pkg/atomicfs"
 	perforatorstorage "github.com/yandex/perforator/perforator/proto/storage"
 )
@@ -34,6 +35,7 @@ type LocalStorageConfig struct {
 type LocalStorage struct {
 	conf           *LocalStorageConfig
 	l              log.Logger
+	profileFormat  profileformat.ProfileFormat
 	ringBufferSize int
 	counter        int
 }
@@ -58,7 +60,7 @@ func checkDir(path string) error {
 	return nil
 }
 
-func NewLocalStorage(conf *LocalStorageConfig, l log.Logger) (*LocalStorage, error) {
+func NewLocalStorage(conf *LocalStorageConfig, l log.Logger, format profileformat.ProfileFormat) (*LocalStorage, error) {
 	err := checkDir(conf.ProfileDir)
 	if err != nil {
 		return nil, err
@@ -81,6 +83,7 @@ func NewLocalStorage(conf *LocalStorageConfig, l log.Logger) (*LocalStorage, err
 	return &LocalStorage{
 		conf:           conf,
 		l:              l,
+		profileFormat:  format,
 		ringBufferSize: ringBufferSize,
 		counter:        0,
 	}, nil
@@ -97,12 +100,18 @@ func (s *LocalStorage) StoreProfile(ctx context.Context, profile LabeledProfile)
 	if profile.Profile == nil || profile.Profile.Bundle == nil {
 		return errors.New("profile has no serialized body")
 	}
-	body := profile.Profile.Bundle.GetYaprof()
-	if len(body) == 0 {
-		body = profile.Profile.Bundle.GetPprof()
+	var body []byte
+	var err error
+	switch s.profileFormat {
+	case profileformat.Pprof:
+		body, err = profile.Profile.Bundle.GetOrConvertPprof()
+	case profileformat.Yaprof:
+		body, err = profile.Profile.Bundle.GetOrConvertYaprof()
+	default:
+		return fmt.Errorf("unsupported profile format %q", s.profileFormat)
 	}
-	if len(body) == 0 {
-		return errors.New("profile has no serialized body")
+	if err != nil {
+		return fmt.Errorf("failed to get %s profile: %w", s.profileFormat, err)
 	}
 	types := eventTypesToString(profile.Profile.Meta.EventTypes)
 	name := fmt.Sprintf("profile.%s.%d.tar.gz", types, s.counter%s.ringBufferSize)

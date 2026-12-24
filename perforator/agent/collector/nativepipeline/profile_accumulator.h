@@ -7,6 +7,8 @@
 #include <perforator/lib/profile/builder.h>
 #include <perforator/proto/profile/profile.pb.h>
 
+#include <library/cpp/containers/stack_vector/stack_vec.h>
+
 #include <util/generic/array_ref.h>
 #include <util/generic/hash.h>
 #include <util/generic/strbuf.h>
@@ -24,6 +26,24 @@ enum class EProfileOutput {
 struct TSampleValueType {
     TString Kind;
     TString Unit;
+};
+
+struct TBranchFrame {
+    ui64 Address;
+    const TMapping* Mapping;
+};
+
+// Mappings, names and workload borrow the snapshots for one raw sample.
+struct TSampleMetadata {
+    // One slot per raw user frame, including zero addresses and missing mappings.
+    TStackVec<const TMapping*, 128> UserMappings;
+    TStackVec<TBranchFrame, 2 * 32> BranchFrames;
+    TStringBuf ParentCgroup;
+    // Innermost first, in the same order as the raw cgroup IDs.
+    TStackVec<TStringBuf, PARENT_CGROUP_MAX_LEVELS> CgroupNames;
+    const TWorkload* Workload = nullptr;
+    TStackVec<TStringLabel, 4> TLSLabels;
+    TString SignalName;
 };
 
 struct TCompletedProfile {
@@ -50,18 +70,16 @@ public:
     TSampleAccumulator& operator=(const TSampleAccumulator&) = delete;
 
     // Inputs are borrowed for the call; runtimeFrames is required for Event output.
-    // signalName is supplied for signal samples, including an empty unknown name.
     // Values follow the schema supplied at construction.
     // Allocation failure requires discarding this accumulator.
     void Accumulate(
-        const TGlobalProfilingState& state,
+        const TKernelSymbolState* kernelSymbols,
         const TProcessState* process,
         const TRawSample& sample,
         i64 timestampNanos,
         const TRuntimeFrameBatch* runtimeFrames,
         TConstArrayRef<ui64> values,
-        TConstArrayRef<TStringLabel> tlsLabels,
-        TStringBuf signalName = {}
+        const TSampleMetadata& metadata
     );
 
     TCompletedProfile Finish();
@@ -70,10 +88,9 @@ private:
     void FeedTimestamp(i64 timestampNanos);
     void AddCommonLabels(
         NProfile::TProfileBuilder::TSimpleSampleKeyBuilder& sampleKeyBuilder,
-        const TGlobalProfilingState& state,
         const TProcessState* process,
         const TRawSample& sample,
-        TConstArrayRef<TStringLabel> tlsLabels
+        const TSampleMetadata& metadata
     );
 
     TVector<NProfile::TValueTypeId> ValueTypeIds_;

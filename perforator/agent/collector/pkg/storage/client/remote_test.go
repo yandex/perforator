@@ -103,14 +103,14 @@ func TestSerializedStorage(t *testing.T) {
 
 				skip := true
 				dir := t.TempDir()
-				local, err := NewLocalStorage(&LocalStorageConfig{ProfileDir: dir, SkipBinaries: &skip}, logger.Logger())
+				local, err := NewLocalStorage(&LocalStorageConfig{ProfileDir: dir, SkipBinaries: &skip}, logger.Logger(), output)
 				require.NoError(t, err)
 				require.NoError(t, local.StoreProfile(t.Context(), labeled))
 				data, err := os.ReadFile(filepath.Join(dir, "profile.signal.count.0.tar.gz"))
 				require.NoError(t, err)
-				expected := r.Bundle.GetYaprof()
-				if len(expected) == 0 {
-					expected = r.Bundle.GetPprof()
+				expected := req.GetProfileBytes()
+				if output == profileformat.Yaprof {
+					expected = req.YaprofBytes
 				}
 				require.Equal(t, expected, data)
 			})
@@ -149,7 +149,7 @@ func TestStoragePreservesOriginalProfiles(t *testing.T) {
 	t.Run("local", func(t *testing.T) {
 		skip := true
 		dir := t.TempDir()
-		local, err := NewLocalStorage(&LocalStorageConfig{ProfileDir: dir, SkipBinaries: &skip}, logger.Logger())
+		local, err := NewLocalStorage(&LocalStorageConfig{ProfileDir: dir, SkipBinaries: &skip}, logger.Logger(), profileformat.Yaprof)
 		require.NoError(t, err)
 		require.NoError(t, local.StoreProfile(t.Context(), labeled))
 		data, err := os.ReadFile(filepath.Join(dir, "profile.cpu.cycles.0.tar.gz"))
@@ -160,7 +160,7 @@ func TestStoragePreservesOriginalProfiles(t *testing.T) {
 
 func TestStorageConversionErrors(t *testing.T) {
 	logger := xlog.ForTest(t)
-	local := &LocalStorage{conf: &LocalStorageConfig{ProfileDir: t.TempDir()}, ringBufferSize: 1}
+	local := &LocalStorage{conf: &LocalStorageConfig{ProfileDir: t.TempDir()}, ringBufferSize: 1, profileFormat: profileformat.Pprof}
 	for _, r := range []*profileresult.Result{nil, {}, {Bundle: bundle.NewBundle(nil, nil)}} {
 		labeled := LabeledProfile{Profile: r}
 		require.Error(t, local.StoreProfile(t.Context(), labeled))

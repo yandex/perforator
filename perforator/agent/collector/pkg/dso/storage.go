@@ -282,6 +282,27 @@ func (d *Storage) ResolveTLSName(ctx context.Context, pid linux.CurrentNamespace
 	return name, nil
 }
 
+// MatchesMappings compares the complete executable image, including anonymous
+// mappings and the DSO identities used in BPF. Both lists are in address order.
+func (d *Storage) MatchesMappings(pid linux.CurrentNamespacePID, next []*Mapping) bool {
+	current := d.findProcess(pid)
+	if current == nil || next == nil {
+		return false
+	}
+	current.lock.RLock()
+	defer current.lock.RUnlock()
+	if !current.sorted || len(current.maps) != len(next) {
+		return false
+	}
+	for i, m := range next {
+		prev := &current.maps[i].Mapping
+		if prev.DSO != m.DSO || prev.BaseAddress != m.BaseAddress || prev.Snapshot() != m.Snapshot() {
+			return false
+		}
+	}
+	return true
+}
+
 // SnapshotMappings returns an owned copy of all stored executable mappings,
 // sorted by address, including mappings without a BPF binary ID.
 func (d *Storage) SnapshotMappings(ctx context.Context, pid linux.CurrentNamespacePID) []MappingSnapshot {

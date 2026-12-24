@@ -7,8 +7,6 @@
 #include "runtime.hpp"
 #include "state.hpp"
 
-#include <library/cpp/containers/stack_vector/stack_vec.h>
-
 #include <util/generic/hash.h>
 #include <util/generic/hash_set.h>
 #include <util/generic/vector.h>
@@ -86,6 +84,7 @@ private:
         std::chrono::steady_clock::time_point IntervalStart{};
         std::shared_ptr<const TProfilingTarget> Target;
         std::map<TProfileKey, TSampleAccumulator> Profiles;
+        std::exception_ptr BuildError;
     };
 
     struct TProfileSample {
@@ -95,8 +94,7 @@ private:
         std::shared_ptr<const TProcessState> Process;
         std::optional<i64> UnixNanos;
         std::optional<TRuntimeFrameBatch> RuntimeFrames;
-        TString SignalName;
-        TStackVec<TStringLabel, 4> TLSLabels;
+        TSampleMetadata Metadata;
     };
 
     std::exception_ptr FlushTargetProfiles(
@@ -108,6 +106,8 @@ private:
         const record_sample_header& header,
         std::optional<i64>& sampleUnixNanos
     );
+    static void PrepareBranchFrames(TProfileSample& sample);
+    void ResolveCgroups(TProfileSample& sample);
     void PrepareTLSLabels(TProfileSample& sample);
     void MaybeFlushTarget(const TProfilingTarget& target, TVector<TCompletedProfile>& profiles);
     void AccumulateIntoProfile(

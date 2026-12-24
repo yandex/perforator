@@ -4,6 +4,7 @@ SRCS(
     cgroupevent.go
     container_resolver.go
     event_listener.go
+    native_pipeline.go
     native_profile_upload.go
     native_runtime.go
     native_targets.go

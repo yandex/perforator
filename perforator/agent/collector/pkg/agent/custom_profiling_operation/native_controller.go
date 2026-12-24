@@ -130,7 +130,7 @@ func (o *nativeOperationController) Stop(ctx context.Context) error {
 func (o *nativeOperationController) targetPID() (linux.CurrentNamespacePID, error) {
 	process := o.spec.Target.GetNodeProcess()
 	if process == nil {
-		return 0, nil
+		return 0, errors.New("native CPO requires a node process target")
 	}
 	if process.PidNamespaceInode == 0 {
 		return linux.CurrentNamespacePID(process.ProcessID), nil

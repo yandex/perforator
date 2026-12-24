@@ -101,7 +101,8 @@ std::shared_ptr<const TCgroupState> BuildCgroupState(const TPerforatorCgroupSnap
 
     for (size_t i = 0; i < snapshot.WorkloadCount; ++i) {
         const auto& workload = snapshot.Workloads[i];
-        auto [_, inserted] = result->Workloads.emplace(
+        auto& pod = result->Workloads[CopyString(workload.ParentPath, "workload parent path")];
+        auto [_, inserted] = pod.emplace(
             CopyString(workload.CgroupBaseName, "workload cgroup name"),
             TWorkload{
                 .ServiceName = CopyString(workload.ServiceName, "workload service name"),
@@ -113,7 +114,12 @@ std::shared_ptr<const TCgroupState> BuildCgroupState(const TPerforatorCgroupSnap
     return result;
 }
 
-std::shared_ptr<const TProfilingTargetState> BuildProfilingTargetState(const TPerforatorTargetSnapshot& snapshot) {
+std::shared_ptr<const TProfilingTargetState> BuildProfilingTargetState(
+    const TPerforatorTargetSnapshot& snapshot,
+    const TProfilingTargetState& previous,
+    ui64 now
+)
+{
     ValidateArray(snapshot.BaseUprobes, snapshot.BaseUprobeCount, "base target uprobes");
     ValidateArray(snapshot.Targets, snapshot.TargetCount, "profiling targets");
 
@@ -138,6 +144,8 @@ std::shared_ptr<const TProfilingTargetState> BuildProfilingTargetState(const TPe
         auto target = std::make_shared<TProfilingTarget>();
         Y_ENSURE(result->ById.emplace(source.Id, target).second, "target snapshot contains duplicate id " << source.Id);
         target->Id = source.Id;
+        const auto* old = previous.ById.FindPtr(source.Id);
+        target->ActivatedAtNanos = old ? (*old)->ActivatedAtNanos : now;
         target->Pending = source.Pending != 0;
         target->CreatedTimestampNanos = source.CreatedTimestampNanos;
         target->StartTimestampNanos = source.StartTimestampNanos;
@@ -192,6 +200,7 @@ std::shared_ptr<const TProfilingTargetState> BuildProfilingTargetState(const TPe
                 break;
             }
             case PERFORATOR_TARGET_CUSTOM:
+                target->Custom = true;
                 Y_ENSURE(source.Key <= std::numeric_limits<ui32>::max(),
                          "custom target PID does not fit uint32");
                 Y_ENSURE(target->StartTimestampNanos == 0 || target->EndTimestampNanos == 0 ||
@@ -281,23 +290,25 @@ const TVector<TUprobeOutput>* FindUprobes(
 }
 
 std::shared_ptr<const TProfilingTargetState> TProfilingTargetState::FromSnapshot(
-    const TPerforatorTargetSnapshot& snapshot
+    const TPerforatorTargetSnapshot& snapshot,
+    const TProfilingTargetState& previous,
+    ui64 now
 )
 {
-    return BuildProfilingTargetState(snapshot);
+    return BuildProfilingTargetState(snapshot, previous, now);
 }
 
-const TProfilingTarget* TProfilingTargetState::Find(ui32 pid, ui32 tid, ui64 parentCgroup) const noexcept {
-    if (WholeSystem) {
+const TProfilingTarget* TProfilingTargetState::Find(ui32 pid, ui32 tid, ui64 cgroup, ui64 collectedAt) const noexcept {
+    if (WholeSystem && WholeSystem->ActivatedAtNanos <= collectedAt) {
         return WholeSystem;
     }
-    if (auto it = Processes.find(pid); it != Processes.end()) {
+    if (auto it = Processes.find(pid); it != Processes.end() && it->second->ActivatedAtNanos <= collectedAt) {
         return it->second;
     }
-    if (auto it = Processes.find(tid); it != Processes.end()) {
+    if (auto it = Processes.find(tid); it != Processes.end() && it->second->ActivatedAtNanos <= collectedAt) {
         return it->second;
     }
-    if (auto it = Cgroups.find(parentCgroup); it != Cgroups.end()) {
+    if (auto it = Cgroups.find(cgroup); it != Cgroups.end() && it->second->ActivatedAtNanos <= collectedAt) {
         return it->second;
     }
     return nullptr;

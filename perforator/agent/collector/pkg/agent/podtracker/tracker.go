@@ -18,6 +18,9 @@ type podTargetUpdater interface {
 }
 
 type Tracker struct {
+	// PublishPods supplies a validated snapshot to targets that resolve containers themselves.
+	PublishPods func([]deploysystem.Pod) error
+
 	refreshPeriod time.Duration
 	log           log.Logger
 	source        deploysystem.Source
@@ -57,18 +60,22 @@ func (p *Tracker) refresh(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("observe local pods: %w", err)
 	}
-	configs := make([]*profiler.CgroupConfig, 0, len(snapshot.Pods))
-	for _, pod := range snapshot.Pods {
-		configs = append(configs, &profiler.CgroupConfig{
-			Name: string(pod.CgroupPath),
-			Opts: []profiler.TraceOption{
-				profiler.WithProfileLabels(podProfileLabels(snapshot.Host, p.defaults, pod.Metadata, p.labels)),
-				profiler.WithTargetContainerResolver(p.cache.ContainersForPod(pod.CgroupPath)),
-			},
-		})
-	}
 	if err := p.cache.Publish(snapshot); err != nil {
 		return fmt.Errorf("publish local pods: %w", err)
+	}
+	if p.PublishPods != nil {
+		if err := p.PublishPods(snapshot.Pods); err != nil {
+			return fmt.Errorf("publish pod metadata: %w", err)
+		}
+	}
+	configs := make([]*profiler.CgroupConfig, 0, len(snapshot.Pods))
+	for _, pod := range snapshot.Pods {
+		opts := make([]profiler.TraceOption, 0, 2)
+		opts = append(opts, profiler.WithProfileLabels(podProfileLabels(snapshot.Host, p.defaults, pod.Metadata, p.labels)))
+		if p.PublishPods == nil {
+			opts = append(opts, profiler.WithTargetContainerResolver(p.cache.ContainersForPod(pod.CgroupPath)))
+		}
+		configs = append(configs, &profiler.CgroupConfig{Name: string(pod.CgroupPath), Opts: opts})
 	}
 	return p.targets.TraceCgroups(configs)
 }

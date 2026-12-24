@@ -1,7 +1,9 @@
 #include "processor.h"
 
+#include <library/cpp/containers/stack_vector/stack_vec.h>
 #include <library/cpp/int128/int128.h>
 
+#include <util/generic/algorithm.h>
 #include <util/generic/yexception.h>
 #include <util/string/cast.h>
 
@@ -193,9 +195,12 @@ std::exception_ptr TProfileProcessor::FlushTargetProfiles(
             }
         }
     }
+    if (error && target.Target && target.Target->Custom && !target.BuildError) {
+        target.BuildError = error;
+    }
     target.Profiles.clear();
     target.Target.reset();
-    return error;
+    return target.BuildError ? target.BuildError : error;
 }
 
 void TProfileProcessor::ProcessSample(
@@ -212,8 +217,8 @@ void TProfileProcessor::ProcessSample(
     processedTargets = 0;
     const auto& header = sample.Header();
     TProfileSample profileSample{.State = std::move(state), .Targets = targets, .Raw = sample};
-    const auto& metadata = profileSample.State;
-    const auto* continuousTarget = targets.Find(header.pid, header.tid, header.parent_cgroup);
+    const auto& snapshot = profileSample.State;
+    const auto* continuousTarget = targets.Find(header.pid, header.tid, header.parent_cgroup, header.collection_time);
     TStackVec<const TProfilingTarget*, 4> sampleTargets;
     const auto discard = [&](const TProfilingTarget& target) {
         return removedTargets && target.Pending && removedTargets->contains(&target);
@@ -241,34 +246,42 @@ void TProfileProcessor::ProcessSample(
     if (sampleTargets.empty()) {
         return;
     }
-    profileSample.Process = metadata.FindProcess({header.pid, header.starttime});
+    profileSample.Process = snapshot.FindProcess({header.pid, header.starttime});
     const auto& process = profileSample.Process;
     const auto stack = sample.UserStack();
-    if (ObserveProcess_) {
-        bool needsRescan = !process || process->StartTime == 0;
-        for (size_t i = 0; i < stack.Count() && !needsRescan; ++i) {
-            const auto address = stack.Read(i);
-            needsRescan = address != 0 && !process->ResolveMapping(address);
+    auto& mappings = profileSample.Metadata.UserMappings;
+    mappings.reserve(stack.Count());
+    bool needsRescan = !process || process->StartTime == 0;
+    for (size_t i = 0; i < stack.Count(); ++i) {
+        const auto address = stack.Read(i);
+        const auto* mapping = address && process ? process->ResolveMapping(address) : nullptr;
+        mappings.push_back(mapping);
+        if (!address) {
+            continue;
         }
+        if (mapping) {
+            ++Stats_.MappingHits;
+        } else {
+            ++Stats_.MappingMisses;
+            needsRescan = true;
+        }
+    }
+    if (ObserveProcess_) {
         ObserveProcess_(header.pid, header.starttime, needsRescan);
     }
-    if (process) {
-        PrepareTLSLabels(profileSample);
-    }
+    ResolveCgroups(profileSample);
+    PrepareTLSLabels(profileSample);
     switch (header.sample_type) {
         case SAMPLE_TYPE_PERF_EVENT: {
             const ui64 eventId = header.sample_config.perf_event.id;
-            const auto& perfEvents = metadata.Global.PerfEvents->Events;
-            const auto globalEvent = perfEvents.find(eventId);
-            const TPerfEventInfo* event = nullptr;
-            if (globalEvent != perfEvents.end()) {
-                event = &globalEvent->second;
-            } else if (auto it = targets.CustomPerfEvents.find(eventId); it != targets.CustomPerfEvents.end()) {
-                if (sampleTargets.front() == continuousTarget) {
-                    sampleTargets.erase(sampleTargets.begin());
-                }
-                event = &it->second;
-            } else {
+            const auto* event = snapshot.Global.PerfEvents->Events.FindPtr(eventId);
+            if (!event) {
+                event = targets.CustomPerfEvents.FindPtr(eventId);
+                EraseIf(sampleTargets, [&](const auto* target) {
+                    return target == continuousTarget ? event != nullptr : !target->PerfEvents.contains(eventId);
+                });
+            }
+            if (!event) {
                 ++Stats_.UnresolvedPerfEvents;
                 if (!TraceLbr_ || sample.Lbr().Empty()) {
                     return;
@@ -293,6 +306,7 @@ void TProfileProcessor::ProcessSample(
             std::optional<TProfileKey> lbrKey;
             if (TraceLbr_) {
                 lbrKey.emplace("lbr", "lbr", "stacks", EProfileOutput::LastBranchRecords);
+                PrepareBranchFrames(profileSample);
             }
             for (const auto* target : sampleTargets) {
                 if (eventKey) {
@@ -317,7 +331,7 @@ void TProfileProcessor::ProcessSample(
         }
         case SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER:
             if (TraceSignals_) {
-                profileSample.SignalName = SignalName_(header.sample_config.sig);
+                profileSample.Metadata.SignalName = SignalName_(header.sample_config.sig);
                 const ui64 value = 1;
                 const TProfileKey key{"signal", "signal", "count"};
                 for (const auto* target : sampleTargets) {
@@ -326,13 +340,12 @@ void TProfileProcessor::ProcessSample(
             }
             break;
         case SAMPLE_TYPE_UPROBE: {
-            const ui64 address = stack.Empty() ? 0 : stack.Read(0);
-            const auto* mapping = address && process ? process->ResolveMapping(address) : nullptr;
+            const auto* mapping = mappings.empty() ? nullptr : mappings.front();
             if (!mapping || mapping->BuildId.empty()) {
                 sampleTargets.clear();
                 break;
             }
-            const ui64 offset = address - mapping->Begin + mapping->FileOffset;
+            const ui64 offset = stack.Read(0) - mapping->Begin + mapping->FileOffset;
             size_t consumerCount = 0;
             const ui64 value = 1;
             for (const auto* target : sampleTargets) {
@@ -392,9 +405,57 @@ bool TProfileProcessor::MayMatchCustom(
            (target.EndTimestampNanos == 0 || *sampleUnixNanos <= target.EndTimestampNanos);
 }
 
+void TProfileProcessor::PrepareBranchFrames(TProfileSample& sample) {
+    const auto branches = sample.Raw.Lbr();
+    const auto& process = sample.Process;
+    auto& frames = sample.Metadata.BranchFrames;
+    for (size_t i = 0; i < branches.Count(); ++i) {
+        const auto branch = branches.Read(i);
+        if (!branch.from || !branch.to) {
+            break;
+        }
+        frames.push_back({branch.from, process ? process->ResolveMapping(branch.from) : nullptr});
+        frames.push_back({branch.to, process ? process->ResolveMapping(branch.to) : nullptr});
+    }
+}
+
+void TProfileProcessor::ResolveCgroups(TProfileSample& sample) {
+    const auto& cgroups = *sample.State.Global.Cgroups;
+    auto& metadata = sample.Metadata;
+    const auto parentId = sample.Raw.Header().parent_cgroup;
+    const auto parent = cgroups.Names.find(parentId);
+    if (parent != cgroups.Names.end()) {
+        metadata.ParentCgroup = parent->second.FullName;
+    }
+
+    const auto ids = sample.Raw.Cgroups();
+    const size_t count = sample.Raw.WorkloadCgroupCount();
+    auto& names = metadata.CgroupNames;
+    for (size_t i = 0; i < count; ++i) {
+        const auto id = ids.Read(i);
+        const auto it = id == parentId ? parent : cgroups.Names.find(id);
+        names.push_back(it == cgroups.Names.end() ? TStringBuf{} : TStringBuf{it->second.BaseName});
+    }
+    if (!names.empty() && !names.front().empty()) {
+        ++Stats_.CgroupHits;
+    } else {
+        ++Stats_.CgroupMisses;
+    }
+
+    if (names.empty() || names.back().empty()) {
+        return;
+    }
+    auto parentPath = metadata.ParentCgroup;
+    parentPath.SkipPrefix("/");
+    if (const auto pod = cgroups.Workloads.find(parentPath); pod != cgroups.Workloads.end()) {
+        if (const auto workload = pod->second.find(names.back()); workload != pod->second.end()) {
+            metadata.Workload = &workload->second;
+        }
+    }
+}
+
 void TProfileProcessor::PrepareTLSLabels(TProfileSample& sample) {
     const auto tls = sample.Raw.Tls();
-    const auto& keys = sample.Process->TLSLabelKeys;
     auto& stats = Stats_.SampleLabels;
     for (size_t i = 0; i < tls.Count(); ++i) {
         const auto variable = tls.Read(i);
@@ -405,11 +466,14 @@ void TProfileProcessor::PrepareTLSLabels(TProfileSample& sample) {
         }
         ++stats.TLSValuesFormatted;
         stats.TLSFormattedBytes += value->size();
-        if (const auto key = keys.find(variable.offset); key != keys.end()) {
-            sample.TLSLabels.push_back({key->second, TString{*value}});
-        } else {
-            ++stats.TLSResolveErrors;
+        if (sample.Process) {
+            const auto& keys = sample.Process->TLSLabelKeys;
+            if (const auto key = keys.find(variable.offset); key != keys.end()) {
+                sample.Metadata.TLSLabels.push_back({key->second, TString{*value}});
+                continue;
+            }
         }
+        ++stats.TLSResolveErrors;
     }
 }
 
@@ -468,14 +532,13 @@ void TProfileProcessor::AccumulateIntoProfile(
             sample.RuntimeFrames.emplace(ResolveRuntimeFrames(sample.Raw, RuntimeResolver_));
         }
         profileIt->second.Accumulate(
-            sample.State.Global,
+            sample.State.Global.KernelSymbols.get(),
             sample.Process.get(),
             sample.Raw,
             *sample.UnixNanos,
             sample.RuntimeFrames ? &*sample.RuntimeFrames : nullptr,
             values,
-            sample.TLSLabels,
-            sample.SignalName
+            sample.Metadata
         );
     } catch (const std::bad_alloc&) {
         profiles.erase(profileIt);

@@ -3,6 +3,7 @@
 #include "pipeline_stats.h"
 #include "state.h"
 
+#include <perforator/agent/collector/progs/unwinder/contract/language_ids.h>
 #include <perforator/lib/profile/c/error.h>
 
 #include <stddef.h>
@@ -30,6 +31,7 @@ typedef struct {
     uint8_t TraceLbr;
     uint8_t TraceSignals;
     uint8_t EmitSampleTimestamps;
+    uint16_t LanguageFrameSizes[PERFORATOR_LANGUAGE_COUNT];
 } TPerforatorNativePipelineConfig;
 
 typedef struct {
@@ -86,8 +88,12 @@ void PerforatorNativePipelineDispose(TPerforatorNativePipeline pipeline);
 // Poll or Drain finishes the target using samples collected through the time of removal.
 TPerforatorError PerforatorNativePipelineReplaceTargets(
     TPerforatorNativePipeline pipeline,
-    const TPerforatorTargetSnapshot* snapshot
+    const TPerforatorTargetSnapshot* snapshot,
+    uint8_t tentative
 );
+
+// Finish a successful tentative update before any other pipeline call.
+void PerforatorNativePipelineFinishTargetUpdate(TPerforatorNativePipeline pipeline, uint8_t commit);
 
 // Dispose output even on error. A read failure still finalizes removed targets
 // from samples read so far.

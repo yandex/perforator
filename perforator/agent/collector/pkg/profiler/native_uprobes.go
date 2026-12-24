@@ -47,6 +47,9 @@ func (u *NativeUprobe) Attach() error {
 	p := u.profiler
 	p.debugmu.Lock()
 	defer p.debugmu.Unlock()
+	if p.native != nil && p.native.stopping {
+		return ErrStopped
+	}
 	if err := u.attachLocked(); err != nil {
 		return err
 	}

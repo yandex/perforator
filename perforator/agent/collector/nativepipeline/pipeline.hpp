@@ -9,6 +9,7 @@
 
 #include <util/generic/hash_set.h>
 
+#include <array>
 #include <chrono>
 #include <exception>
 #include <memory>
@@ -35,7 +36,8 @@ public:
 
     void Poll(int timeoutMs, TVector<TCompletedProfile>& profiles);
     void Drain(TVector<TCompletedProfile>& profiles);
-    void ReplaceTargets(const TPerforatorTargetSnapshot& snapshot);
+    void ReplaceTargets(const TPerforatorTargetSnapshot& snapshot, bool tentative = false);
+    void FinishTargetUpdate(bool commit) noexcept;
     TPerforatorNativePipelineStats GetStats() const;
 
 private:
@@ -55,6 +57,7 @@ private:
     void CheckReadResult(int status, const char* operation);
 
     TStateStore& State_;
+    const std::array<ui16, PERFORATOR_LANGUAGE_COUNT> LanguageFrameSizes_;
     std::shared_ptr<const TProfilingTargetState> Targets_ = std::make_shared<TProfilingTargetState>();
     TPerforatorNativePipelineStats Stats_{};
     TGoRuntimeResolver RuntimeResolver_;

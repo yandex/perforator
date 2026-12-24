@@ -61,6 +61,7 @@ type CgroupName struct {
 }
 
 type Workload struct {
+	ParentPath     string
 	CgroupBaseName string
 	ServiceName    string
 	ContainerName  string
@@ -403,7 +404,7 @@ func cgroupStringBytes(snapshot *CgroupSnapshot) int {
 		size += len(name.BaseName) + len(name.FullName)
 	}
 	for _, workload := range snapshot.Workloads {
-		size += len(workload.CgroupBaseName) + len(workload.ServiceName) + len(workload.ContainerName)
+		size += len(workload.ParentPath) + len(workload.CgroupBaseName) + len(workload.ServiceName) + len(workload.ContainerName)
 	}
 	return size
 }
@@ -428,6 +429,7 @@ func (s *State) ReplaceCgroups(snapshot *CgroupSnapshot) error {
 	workloads := cArray[C.TPerforatorWorkload](&arena, len(snapshot.Workloads))
 	for i, workload := range snapshot.Workloads {
 		workloads[i] = C.TPerforatorWorkload{
+			ParentPath:     strings.put(workload.ParentPath),
 			CgroupBaseName: strings.put(workload.CgroupBaseName),
 			ServiceName:    strings.put(workload.ServiceName),
 			ContainerName:  strings.put(workload.ContainerName),

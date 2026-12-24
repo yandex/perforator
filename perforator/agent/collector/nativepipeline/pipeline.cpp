@@ -15,6 +15,7 @@
 #include <util/generic/yexception.h>
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <cstdlib>
@@ -248,6 +249,7 @@ TPipeline::TPipeline(
     TMonotonicClockConverter::TClockReader readClock
 )
     : State_{state}
+    , LanguageFrameSizes_{std::to_array(config.LanguageFrameSizes)}
     , RuntimeResolver_{config.RuntimeResolverHandle}
     , Now_{now}
     , Processor_{
@@ -369,8 +371,9 @@ void TPipeline::FlushAll(TVector<TCompletedProfile>& profiles) {
     }
 }
 
-void TPipeline::ReplaceTargets(const TPerforatorTargetSnapshot& snapshot) {
-    auto next = TProfilingTargetState::FromSnapshot(snapshot);
+void TPipeline::ReplaceTargets(const TPerforatorTargetSnapshot& snapshot, bool tentative) {
+    const auto now = MonotonicNowNanos();
+    auto next = TProfilingTargetState::FromSnapshot(snapshot, *Targets_, now);
 
     for (const auto& retirement : Retirements_) {
         for (const auto* target : retirement.RemovedTargets) {
@@ -384,15 +387,26 @@ void TPipeline::ReplaceTargets(const TPerforatorTargetSnapshot& snapshot) {
             removed.insert(target.get());
         }
     }
-    if (!removed.empty()) {
+    // Keep the previous snapshot until the source update succeeds, even for a pure addition.
+    if (tentative || !removed.empty()) {
         Retirements_.push_back({
-            .StoppedAtNanos = MonotonicNowNanos(),
+            .StoppedAtNanos = now,
             .Targets = Targets_,
-            .PerfEvents = State_.Snapshot().Global.PerfEvents,
+            .PerfEvents = removed.empty() ? nullptr : State_.Snapshot().Global.PerfEvents,
             .RemovedTargets = std::move(removed),
         });
     }
     Targets_ = std::move(next);
+}
+
+void TPipeline::FinishTargetUpdate(bool commit) noexcept {
+    auto& previous = Retirements_.back();
+    if (!commit) {
+        Targets_ = std::move(previous.Targets);
+    }
+    if (!commit || previous.RemovedTargets.empty()) {
+        Retirements_.pop_back();
+    }
 }
 
 std::exception_ptr TPipeline::FinishRetirements(TVector<TCompletedProfile>& profiles) {
@@ -437,9 +451,16 @@ bool TPipeline::OnPerfEvent(void* context, int, const perf_event_header* event) 
             std::optional<TRawSample> sample;
             try {
                 sample.emplace(TRawSample::Parse(record));
-            } catch (...) {
+            } catch (const yexception&) {
                 ++self->Stats_.SamplesMalformed;
                 return !self->CallbackError_;
+            }
+            for (size_t i = 0; i < sample->LanguageSectionCount(); ++i) {
+                const auto& section = sample->LanguageSectionAt(i);
+                if (section.ElementSize() != self->LanguageFrameSizes_[section.Language()]) {
+                    ++self->Stats_.SamplesMalformed;
+                    return !self->CallbackError_;
+                }
             }
             ++self->Stats_.SampleRecordsParsed;
             self->Stats_.BpfRuntimeNanos += sample->Header().runtime;
@@ -569,14 +590,19 @@ void PerforatorNativeProfilesDispose(TPerforatorNativeProfiles* profiles) {
 
 TPerforatorError PerforatorNativePipelineReplaceTargets(
     TPerforatorNativePipeline pipeline,
-    const TPerforatorTargetSnapshot* snapshot
+    const TPerforatorTargetSnapshot* snapshot,
+    uint8_t tentative
 )
 {
     return InterceptExceptions([&] {
         Y_ENSURE(pipeline, "expected a non-null native pipeline");
         Y_ENSURE(snapshot, "expected a non-null target snapshot");
-        UnwrapPipeline(pipeline)->ReplaceTargets(*snapshot);
+        UnwrapPipeline(pipeline)->ReplaceTargets(*snapshot, tentative);
     });
+}
+
+void PerforatorNativePipelineFinishTargetUpdate(TPerforatorNativePipeline pipeline, uint8_t commit) {
+    UnwrapPipeline(pipeline)->FinishTargetUpdate(commit);
 }
 
 TPerforatorError PerforatorNativePipelinePoll(

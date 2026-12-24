@@ -133,10 +133,15 @@ func NewPerforatorAgent(
 		return nil, err
 	}
 	agent.targetManipulator = agent.profiler
+	targets := agent.profiler.NativeTargets()
 	var containerResolver profiler.ContainerResolver
 	if source != nil {
 		agent.pods = podtracker.New(l, r, source, agent.profiler, podsConfig, defaultPodProfileLabels(l))
-		containerResolver = agent.pods.ContainerResolver()
+		if targets != nil {
+			agent.pods.PublishPods = targets.PublishPods
+		} else {
+			containerResolver = agent.pods.ContainerResolver()
+		}
 	}
 
 	if options.debugModeTogglerConfig != nil {
@@ -144,14 +149,16 @@ func NewPerforatorAgent(
 	}
 
 	if options.cpoServiceConfig != nil {
-		agent.cpoService, err = custom_profiling_operation.NewService(
-			xLogger,
-			r,
-			options.cpoServiceConfig,
-			agent.agentGatewayClient.CustomProfilingOperationClient,
-			agent.profiler,
-			containerResolver,
-		)
+		client := agent.agentGatewayClient.CustomProfilingOperationClient
+		if targets != nil {
+			agent.cpoService, err = custom_profiling_operation.NewNativeService(
+				xLogger, r, options.cpoServiceConfig, client, agent.profiler, targets, nil,
+			)
+		} else {
+			agent.cpoService, err = custom_profiling_operation.NewService(
+				xLogger, r, options.cpoServiceConfig, client, agent.profiler, containerResolver,
+			)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -184,6 +191,22 @@ func (a *PerforatorAgent) close() error {
 
 func (a *PerforatorAgent) Run(ctx context.Context) error {
 	g, ctx := errgroup.WithContext(ctx)
+	native := a.profiler.NativeTargets() != nil
+	if native {
+		// Close stops the native reader and sender after CPO has finished its final writes.
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, a.close())
+		}
+		if err := a.profiler.Start(context.WithoutCancel(ctx)); err != nil {
+			return errors.Join(err, a.close())
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		go func() {
+			_ = a.profiler.Wait() // Close returns the worker error.
+			cancel()
+		}()
+	}
 	if a.pods != nil {
 		g.Go(func() error { return a.pods.Run(ctx) })
 	}
@@ -206,9 +229,11 @@ func (a *PerforatorAgent) Run(ctx context.Context) error {
 		})
 	}
 
-	g.Go(func() error {
-		return a.profiler.Run(ctx)
-	})
+	if native {
+		<-ctx.Done()
+	} else {
+		g.Go(func() error { return a.profiler.Run(ctx) })
+	}
 
 	runErr := g.Wait()
 	closeErr := a.close()

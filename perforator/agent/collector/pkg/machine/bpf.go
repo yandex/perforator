@@ -632,6 +632,11 @@ type PerfReader struct {
 	}
 }
 
+// SamplesMapFD borrows the map until Close. Only one reader may own its rings.
+func (b *BPF) SamplesMapFD() int {
+	return b.samplesMap.FD()
+}
+
 func (b *BPF) MakeSampleReader(opts *PerfReaderOptions) (*PerfReader, error) {
 	return b.makePerfBufReader(b.samplesMap, "Samples", opts)
 }

@@ -4,6 +4,7 @@
 #include "cgroups.h"
 #include "thread_local.h"
 #include "lbr.h"
+#include "metrics.h"
 #include "interpreter/types.h"
 #include "thread_local.h"
 #include "jvm/api.h"
@@ -52,6 +53,7 @@ void submit_packed_sample(void* ctx, struct packed_sample* packed, u32 size) {
     long res = bpf_perf_event_output(ctx, &samples, BPF_F_CURRENT_CPU, packed, size);
 #endif
     if (res != 0) {
+        metric_increment(METRIC_SAMPLE_OUTPUT_ERROR_COUNT);
         BPF_TRACE("bpf_perf_event_output failed: %ld\n", res);
     }
 }

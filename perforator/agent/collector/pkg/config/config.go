@@ -127,6 +127,7 @@ type SymbolizerConfig struct {
 // FeatureFlagsConfig holds agent-side [feature-flags](https://trunkbaseddevelopment.com/feature-flags/)
 // except old ones.
 type FeatureFlagsConfig struct {
+	EnableNativePipeline             bool  `yaml:"enable_native_pipeline"`
 	EnableJVM                        *bool `yaml:"enable_jvm"`
 	EnableJVMLineInfo                *bool `yaml:"enable_jvm_line_info"`
 	EnableJVMIncrementalScanning     *bool `yaml:"enable_jvm_incremental_scanning"`

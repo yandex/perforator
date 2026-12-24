@@ -79,7 +79,8 @@ type threadTarget struct {
 
 type profileUpload struct {
 	profile client.LabeledProfile
-	final   *finalProfileUpload
+	ctx     context.Context // Only final writes have a caller deadline.
+	done    chan<- error
 }
 
 type Profiler struct {
@@ -93,6 +94,7 @@ type Profiler struct {
 	eventListener  EventListener
 	initialTargets *initialTargets
 
+	native                 *nativeBackend
 	sampleProcessor        *sampleProcessor
 	sampleConsumerRegistry SampleConsumerRegistry
 
@@ -262,6 +264,9 @@ func WithIdentity(id string) Option {
 ////////////////////////////////////////////////////////////////////////////////
 
 func validateConfig(c *config.Config) error {
+	if c.FeatureFlagsConfig.EnableNativePipeline && c.Topdown != nil && c.Topdown.Enabled {
+		return errors.New("native pipeline does not support Topdown metrics")
+	}
 	if c.BPF.TraceWallTime == nil || *c.BPF.TraceWallTime {
 		foundCPUCyclesPerfEvent := false
 		for _, perfEventConfig := range c.PerfEvents {
@@ -291,11 +296,6 @@ func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Opt
 		return nil, fmt.Errorf("invalid profiler config: %w", err)
 	}
 
-	clockConverter, err := clock.NewMonotonicClockConverter(l, r)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create clock converter: %w", err)
-	}
-
 	envWhitelist := make(map[string]struct{})
 	for _, env := range c.SampleConsumer.EnvWhitelist {
 		envWhitelist[env] = struct{}{}
@@ -317,7 +317,6 @@ func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Opt
 
 		profileUploaderShutdown: graceful.NewShutdownCookie(),
 		ebpfMetricsShutdown:     graceful.NewShutdownCookie(),
-		clockConverter:          clockConverter,
 	}
 
 	for _, opt := range opts {
@@ -327,9 +326,12 @@ func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Opt
 		}
 	}
 
-	err = profiler.initialize(context.TODO(), r)
+	err := profiler.initialize(context.TODO(), r)
 	if err != nil {
 		l.Error("Failed to initialize profiler", log.Error(err))
+		if profiler.native != nil {
+			err = errors.Join(err, profiler.closeNative())
+		}
 		return nil, err
 	}
 
@@ -348,6 +350,9 @@ func (p *Profiler) shouldDiscoverProcess(pid linux.CurrentNamespacePID) bool {
 
 	p.targetsmu.RLock()
 	defer p.targetsmu.RUnlock()
+	if p.native != nil && p.native.wholeSystem {
+		return true
+	}
 
 	if _, found := p.pids[pid]; found {
 		return true
@@ -399,7 +404,7 @@ func (p *Profiler) initializeStorage(r metrics.Registry) (err error) {
 		)
 	} else if p.conf.LocalStorageConfig != nil {
 		// Create local storage
-		p.storage, err = client.NewLocalStorage(p.conf.LocalStorageConfig, p.log)
+		p.storage, err = client.NewLocalStorage(p.conf.LocalStorageConfig, p.log, p.conf.FeatureFlagsConfig.GetProfileFormat())
 		if err != nil {
 			return fmt.Errorf("failed to create local storage: %w", err)
 		}
@@ -421,6 +426,26 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 	}
 	if p.conf.BPF.PinPrefix == "" {
 		p.conf.BPF.PinPrefix = p.identity
+	}
+
+	var publisher process.MetadataPublisher
+	var trackerOpts []cgroups.TrackerOption
+	if p.conf.FeatureFlagsConfig.EnableNativePipeline {
+		if p.sampleCallback != nil {
+			return errors.New("raw sample callbacks require the Go sample reader")
+		}
+		state, err := nativepipeline.NewState()
+		if err != nil {
+			return err
+		}
+		p.native = &nativeBackend{state: state, updates: make(chan struct{}, 1)}
+		publisher = nativepipeline.NewProcessPublisher(state, p.log, p.envWhitelist)
+		trackerOpts = append(trackerOpts, cgroups.WithUpdatesStream(p.native.updates))
+	} else {
+		p.clockConverter, err = clock.NewMonotonicClockConverter(p.log, r)
+		if err != nil {
+			return fmt.Errorf("failed to create clock converter: %w", err)
+		}
 	}
 
 	var additionalEvents map[uint32][]uint32
@@ -450,9 +475,6 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 
 	p.perfEventManager = NewPerfEventManager(p.bpf, perfEventManager)
 
-	// Prepare uprobe registry
-	p.uprobeRegistry = newUprobeRegistry(p.bpf)
-
 	p.events = make(map[perfevent.Type]*PerfEvent)
 
 	// Setup system-wide perf events
@@ -460,9 +482,6 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 	if err != nil {
 		return fmt.Errorf("failed to setup perf events: %w", err)
 	}
-
-	// Setup configured uprobes
-	p.setupUprobes()
 
 	// Link perf events with the eBPF program.
 	err = p.installPerfEventBPF(ctx)
@@ -640,7 +659,7 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 		&process.ProcFSScanner{},
 		p.shouldDiscoverProcess,
 		p.processListeners,
-		nil, // The Go backend does not require a metadata publisher.
+		publisher,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to initialize process registry: %w", err)
@@ -656,7 +675,7 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 
 	// We use cgroup names to identify pods in the system.
 	p.log.Info("Loading cgroupsfs state")
-	p.cgroups, err = cgroups.NewTracker(p.log, &p.conf.Cgroups)
+	p.cgroups, err = cgroups.NewTracker(p.log, &p.conf.Cgroups, trackerOpts...)
 	if err != nil {
 		return fmt.Errorf("failed to load cgroupfs: %w", err)
 	}
@@ -675,6 +694,25 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 		return fmt.Errorf("failed to register metrics: %w", err)
 	}
 
+	if p.native != nil {
+		if err := p.initializeNative(ctx); err != nil {
+			return fmt.Errorf("initialize native pipeline: %w", err)
+		}
+	} else {
+		p.initializeGo(r)
+	}
+
+	if err := p.initializeTargets(); err != nil {
+		return fmt.Errorf("failed to initialize targets: %w", err)
+	}
+	return nil
+}
+
+func (p *Profiler) initializeGo(r metrics.Registry) {
+	p.uprobeRegistry = newUprobeRegistry(p.bpf)
+	for _, conf := range p.configuredUprobes() {
+		p.initialUprobes = append(p.initialUprobes, p.uprobeRegistry.Create(conf))
+	}
 	p.sampleConsumerRegistry = newSampleConsumerRegistry()
 
 	p.sampleProcessor = newSampleProcessor(
@@ -685,15 +723,6 @@ func (p *Profiler) initialize(ctx context.Context, r metrics.Registry) (err erro
 		p.sampleCallback,
 		p.sampleConsumerRegistry,
 	)
-
-	// Initialize targets
-	err = p.initializeTargets()
-	if err != nil {
-		return fmt.Errorf("failed to initialize targets: %w", err)
-	}
-
-	// We are done.
-	return nil
 }
 
 func (p *Profiler) registerMainSampleConsumer() error {
@@ -815,19 +844,18 @@ func (p *Profiler) installPerfEventBPF(ctx context.Context) error {
 	return nil
 }
 
-func (p *Profiler) setupUprobes() {
-	uprobeConfigs := p.conf.Uprobes
-	if len(uprobeConfigs) == 0 {
-		uprobeConfigs = p.conf.BPF.UprobesDeprecated
+func (p *Profiler) configuredUprobes() []uprobe.Config {
+	if len(p.conf.Uprobes) == 0 {
+		return p.conf.BPF.UprobesDeprecated
 	}
-
-	for _, conf := range uprobeConfigs {
-		uprobe := p.uprobeRegistry.Create(conf)
-		p.initialUprobes = append(p.initialUprobes, uprobe)
-	}
+	return p.conf.Uprobes
 }
 
+// UprobeManager returns nil when the native pipeline owns uprobes.
 func (p *Profiler) UprobeManager() UprobeManager {
+	if p.uprobeRegistry == nil {
+		return nil
+	}
 	return p.uprobeRegistry
 }
 
@@ -835,11 +863,15 @@ func (p *Profiler) PerfEventManager() *PerfEventManager {
 	return p.perfEventManager
 }
 
+// SampleConsumerRegistry returns nil in native mode.
 func (p *Profiler) SampleConsumerRegistry() SampleConsumerRegistry {
 	return p.sampleConsumerRegistry
 }
 
 func (p *Profiler) WaitForSampleProcessing(ctx context.Context) error {
+	if p.sampleProcessor == nil {
+		return errors.New("sample watermark requires the Go reader")
+	}
 	return p.sampleProcessor.waitForSampleProcessing(ctx)
 }
 
@@ -1060,6 +1092,13 @@ func (p *Profiler) Start(ctx context.Context) error {
 	if p.wg != nil {
 		return fmt.Errorf("profiler is already running")
 	}
+	if p.conf.ProcessDiscovery.Concurrency <= 0 {
+		return fmt.Errorf("invalid process discovery concurrency: %d", p.conf.ProcessDiscovery.Concurrency)
+	}
+
+	if p.native != nil {
+		return p.startNative(ctx)
+	}
 	ctx, p.shutdownCancel = context.WithCancelCause(ctx)
 
 	err := p.enablePerfEvents()
@@ -1078,12 +1117,6 @@ func (p *Profiler) Start(ctx context.Context) error {
 	}
 
 	p.wg, ctx = errgroup.WithContext(ctx)
-	if p.enablePerfMaps {
-		p.wg.Go(func() error {
-			err := p.perfmap.Run(ctx)
-			return p.handleWorkerError(ctx, err, "perf map manager")
-		})
-	}
 	p.wg.Go(func() error {
 		err := p.clockConverter.Run(ctx)
 		return p.handleWorkerError(ctx, err, "clock converter")
@@ -1092,6 +1125,17 @@ func (p *Profiler) Start(ctx context.Context) error {
 		err := p.sampleProcessor.Run(ctx)
 		return p.handleWorkerError(ctx, err, "sample processor")
 	})
+	p.startWorkers(ctx)
+	return nil
+}
+
+func (p *Profiler) startWorkers(ctx context.Context) {
+	if p.enablePerfMaps {
+		p.wg.Go(func() error {
+			err := p.perfmap.Run(ctx)
+			return p.handleWorkerError(ctx, err, "perf map manager")
+		})
+	}
 	p.wg.Go(func() error {
 		err := p.runProfileSender(ctx)
 		return p.handleWorkerError(ctx, err, "profile sender")
@@ -1120,10 +1164,6 @@ func (p *Profiler) Start(ctx context.Context) error {
 		})
 	}
 
-	if p.conf.ProcessDiscovery.Concurrency <= 0 {
-		return fmt.Errorf("invalid process discovery concurrency: %d", p.conf.ProcessDiscovery.Concurrency)
-	}
-
 	for i := 0; i < p.conf.ProcessDiscovery.Concurrency; i++ {
 		p.wg.Go(func() error {
 			err := p.runProcessDiscovery(ctx)
@@ -1135,8 +1175,6 @@ func (p *Profiler) Start(ctx context.Context) error {
 			return p.handleWorkerError(ctx, err, "process analyzer")
 		})
 	}
-
-	return nil
 }
 
 func (p *Profiler) enablePerfEvents() error {
@@ -1201,11 +1239,6 @@ func nativeLabeledProfile(profile *profileresult.Result, targetLabels []nativepi
 	return client.LabeledProfile{Profile: profile, Labels: labels}
 }
 
-func (p *Profiler) EnqueueNativeProfile(profile *profileresult.Result, targetLabels []nativepipeline.StringLabel) error {
-	p.flushProfile(nativeLabeledProfile(profile, targetLabels))
-	return nil
-}
-
 func (p *Profiler) ObserveNativeProcessSample(ctx context.Context, pid uint32, startTime uint64, needsRescan bool) {
 	processID := linux.CurrentNamespacePID(pid)
 	p.procs.ObserveProcessSample(ctx, linux.ProcessKey{Pid: processID, ProcessStartTime: startTime})
@@ -1215,15 +1248,24 @@ func (p *Profiler) ObserveNativeProcessSample(ctx context.Context, pid uint32, s
 }
 
 func (p *Profiler) flushProfile(profile client.LabeledProfile) {
+	_ = p.enqueueProfile(profileUpload{profile: profile})
+}
+
+func (p *Profiler) enqueueProfile(upload profileUpload) error {
+	profile := upload.profile
 	p.log.Debug("Flushing profile",
 		log.Any("labels", profile.Labels),
 		log.Int("samples", profile.Profile.Meta.SampleCount),
 	)
 	select {
-	case p.profileChan <- profileUpload{profile: profile}:
+	case p.profileChan <- upload:
 	default:
 		p.metrics.droppedProfiles.Inc()
+		if upload.done != nil {
+			return errors.New("profile upload queue is full")
+		}
 	}
+	return nil
 }
 
 func (p *Profiler) runProfileSender(ctx context.Context) error {
@@ -1250,11 +1292,14 @@ gracefulstop:
 }
 
 func (p *Profiler) uploadProfile(ctx context.Context, upload profileUpload) {
-	if upload.final == nil {
-		p.trySaveProfile(ctx, upload.profile)
+	if upload.ctx != nil {
+		p.uploadFinalNativeProfile(ctx, upload)
 		return
 	}
-	p.uploadFinalNativeProfile(ctx, upload)
+	err := p.trySaveProfile(ctx, upload.profile)
+	if upload.done != nil {
+		upload.done <- err
+	}
 }
 
 func (p *Profiler) trySaveProfiles(ctx context.Context, profiles labeledAgentProfiles) {
@@ -1337,6 +1382,17 @@ func (p *Profiler) makeSimpleSampleConsumer(opts ...TraceOption) (*simpleSampleC
 	return NewSimpleSampleConsumer(p, effopts.features, labels, p.uprobeRegistry.Resolver, effopts.containerResolver)
 }
 
+func (p *Profiler) cgroupEvent(conf *CgroupConfig) (cgroups.CgroupEventListener, error) {
+	if p.native != nil {
+		return p.newNativeCgroup(conf)
+	}
+	consumer, err := p.makeSimpleSampleConsumer(conf.Opts...)
+	if err != nil {
+		return nil, err
+	}
+	return p.newTrackedCgroup(conf, consumer, p.bpf.State(), p.log)
+}
+
 // Register cgroup in the profiler.
 // If cgroup name is empty, trace whole system.
 // Thread safety: it is safe to run AddCgroup concurrently with Run/AddCgroup.
@@ -1349,13 +1405,10 @@ func (p *Profiler) AddCgroup(conf *CgroupConfig) error {
 	p.targetsmu.Lock()
 	defer p.targetsmu.Unlock()
 
-	consumer, err := p.makeSimpleSampleConsumer(conf.Opts...)
-	if err != nil {
-		return err
+	if p.native != nil && p.native.stopping {
+		return ErrStopped
 	}
-
-	// TODO: For now we do not provide a way to enable features through AddCgroup
-	cg, err := p.newTrackedCgroup(conf, consumer, p.bpf.State(), p.log)
+	cg, err := p.cgroupEvent(conf)
 	if err != nil {
 		return err
 	}
@@ -1369,6 +1422,9 @@ func (p *Profiler) AddCgroup(conf *CgroupConfig) error {
 }
 
 func (p *Profiler) TraceWholeSystem(opts ...TraceOption) error {
+	if p.native != nil {
+		return p.traceNativeWholeSystem(opts)
+	}
 	consumer, err := p.makeSimpleSampleConsumer(opts...)
 	if err != nil {
 		return err
@@ -1436,6 +1492,9 @@ func WithProfileLabels(labels map[string]string) TraceOption {
 }
 
 func (p *Profiler) TracePid(pid linux.CurrentNamespacePID, opts ...TraceOption) (Closer, error) {
+	if p.native != nil {
+		return p.traceNativePid(pid, opts)
+	}
 	consumer, err := p.makeSimpleSampleConsumer(opts...)
 	if err != nil {
 		return nil, err
@@ -1472,6 +1531,9 @@ func (p *Profiler) removeTracedPid(pid linux.CurrentNamespacePID) *trackedProces
 func (p *Profiler) DeleteCgroup(name string) error {
 	p.targetsmu.Lock()
 	defer p.targetsmu.Unlock()
+	if p.native != nil && p.native.stopping {
+		return ErrStopped
+	}
 	delete(p.cgroupTargets, name)
 	return p.cgroups.Delete(name)
 }
@@ -1480,15 +1542,12 @@ func (p *Profiler) DeleteCgroup(name string) error {
 func (p *Profiler) TraceCgroups(configs []*CgroupConfig) error {
 	p.targetsmu.Lock()
 	defer p.targetsmu.Unlock()
+	if p.native != nil && p.native.stopping {
+		return ErrStopped
+	}
 	trackedCgroups := make([]*cgroups.TrackedCgroup, 0, len(configs))
 	for _, conf := range configs {
-		consumer, err := p.makeSimpleSampleConsumer(conf.Opts...)
-		if err != nil {
-			return err
-		}
-
-		// TODO: For now we do not provide a way to enable features through TraceCgroups
-		profiledCgroup, err := p.newTrackedCgroup(conf, consumer, p.bpf.State(), p.log)
+		profiledCgroup, err := p.cgroupEvent(conf)
 		if err != nil {
 			return err
 		}
@@ -1516,6 +1575,9 @@ func (p *Profiler) SetDebugMode(ctx context.Context, debug bool) (err error) {
 	p.debugmu.Lock()
 	defer p.debugmu.Unlock()
 
+	if p.native != nil && p.native.stopping {
+		return ErrStopped
+	}
 	if p.debugmode == debug {
 		return nil
 	}
@@ -1528,7 +1590,10 @@ func (p *Profiler) SetDebugMode(ctx context.Context, debug bool) (err error) {
 
 	p.log.Warn("Toggling debug mode", log.Bool("enabled", debug))
 
-	err = errors.Join(p.uprobeRegistry.detachAll(), p.detachNativeUprobesLocked())
+	if p.uprobeRegistry != nil {
+		err = p.uprobeRegistry.detachAll()
+	}
+	err = errors.Join(err, p.detachNativeUprobesLocked())
 	if err != nil {
 		return fmt.Errorf("failed to detach uprobes: %w", err)
 	}
@@ -1543,12 +1608,20 @@ func (p *Profiler) SetDebugMode(ctx context.Context, debug bool) (err error) {
 		return fmt.Errorf("failed to install new program to the perf events: %w", err)
 	}
 
+	if p.native != nil {
+		if err := p.publishPerfEvents(); err != nil {
+			return err
+		}
+	}
 	err = p.enablePerfEvents()
 	if err != nil {
 		return fmt.Errorf("failed to enable perf events: %w", err)
 	}
 
-	err = errors.Join(p.uprobeRegistry.attachAll(), p.attachNativeUprobesLocked())
+	if p.uprobeRegistry != nil {
+		err = p.uprobeRegistry.attachAll()
+	}
+	err = errors.Join(err, p.attachNativeUprobesLocked())
 	if err != nil {
 		return fmt.Errorf("failed to attach uprobes: %w", err)
 	}
@@ -1580,6 +1653,9 @@ func (p *Profiler) Close() error {
 	if p.pythonRegistry != nil {
 		defer p.pythonRegistry.Stop()
 	}
+	if p.native != nil {
+		return p.closeNative()
+	}
 
 	if p.tma != nil {
 		err := p.tma.Close()
@@ -1606,6 +1682,9 @@ func (p *Profiler) Close() error {
 }
 
 func (p *Profiler) Stop(ctx context.Context) error {
+	if p.native != nil {
+		return p.stopNative(ctx)
+	}
 	// Shutdown sequence:
 	// 1. Disable any active perf events.
 	// 2. Detach any active uprobes
@@ -1659,5 +1738,9 @@ func (p *Profiler) Stop(ctx context.Context) error {
 }
 
 func (p *Profiler) Wait() error {
+	if p.native != nil {
+		<-p.native.done
+		return p.native.stopErr
+	}
 	return p.wg.Wait()
 }

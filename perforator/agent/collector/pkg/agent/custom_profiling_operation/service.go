@@ -54,6 +54,9 @@ func NewService(
 	p *profiler.Profiler,
 	containerResolver profiler.ContainerResolver,
 ) (*Service, error) {
+	if p != nil && p.NativeTargets() != nil {
+		return nil, errors.New("native profiler requires NewNativeService")
+	}
 	return newService(l, reg, config, cpoClient, goOperationControllerFactory(p, containerResolver))
 }
 
