@@ -1599,16 +1599,19 @@ cuelang.org/go/tools/trim
 # dario.cat/mergo v1.0.2
 ## explicit; go 1.13
 dario.cat/mergo
-# deps.dev/api/v3 v3.0.0-20250307021655-d811e36f9cad
+# deps.dev/api/v3 v3.0.0-20250903005441-604c45d5b44b
 ## explicit; go 1.23.4
 deps.dev/api/v3
-# deps.dev/util/maven v0.0.0-20250307021655-d811e36f9cad
+# deps.dev/api/v3alpha v0.0.0-20250903005441-604c45d5b44b
+## explicit; go 1.23.4
+deps.dev/api/v3alpha
+# deps.dev/util/maven v0.0.0-20251104021112-20ad94767ddf
 ## explicit; go 1.23.4
 deps.dev/util/maven
 # deps.dev/util/pypi v0.0.0-20250903005441-604c45d5b44b
 ## explicit; go 1.23.4
 deps.dev/util/pypi
-# deps.dev/util/resolve v0.0.0-20250310223405-f4cf91c9e684
+# deps.dev/util/resolve v0.0.0-20250903005441-604c45d5b44b
 ## explicit; go 1.23.4
 deps.dev/util/resolve
 deps.dev/util/resolve/dep
@@ -1618,9 +1621,12 @@ deps.dev/util/resolve/internal/resolvetest
 deps.dev/util/resolve/internal/versiontest
 deps.dev/util/resolve/maven
 deps.dev/util/resolve/npm
+deps.dev/util/resolve/pypi
+deps.dev/util/resolve/pypi/internal
+deps.dev/util/resolve/pypi/internal/lru
 deps.dev/util/resolve/schema
 deps.dev/util/resolve/version
-# deps.dev/util/semver v0.0.0-20250902032900-f16136c5dcd3
+# deps.dev/util/semver v0.0.0-20250903005441-604c45d5b44b
 ## explicit; go 1.23.4
 deps.dev/util/semver
 # dmitri.shuralyov.com/gpu/mtl v0.0.0-20221208032759-85de2813cf6b
@@ -4646,6 +4652,9 @@ github.com/actgardner/gogen-avro/v10/schema
 github.com/actgardner/gogen-avro/v10/util
 github.com/actgardner/gogen-avro/v10/vm
 github.com/actgardner/gogen-avro/v10/vm/types
+# github.com/aead/serpent v0.0.0-20160714141033-fba169763ea6
+## explicit
+github.com/aead/serpent
 # github.com/afex/hystrix-go v0.0.0-20180502004556-fa1af6a1f4f5
 ## explicit
 # github.com/agext/levenshtein v1.2.3
@@ -4788,6 +4797,9 @@ github.com/anatol/luks.go
 github.com/anatol/luks.go/examples
 # github.com/anatol/vmtest v0.0.0-20220413190228-7a42f1f6d7b8
 ## explicit; go 1.17
+# github.com/anchore/go-lzo v0.1.0
+## explicit; go 1.24.0
+github.com/anchore/go-lzo
 # github.com/anchore/go-struct-converter v0.0.0-20230627203149-c72ef8859ca9
 ## explicit; go 1.18
 github.com/anchore/go-struct-converter
@@ -5698,6 +5710,11 @@ github.com/bahlo/generic-list-go
 # github.com/barkimedes/go-deepcopy v0.0.0-20220514131651-17c30cfc62df
 ## explicit
 github.com/barkimedes/go-deepcopy
+# github.com/bazelbuild/buildtools v0.0.0-20250826111327-4006b543a694
+## explicit; go 1.20
+github.com/bazelbuild/buildtools/build
+github.com/bazelbuild/buildtools/labels
+github.com/bazelbuild/buildtools/tables
 # github.com/bboreham/go-loser v0.0.0-20230920113527-fcc2c21820a3
 ## explicit; go 1.20
 github.com/bboreham/go-loser
@@ -6469,8 +6486,8 @@ github.com/chai2010/gettext-go/po
 # github.com/chappjc/logrus-prefix v0.0.0-20180227015900-3a1d64819adb
 ## explicit
 github.com/chappjc/logrus-prefix
-# github.com/charmbracelet/bubbles v0.18.0
-## explicit; go 1.18
+# github.com/charmbracelet/bubbles v0.21.0
+## explicit; go 1.23.0
 github.com/charmbracelet/bubbles
 github.com/charmbracelet/bubbles/cursor
 github.com/charmbracelet/bubbles/filepicker
@@ -6488,8 +6505,8 @@ github.com/charmbracelet/bubbles/textarea/memoization
 github.com/charmbracelet/bubbles/textinput
 github.com/charmbracelet/bubbles/timer
 github.com/charmbracelet/bubbles/viewport
-# github.com/charmbracelet/bubbletea v0.26.4
-## explicit; go 1.18
+# github.com/charmbracelet/bubbletea v1.3.5
+## explicit; go 1.23.0
 github.com/charmbracelet/bubbletea
 # github.com/charmbracelet/colorprofile v0.4.3
 ## explicit; go 1.25.0
@@ -6681,7 +6698,7 @@ github.com/cloudevents/sdk-go/v2/types
 github.com/cloudflare/backoff
 # github.com/cloudflare/cfssl v1.6.4
 ## explicit; go 1.18
-# github.com/cloudflare/circl v1.6.1
+# github.com/cloudflare/circl v1.6.3
 ## explicit; go 1.22.0
 github.com/cloudflare/circl/dh/x25519
 github.com/cloudflare/circl/dh/x448
@@ -6850,6 +6867,22 @@ github.com/coder/websocket/wsjson
 ## explicit; go 1.17
 # github.com/compose-spec/compose-go/v2 v2.9.0
 ## explicit; go 1.23
+github.com/compose-spec/compose-go/v2/consts
+github.com/compose-spec/compose-go/v2/dotenv
+github.com/compose-spec/compose-go/v2/errdefs
+github.com/compose-spec/compose-go/v2/format
+github.com/compose-spec/compose-go/v2/graph
+github.com/compose-spec/compose-go/v2/interpolation
+github.com/compose-spec/compose-go/v2/loader
+github.com/compose-spec/compose-go/v2/override
+github.com/compose-spec/compose-go/v2/paths
+github.com/compose-spec/compose-go/v2/schema
+github.com/compose-spec/compose-go/v2/template
+github.com/compose-spec/compose-go/v2/transform
+github.com/compose-spec/compose-go/v2/tree
+github.com/compose-spec/compose-go/v2/types
+github.com/compose-spec/compose-go/v2/utils
+github.com/compose-spec/compose-go/v2/validation
 # github.com/confluentinc/confluent-kafka-go/v2 v2.2.0 => github.com/confluentinc/confluent-kafka-go/v2 v2.1.1
 ## explicit; go 1.16
 github.com/confluentinc/confluent-kafka-go/v2/kafka
@@ -7790,6 +7823,24 @@ github.com/dimchansky/utfbom
 # github.com/disintegration/imaging v1.6.2
 ## explicit
 github.com/disintegration/imaging
+# github.com/diskfs/go-diskfs v1.7.0
+## explicit; go 1.24.0
+github.com/diskfs/go-diskfs
+github.com/diskfs/go-diskfs/backend
+github.com/diskfs/go-diskfs/backend/file
+github.com/diskfs/go-diskfs/disk
+github.com/diskfs/go-diskfs/filesystem
+github.com/diskfs/go-diskfs/filesystem/ext4
+github.com/diskfs/go-diskfs/filesystem/ext4/crc
+github.com/diskfs/go-diskfs/filesystem/ext4/md4
+github.com/diskfs/go-diskfs/filesystem/fat32
+github.com/diskfs/go-diskfs/filesystem/iso9660
+github.com/diskfs/go-diskfs/filesystem/squashfs
+github.com/diskfs/go-diskfs/partition
+github.com/diskfs/go-diskfs/partition/gpt
+github.com/diskfs/go-diskfs/partition/mbr
+github.com/diskfs/go-diskfs/partition/part
+github.com/diskfs/go-diskfs/util
 # github.com/distribution/distribution/v3 v3.0.0-20221208165359-362910506bc2
 ## explicit; go 1.18
 github.com/distribution/distribution/v3
@@ -7849,6 +7900,9 @@ github.com/distribution/reference
 # github.com/djherbis/atime v1.1.0
 ## explicit; go 1.16
 github.com/djherbis/atime
+# github.com/djherbis/times v1.6.0
+## explicit; go 1.16
+github.com/djherbis/times
 # github.com/dlclark/regexp2 v1.11.5
 ## explicit; go 1.13
 github.com/dlclark/regexp2
@@ -8042,6 +8096,12 @@ github.com/dropbox/dropbox-sdk-go-unofficial/dropbox/team_common
 github.com/dropbox/dropbox-sdk-go-unofficial/dropbox/team_policies
 github.com/dropbox/dropbox-sdk-go-unofficial/dropbox/users
 github.com/dropbox/dropbox-sdk-go-unofficial/dropbox/users_common
+# github.com/dsoprea/go-exfat v0.0.0-20190906070738-5e932fbdb589
+## explicit; go 1.13
+github.com/dsoprea/go-exfat
+# github.com/dsoprea/go-logging v0.0.0-20200710184922-b02d349568dd
+## explicit; go 1.13
+github.com/dsoprea/go-logging
 # github.com/dustin/go-humanize v1.0.1
 ## explicit; go 1.16
 github.com/dustin/go-humanize
@@ -8156,6 +8216,9 @@ github.com/elimity-com/scim/internal/idp_test
 github.com/elimity-com/scim/internal/patch
 github.com/elimity-com/scim/optional
 github.com/elimity-com/scim/schema
+# github.com/elliotwutingfeng/asciiset v0.0.0-20230602022725-51bbb787efab
+## explicit; go 1.11
+github.com/elliotwutingfeng/asciiset
 # github.com/emersion/go-imap v1.2.1
 ## explicit; go 1.13
 github.com/emersion/go-imap
@@ -8783,7 +8846,7 @@ github.com/envoyproxy/protoc-gen-validate/validate
 # github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f
 ## explicit; go 1.16
 github.com/erikgeiser/coninput
-# github.com/erikvarga/go-rpmdb v0.0.0-20240208180226-b97e041ef9af
+# github.com/erikvarga/go-rpmdb v0.0.0-20250523120114-a15a62cd4593
 ## explicit; go 1.18
 github.com/erikvarga/go-rpmdb/pkg
 github.com/erikvarga/go-rpmdb/pkg/bdb
@@ -9456,8 +9519,8 @@ github.com/go-git/gcfg
 github.com/go-git/gcfg/scanner
 github.com/go-git/gcfg/token
 github.com/go-git/gcfg/types
-# github.com/go-git/go-billy/v5 v5.6.2
-## explicit; go 1.21
+# github.com/go-git/go-billy/v5 v5.9.0
+## explicit; go 1.25.0
 github.com/go-git/go-billy/v5
 github.com/go-git/go-billy/v5/helper/chroot
 github.com/go-git/go-billy/v5/helper/iofs
@@ -9470,11 +9533,12 @@ github.com/go-git/go-billy/v5/test
 github.com/go-git/go-billy/v5/util
 # github.com/go-git/go-git-fixtures/v4 v4.3.2-0.20231010084843-55a94097c399
 ## explicit; go 1.18
-# github.com/go-git/go-git/v5 v5.14.0
-## explicit; go 1.23.0
+# github.com/go-git/go-git/v5 v5.19.2
+## explicit; go 1.25.0
 github.com/go-git/go-git/v5
 github.com/go-git/go-git/v5/config
 github.com/go-git/go-git/v5/internal/path_util
+github.com/go-git/go-git/v5/internal/pathutil
 github.com/go-git/go-git/v5/internal/reference
 github.com/go-git/go-git/v5/internal/revision
 github.com/go-git/go-git/v5/internal/test
@@ -9518,6 +9582,7 @@ github.com/go-git/go-git/v5/storage/filesystem
 github.com/go-git/go-git/v5/storage/filesystem/dotgit
 github.com/go-git/go-git/v5/storage/memory
 github.com/go-git/go-git/v5/storage/transactional
+github.com/go-git/go-git/v5/tests/objectverify
 github.com/go-git/go-git/v5/utils/binary
 github.com/go-git/go-git/v5/utils/diff
 github.com/go-git/go-git/v5/utils/ioutil
@@ -9857,6 +9922,10 @@ github.com/go-redsync/redsync/v4/redis/goredis/v7
 github.com/go-redsync/redsync/v4/redis/goredis/v8
 github.com/go-redsync/redsync/v4/redis/goredis/v9
 github.com/go-redsync/redsync/v4/redis/redigo
+# github.com/go-restruct/restruct v1.2.0-alpha
+## explicit; go 1.12
+github.com/go-restruct/restruct
+github.com/go-restruct/restruct/expr
 # github.com/go-resty/resty/v2 v2.17.1 => github.com/go-resty/resty/v2 v2.16.3
 ## explicit; go 1.20
 github.com/go-resty/resty/v2
@@ -10322,6 +10391,9 @@ github.com/gogo/protobuf/version
 # github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f
 ## explicit
 github.com/gogs/chardet
+# github.com/gohugoio/hashstructure v0.5.0
+## explicit; go 1.18
+github.com/gohugoio/hashstructure
 # github.com/goji/httpauth v0.0.0-20160601135302-2da839ab0f4d
 ## explicit
 # github.com/goji/param v0.0.0-20160927210335-d7f49fd7d1ed
@@ -10648,6 +10720,7 @@ github.com/google/go-containerregistry/pkg/v1/validate
 ## explicit; go 1.17
 # github.com/google/go-cpy v0.0.0-20211218193943-a9c933c06932
 ## explicit; go 1.17
+github.com/google/go-cpy/cpy
 # github.com/google/go-dap v0.12.0
 ## explicit; go 1.18
 github.com/google/go-dap
@@ -10809,17 +10882,33 @@ github.com/google/nftables/internal/nftest
 github.com/google/nftables/internal/parseexprfunc
 github.com/google/nftables/userdata
 github.com/google/nftables/xt
-# github.com/google/osv-scalibr v0.2.0
-## explicit; go 1.24.0
+# github.com/google/osv-scalibr v0.4.5
+## explicit; go 1.24.6
 github.com/google/osv-scalibr
+github.com/google/osv-scalibr/annotator
+github.com/google/osv-scalibr/annotator/cachedir
+github.com/google/osv-scalibr/annotator/ffa/unknownbinariesanno
+github.com/google/osv-scalibr/annotator/ffa/unknownbinariesanno/internal/apkfilter
+github.com/google/osv-scalibr/annotator/ffa/unknownbinariesanno/internal/dpkgfilter
+github.com/google/osv-scalibr/annotator/ffa/unknownbinariesanno/internal/filter
+github.com/google/osv-scalibr/annotator/list
+github.com/google/osv-scalibr/annotator/misc/brewsource
+github.com/google/osv-scalibr/annotator/misc/dpkgsource
+github.com/google/osv-scalibr/annotator/misc/npmsource
+github.com/google/osv-scalibr/annotator/noexecutable/dpkg
+github.com/google/osv-scalibr/annotator/osduplicate
+github.com/google/osv-scalibr/annotator/osduplicate/apk
+github.com/google/osv-scalibr/annotator/osduplicate/cos
+github.com/google/osv-scalibr/annotator/osduplicate/dpkg
+github.com/google/osv-scalibr/annotator/osduplicate/rpm
 github.com/google/osv-scalibr/artifact/image
 github.com/google/osv-scalibr/artifact/image/layerscanning/image
 github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakechainlayer
+github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakeimage
 github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakelayer
 github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakelayerbuilder
 github.com/google/osv-scalibr/artifact/image/layerscanning/testing/fakev1layer
 github.com/google/osv-scalibr/artifact/image/layerscanning/trace
-github.com/google/osv-scalibr/artifact/image/pathtree
 github.com/google/osv-scalibr/artifact/image/require
 github.com/google/osv-scalibr/artifact/image/symlink
 github.com/google/osv-scalibr/artifact/image/tar
@@ -10829,27 +10918,39 @@ github.com/google/osv-scalibr/binary/cdx
 github.com/google/osv-scalibr/binary/cli
 github.com/google/osv-scalibr/binary/platform
 github.com/google/osv-scalibr/binary/proto
+github.com/google/osv-scalibr/binary/proto/config_go_proto
 github.com/google/osv-scalibr/binary/proto/scan_result_go_proto
 github.com/google/osv-scalibr/binary/scalibr
 github.com/google/osv-scalibr/binary/scanrunner
 github.com/google/osv-scalibr/binary/spdx
 github.com/google/osv-scalibr/clients/clienttest
 github.com/google/osv-scalibr/clients/datasource
-github.com/google/osv-scalibr/clients/datasource/internal/pypi
+github.com/google/osv-scalibr/clients/depsdev/v1alpha1/grpcclient
+github.com/google/osv-scalibr/clients/internal/pypi
 github.com/google/osv-scalibr/clients/resolution
-github.com/google/osv-scalibr/common/linux/proc
+github.com/google/osv-scalibr/common/linux/dpkg
+github.com/google/osv-scalibr/common/linux/dpkg/testing/dpkgutil
 github.com/google/osv-scalibr/common/windows/registry
 github.com/google/osv-scalibr/converter
+github.com/google/osv-scalibr/converter/spdx
+github.com/google/osv-scalibr/depsdev
+github.com/google/osv-scalibr/depsdev/depsdevalpha
 github.com/google/osv-scalibr/detector
 github.com/google/osv-scalibr/detector/cis/generic_linux/etcpasswdpermissions
+github.com/google/osv-scalibr/detector/cve/cve20257775
 github.com/google/osv-scalibr/detector/cve/untested/cve202011978
 github.com/google/osv-scalibr/detector/cve/untested/cve202016846
 github.com/google/osv-scalibr/detector/cve/untested/cve202233891
 github.com/google/osv-scalibr/detector/cve/untested/cve202338408
 github.com/google/osv-scalibr/detector/cve/untested/cve20236019
 github.com/google/osv-scalibr/detector/cve/untested/cve20242912
+github.com/google/osv-scalibr/detector/detectorrunner
+github.com/google/osv-scalibr/detector/endoflife/linuxdistro
 github.com/google/osv-scalibr/detector/govulncheck/binary
 github.com/google/osv-scalibr/detector/list
+github.com/google/osv-scalibr/detector/misc/cronjobprivesc
+github.com/google/osv-scalibr/detector/misc/dockersocket
+github.com/google/osv-scalibr/detector/misc/pammisconfig
 github.com/google/osv-scalibr/detector/weakcredentials/codeserver
 github.com/google/osv-scalibr/detector/weakcredentials/etcshadow
 github.com/google/osv-scalibr/detector/weakcredentials/filebrowser
@@ -10857,43 +10958,100 @@ github.com/google/osv-scalibr/detector/weakcredentials/winlocal
 github.com/google/osv-scalibr/detector/weakcredentials/winlocal/samreg
 github.com/google/osv-scalibr/detector/weakcredentials/winlocal/systemreg
 github.com/google/osv-scalibr/enricher
+github.com/google/osv-scalibr/enricher/baseimage
+github.com/google/osv-scalibr/enricher/enricherlist
+github.com/google/osv-scalibr/enricher/ffa/baseimageattr
+github.com/google/osv-scalibr/enricher/hcpidentity
+github.com/google/osv-scalibr/enricher/herokuexpiration
+github.com/google/osv-scalibr/enricher/huggingfacemeta
+github.com/google/osv-scalibr/enricher/license
+github.com/google/osv-scalibr/enricher/license/fakeclient
+github.com/google/osv-scalibr/enricher/packagedeprecation
+github.com/google/osv-scalibr/enricher/reachability/go/source
+github.com/google/osv-scalibr/enricher/reachability/go/source/internal
+github.com/google/osv-scalibr/enricher/reachability/go/source/internal/url
+github.com/google/osv-scalibr/enricher/reachability/java
+github.com/google/osv-scalibr/enricher/reachability/rust
+github.com/google/osv-scalibr/enricher/reachability/rust/ar
+github.com/google/osv-scalibr/enricher/secrets
+github.com/google/osv-scalibr/enricher/secrets/convert
+github.com/google/osv-scalibr/enricher/secrets/hashicorp
+github.com/google/osv-scalibr/enricher/transitivedependency/internal
+github.com/google/osv-scalibr/enricher/transitivedependency/pomxml
+github.com/google/osv-scalibr/enricher/transitivedependency/requirements
+github.com/google/osv-scalibr/enricher/vex/filter
+github.com/google/osv-scalibr/enricher/vulnmatch/osvdev
+github.com/google/osv-scalibr/enricher/vulnmatch/osvdev/fakeclient
+github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal
+github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/fakeserver
+github.com/google/osv-scalibr/enricher/vulnmatch/osvlocal/internal/vulns
 github.com/google/osv-scalibr/extractor
 github.com/google/osv-scalibr/extractor/filesystem
 github.com/google/osv-scalibr/extractor/filesystem/containers/containerd
+github.com/google/osv-scalibr/extractor/filesystem/containers/dockerbaseimage
+github.com/google/osv-scalibr/extractor/filesystem/containers/dockercomposeimage
+github.com/google/osv-scalibr/extractor/filesystem/containers/k8simage
+github.com/google/osv-scalibr/extractor/filesystem/containers/podman
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/archive
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/common
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/ova
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/qcow2
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vdi
+github.com/google/osv-scalibr/extractor/filesystem/embeddedfs/vmdk
+github.com/google/osv-scalibr/extractor/filesystem/ffa/unknownbinariesextr
 github.com/google/osv-scalibr/extractor/filesystem/internal
 github.com/google/osv-scalibr/extractor/filesystem/internal/units
 github.com/google/osv-scalibr/extractor/filesystem/language/cpp/conanlock
 github.com/google/osv-scalibr/extractor/filesystem/language/dart/pubspec
+github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/common
+github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/csproj
 github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/depsjson
 github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/dotnetpe
+github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/nugetcpm
 github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/packagesconfig
 github.com/google/osv-scalibr/extractor/filesystem/language/dotnet/packageslockjson
 github.com/google/osv-scalibr/extractor/filesystem/language/elixir/mixlock
 github.com/google/osv-scalibr/extractor/filesystem/language/erlang/mixlock
 github.com/google/osv-scalibr/extractor/filesystem/language/erlang/mixlock/mixlockutils
+github.com/google/osv-scalibr/extractor/filesystem/language/erlang/mixlock/purl
 github.com/google/osv-scalibr/extractor/filesystem/language/golang/gobinary
 github.com/google/osv-scalibr/extractor/filesystem/language/golang/gomod
+github.com/google/osv-scalibr/extractor/filesystem/language/golang/purl
 github.com/google/osv-scalibr/extractor/filesystem/language/haskell/cabal
 github.com/google/osv-scalibr/extractor/filesystem/language/haskell/stacklock
 github.com/google/osv-scalibr/extractor/filesystem/language/java/archive
+github.com/google/osv-scalibr/extractor/filesystem/language/java/archive/metadata
 github.com/google/osv-scalibr/extractor/filesystem/language/java/gradlelockfile
 github.com/google/osv-scalibr/extractor/filesystem/language/java/gradleverificationmetadataxml
 github.com/google/osv-scalibr/extractor/filesystem/language/java/groupid
 github.com/google/osv-scalibr/extractor/filesystem/language/java/javalockfile
 github.com/google/osv-scalibr/extractor/filesystem/language/java/pomxml
-github.com/google/osv-scalibr/extractor/filesystem/language/java/pomxmlnet
+github.com/google/osv-scalibr/extractor/filesystem/language/java/purl
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/bunlock
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denohelper
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denojson
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denometadata
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/denotssource
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/internal/commitextractor
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagejson/metadata
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/packagelockjson
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/pnpmlock
+github.com/google/osv-scalibr/extractor/filesystem/language/javascript/purl
 github.com/google/osv-scalibr/extractor/filesystem/language/javascript/yarnlock
+github.com/google/osv-scalibr/extractor/filesystem/language/julia/manifesttoml
+github.com/google/osv-scalibr/extractor/filesystem/language/julia/projecttoml
+github.com/google/osv-scalibr/extractor/filesystem/language/lua/luarocks
+github.com/google/osv-scalibr/extractor/filesystem/language/nim/nimble
+github.com/google/osv-scalibr/extractor/filesystem/language/ocaml/opam
+github.com/google/osv-scalibr/extractor/filesystem/language/perl/cpan
 github.com/google/osv-scalibr/extractor/filesystem/language/php/composerlock
 github.com/google/osv-scalibr/extractor/filesystem/language/python/condameta
-github.com/google/osv-scalibr/extractor/filesystem/language/python/internal/pypipurl
 github.com/google/osv-scalibr/extractor/filesystem/language/python/pdmlock
 github.com/google/osv-scalibr/extractor/filesystem/language/python/pipfilelock
 github.com/google/osv-scalibr/extractor/filesystem/language/python/poetrylock
+github.com/google/osv-scalibr/extractor/filesystem/language/python/pylock
+github.com/google/osv-scalibr/extractor/filesystem/language/python/pypipurl
 github.com/google/osv-scalibr/extractor/filesystem/language/python/requirements
 github.com/google/osv-scalibr/extractor/filesystem/language/python/setup
 github.com/google/osv-scalibr/extractor/filesystem/language/python/uvlock
@@ -10908,33 +11066,89 @@ github.com/google/osv-scalibr/extractor/filesystem/language/swift/packageresolve
 github.com/google/osv-scalibr/extractor/filesystem/language/swift/podfilelock
 github.com/google/osv-scalibr/extractor/filesystem/language/swift/swiftutils
 github.com/google/osv-scalibr/extractor/filesystem/list
+github.com/google/osv-scalibr/extractor/filesystem/misc/bazelmaven
+github.com/google/osv-scalibr/extractor/filesystem/misc/bazelmaven/metadata
 github.com/google/osv-scalibr/extractor/filesystem/misc/chrome/extensions
+github.com/google/osv-scalibr/extractor/filesystem/misc/netscaler
 github.com/google/osv-scalibr/extractor/filesystem/misc/vscodeextensions
 github.com/google/osv-scalibr/extractor/filesystem/misc/wordpress/plugins
 github.com/google/osv-scalibr/extractor/filesystem/os/apk
+github.com/google/osv-scalibr/extractor/filesystem/os/apk/apkutil
+github.com/google/osv-scalibr/extractor/filesystem/os/apk/metadata
+github.com/google/osv-scalibr/extractor/filesystem/os/chocolatey
+github.com/google/osv-scalibr/extractor/filesystem/os/chocolatey/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/cos
+github.com/google/osv-scalibr/extractor/filesystem/os/cos/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/dpkg
+github.com/google/osv-scalibr/extractor/filesystem/os/dpkg/metadata
+github.com/google/osv-scalibr/extractor/filesystem/os/ecosystem
 github.com/google/osv-scalibr/extractor/filesystem/os/flatpak
+github.com/google/osv-scalibr/extractor/filesystem/os/flatpak/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/homebrew
+github.com/google/osv-scalibr/extractor/filesystem/os/homebrew/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/kernel/module
+github.com/google/osv-scalibr/extractor/filesystem/os/kernel/module/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/kernel/vmlinuz
+github.com/google/osv-scalibr/extractor/filesystem/os/kernel/vmlinuz/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/macapps
+github.com/google/osv-scalibr/extractor/filesystem/os/macports
+github.com/google/osv-scalibr/extractor/filesystem/os/macports/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/nix
+github.com/google/osv-scalibr/extractor/filesystem/os/nix/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/osrelease
 github.com/google/osv-scalibr/extractor/filesystem/os/pacman
+github.com/google/osv-scalibr/extractor/filesystem/os/pacman/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/portage
+github.com/google/osv-scalibr/extractor/filesystem/os/portage/metadata
+github.com/google/osv-scalibr/extractor/filesystem/os/purl
 github.com/google/osv-scalibr/extractor/filesystem/os/rpm
+github.com/google/osv-scalibr/extractor/filesystem/os/rpm/metadata
 github.com/google/osv-scalibr/extractor/filesystem/os/snap
+github.com/google/osv-scalibr/extractor/filesystem/os/snap/metadata
+github.com/google/osv-scalibr/extractor/filesystem/os/spack
+github.com/google/osv-scalibr/extractor/filesystem/os/spack/metadata
+github.com/google/osv-scalibr/extractor/filesystem/os/winget
+github.com/google/osv-scalibr/extractor/filesystem/os/winget/metadata
 github.com/google/osv-scalibr/extractor/filesystem/osv
+github.com/google/osv-scalibr/extractor/filesystem/runtime/asdf
+github.com/google/osv-scalibr/extractor/filesystem/runtime/asdf/metadata
+github.com/google/osv-scalibr/extractor/filesystem/runtime/mise
+github.com/google/osv-scalibr/extractor/filesystem/runtime/mise/metadata
+github.com/google/osv-scalibr/extractor/filesystem/runtime/nodejs/nodeversion
+github.com/google/osv-scalibr/extractor/filesystem/runtime/nodejs/nodeversion/metadata
+github.com/google/osv-scalibr/extractor/filesystem/runtime/nodejs/nvm
+github.com/google/osv-scalibr/extractor/filesystem/runtime/nodejs/nvm/metadata
 github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx
+github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx/metadata
+github.com/google/osv-scalibr/extractor/filesystem/sbom/cdx/purl
 github.com/google/osv-scalibr/extractor/filesystem/sbom/spdx
+github.com/google/osv-scalibr/extractor/filesystem/sbom/spdx/metadata
+github.com/google/osv-scalibr/extractor/filesystem/sbom/spdx/purl
+github.com/google/osv-scalibr/extractor/filesystem/secrets
+github.com/google/osv-scalibr/extractor/filesystem/secrets/awsaccesskey
+github.com/google/osv-scalibr/extractor/filesystem/secrets/bitwardenoauth2access
+github.com/google/osv-scalibr/extractor/filesystem/secrets/cloudflareapitoken
+github.com/google/osv-scalibr/extractor/filesystem/secrets/composerpackagist
+github.com/google/osv-scalibr/extractor/filesystem/secrets/convert
+github.com/google/osv-scalibr/extractor/filesystem/secrets/gitbasicauth
+github.com/google/osv-scalibr/extractor/filesystem/secrets/gitbasicauth/bitbucket
+github.com/google/osv-scalibr/extractor/filesystem/secrets/gitbasicauth/codecatalyst
+github.com/google/osv-scalibr/extractor/filesystem/secrets/gitbasicauth/codecommit
+github.com/google/osv-scalibr/extractor/filesystem/secrets/mariadb
+github.com/google/osv-scalibr/extractor/filesystem/secrets/mysqlmylogin
+github.com/google/osv-scalibr/extractor/filesystem/secrets/onepasswordconnecttoken
+github.com/google/osv-scalibr/extractor/filesystem/secrets/pgpass
 github.com/google/osv-scalibr/extractor/filesystem/simplefileapi
 github.com/google/osv-scalibr/extractor/standalone
 github.com/google/osv-scalibr/extractor/standalone/containers/containerd
+github.com/google/osv-scalibr/extractor/standalone/containers/containerd/containerdmetadata
 github.com/google/osv-scalibr/extractor/standalone/containers/containerd/fakeclient
+github.com/google/osv-scalibr/extractor/standalone/containers/docker
+github.com/google/osv-scalibr/extractor/standalone/containers/docker/fakeclient
 github.com/google/osv-scalibr/extractor/standalone/list
 github.com/google/osv-scalibr/extractor/standalone/os/netports
 github.com/google/osv-scalibr/extractor/standalone/windows/common/metadata
+github.com/google/osv-scalibr/extractor/standalone/windows/common/purl
 github.com/google/osv-scalibr/extractor/standalone/windows/common/winproducts
 github.com/google/osv-scalibr/extractor/standalone/windows/dismpatch
 github.com/google/osv-scalibr/extractor/standalone/windows/dismpatch/dismparser
@@ -10942,13 +11156,16 @@ github.com/google/osv-scalibr/extractor/standalone/windows/ospackages
 github.com/google/osv-scalibr/extractor/standalone/windows/regosversion
 github.com/google/osv-scalibr/extractor/standalone/windows/regpatchlevel
 github.com/google/osv-scalibr/fs
+github.com/google/osv-scalibr/fs/diriterate
 github.com/google/osv-scalibr/guidedremediation
 github.com/google/osv-scalibr/guidedremediation/internal/lockfile
 github.com/google/osv-scalibr/guidedremediation/internal/lockfile/npm
+github.com/google/osv-scalibr/guidedremediation/internal/lockfile/python
 github.com/google/osv-scalibr/guidedremediation/internal/manifest
 github.com/google/osv-scalibr/guidedremediation/internal/manifest/maven
 github.com/google/osv-scalibr/guidedremediation/internal/manifest/npm
-github.com/google/osv-scalibr/guidedremediation/internal/matchertest
+github.com/google/osv-scalibr/guidedremediation/internal/manifest/python
+github.com/google/osv-scalibr/guidedremediation/internal/parser
 github.com/google/osv-scalibr/guidedremediation/internal/remediation
 github.com/google/osv-scalibr/guidedremediation/internal/resolution
 github.com/google/osv-scalibr/guidedremediation/internal/severity
@@ -10958,9 +11175,11 @@ github.com/google/osv-scalibr/guidedremediation/internal/strategy/override
 github.com/google/osv-scalibr/guidedremediation/internal/strategy/relax
 github.com/google/osv-scalibr/guidedremediation/internal/strategy/relax/relaxer
 github.com/google/osv-scalibr/guidedremediation/internal/suggest
+github.com/google/osv-scalibr/guidedremediation/internal/tui/components
+github.com/google/osv-scalibr/guidedremediation/internal/tui/model
 github.com/google/osv-scalibr/guidedremediation/internal/util
+github.com/google/osv-scalibr/guidedremediation/internal/vulnenrichertest
 github.com/google/osv-scalibr/guidedremediation/internal/vulns
-github.com/google/osv-scalibr/guidedremediation/matcher
 github.com/google/osv-scalibr/guidedremediation/options
 github.com/google/osv-scalibr/guidedremediation/result
 github.com/google/osv-scalibr/guidedremediation/strategy
@@ -10968,10 +11187,18 @@ github.com/google/osv-scalibr/guidedremediation/upgrade
 github.com/google/osv-scalibr/internal/dependencyfile/packagelockjson
 github.com/google/osv-scalibr/internal/mavenutil
 github.com/google/osv-scalibr/inventory
+github.com/google/osv-scalibr/inventory/osvecosystem
+github.com/google/osv-scalibr/inventory/vex
+github.com/google/osv-scalibr/linter/plugger
+github.com/google/osv-scalibr/linter/plugger/flags
+github.com/google/osv-scalibr/linter/plugger/plugger
 github.com/google/osv-scalibr/log
 github.com/google/osv-scalibr/packageindex
 github.com/google/osv-scalibr/plugin
+github.com/google/osv-scalibr/plugin/list
 github.com/google/osv-scalibr/purl
+github.com/google/osv-scalibr/purl/purlproto
+github.com/google/osv-scalibr/result
 github.com/google/osv-scalibr/semantic
 github.com/google/osv-scalibr/stats
 github.com/google/osv-scalibr/testing/extracttest
@@ -10981,6 +11208,81 @@ github.com/google/osv-scalibr/testing/fakeextractor
 github.com/google/osv-scalibr/testing/fakefs
 github.com/google/osv-scalibr/testing/mockregistry
 github.com/google/osv-scalibr/testing/testcollector
+github.com/google/osv-scalibr/veles
+github.com/google/osv-scalibr/veles/secrets/anthropicapikey
+github.com/google/osv-scalibr/veles/secrets/awsaccesskey
+github.com/google/osv-scalibr/veles/secrets/azurestorageaccountaccesskey
+github.com/google/osv-scalibr/veles/secrets/azuretoken
+github.com/google/osv-scalibr/veles/secrets/bitwardenoauth2access
+github.com/google/osv-scalibr/veles/secrets/circleci
+github.com/google/osv-scalibr/veles/secrets/cloudflareapitoken
+github.com/google/osv-scalibr/veles/secrets/common/awssignerv4
+github.com/google/osv-scalibr/veles/secrets/common/flatjson
+github.com/google/osv-scalibr/veles/secrets/common/jwt
+github.com/google/osv-scalibr/veles/secrets/common/ntuple
+github.com/google/osv-scalibr/veles/secrets/common/pair
+github.com/google/osv-scalibr/veles/secrets/common/simpletoken
+github.com/google/osv-scalibr/veles/secrets/common/simplevalidate
+github.com/google/osv-scalibr/veles/secrets/cratesioapitoken
+github.com/google/osv-scalibr/veles/secrets/cursorapikey
+github.com/google/osv-scalibr/veles/secrets/denopat
+github.com/google/osv-scalibr/veles/secrets/digitaloceanapikey
+github.com/google/osv-scalibr/veles/secrets/discordbottoken
+github.com/google/osv-scalibr/veles/secrets/dockerhubpat
+github.com/google/osv-scalibr/veles/secrets/elasticcloudapikey
+github.com/google/osv-scalibr/veles/secrets/gcpapikey
+github.com/google/osv-scalibr/veles/secrets/gcpexpressmode
+github.com/google/osv-scalibr/veles/secrets/gcpoauth2access
+github.com/google/osv-scalibr/veles/secrets/gcpoauth2client
+github.com/google/osv-scalibr/veles/secrets/gcpsak
+github.com/google/osv-scalibr/veles/secrets/gcshmackey
+github.com/google/osv-scalibr/veles/secrets/gitbasicauth
+github.com/google/osv-scalibr/veles/secrets/gitbasicauth/bitbucket
+github.com/google/osv-scalibr/veles/secrets/gitbasicauth/codecatalyst
+github.com/google/osv-scalibr/veles/secrets/gitbasicauth/codecommit
+github.com/google/osv-scalibr/veles/secrets/gitbasicauth/mockserver
+github.com/google/osv-scalibr/veles/secrets/github
+github.com/google/osv-scalibr/veles/secrets/github/checksum
+github.com/google/osv-scalibr/veles/secrets/github/mockgithub
+github.com/google/osv-scalibr/veles/secrets/github/validate
+github.com/google/osv-scalibr/veles/secrets/gitlabpat
+github.com/google/osv-scalibr/veles/secrets/grokxaiapikey
+github.com/google/osv-scalibr/veles/secrets/hashicorpvault
+github.com/google/osv-scalibr/veles/secrets/hcp
+github.com/google/osv-scalibr/veles/secrets/herokuplatformkey
+github.com/google/osv-scalibr/veles/secrets/huggingfaceapikey
+github.com/google/osv-scalibr/veles/secrets/jwt
+github.com/google/osv-scalibr/veles/secrets/mistralapikey
+github.com/google/osv-scalibr/veles/secrets/npmjsaccesstoken
+github.com/google/osv-scalibr/veles/secrets/onepasswordkeys
+github.com/google/osv-scalibr/veles/secrets/openai
+github.com/google/osv-scalibr/veles/secrets/openrouter
+github.com/google/osv-scalibr/veles/secrets/packagist
+github.com/google/osv-scalibr/veles/secrets/paystacksecretkey
+github.com/google/osv-scalibr/veles/secrets/perplexityapikey
+github.com/google/osv-scalibr/veles/secrets/postmanapikey
+github.com/google/osv-scalibr/veles/secrets/privatekey
+github.com/google/osv-scalibr/veles/secrets/pypiapitoken
+github.com/google/osv-scalibr/veles/secrets/pyxkeyv1
+github.com/google/osv-scalibr/veles/secrets/pyxkeyv2
+github.com/google/osv-scalibr/veles/secrets/recaptchakey
+github.com/google/osv-scalibr/veles/secrets/rubygemsapikey
+github.com/google/osv-scalibr/veles/secrets/salesforceoauth2access
+github.com/google/osv-scalibr/veles/secrets/salesforceoauth2client
+github.com/google/osv-scalibr/veles/secrets/salesforceoauth2jwt
+github.com/google/osv-scalibr/veles/secrets/salesforceoauth2refresh
+github.com/google/osv-scalibr/veles/secrets/sendgrid
+github.com/google/osv-scalibr/veles/secrets/slacktoken
+github.com/google/osv-scalibr/veles/secrets/squareapikey
+github.com/google/osv-scalibr/veles/secrets/stripeapikeys
+github.com/google/osv-scalibr/veles/secrets/supabase
+github.com/google/osv-scalibr/veles/secrets/telegrambotapitoken
+github.com/google/osv-scalibr/veles/secrets/tinkkeyset
+github.com/google/osv-scalibr/veles/secrets/urlcreds
+github.com/google/osv-scalibr/veles/secrets/urlcreds/validators
+github.com/google/osv-scalibr/veles/secrets/vapid
+github.com/google/osv-scalibr/veles/velestest
+github.com/google/osv-scalibr/version
 # github.com/google/osv-scanner v1.8.1
 ## explicit; go 1.21.11
 github.com/google/osv-scanner/internal/cachedregexp
@@ -11582,7 +11884,6 @@ github.com/graphql-go/handler
 ## explicit
 # github.com/groob/plist v0.1.1
 ## explicit; go 1.14
-github.com/groob/plist
 # github.com/grpc-ecosystem/go-grpc-middleware v1.4.0
 ## explicit; go 1.14
 github.com/grpc-ecosystem/go-grpc-middleware
@@ -12296,7 +12597,7 @@ github.com/iancoleman/orderedmap
 # github.com/iancoleman/strcase v0.3.0
 ## explicit; go 1.16
 github.com/iancoleman/strcase
-# github.com/ianlancetaylor/demangle v0.0.0-20250417193237-f615e6bd150b
+# github.com/ianlancetaylor/demangle v0.0.0-20251118225945-96ee0021ea0f
 ## explicit; go 1.13
 github.com/ianlancetaylor/demangle
 # github.com/icholy/digest v1.1.0
@@ -13768,6 +14069,7 @@ github.com/mattn/go-pointer
 github.com/mattn/go-runewidth
 # github.com/mattn/go-shellwords v1.0.12
 ## explicit; go 1.13
+github.com/mattn/go-shellwords
 # github.com/mattn/go-sqlite3 v2.0.1+incompatible => github.com/mattn/go-sqlite3 v1.14.24
 ## explicit; go 1.19
 github.com/mattn/go-sqlite3
@@ -14006,7 +14308,6 @@ github.com/mitchellh/go-wordwrap
 ## explicit
 # github.com/mitchellh/hashstructure/v2 v2.0.2
 ## explicit; go 1.14
-github.com/mitchellh/hashstructure/v2
 # github.com/mitchellh/iochan v1.0.0
 ## explicit
 # github.com/mitchellh/mapstructure v1.5.1-0.20231216201459-8508981c8b6c
@@ -14045,6 +14346,11 @@ github.com/moby/buildkit/cmd/buildkitd/config
 github.com/moby/buildkit/errdefs
 github.com/moby/buildkit/exporter/containerimage/exptypes
 github.com/moby/buildkit/exporter/exptypes
+github.com/moby/buildkit/frontend/dockerfile/command
+github.com/moby/buildkit/frontend/dockerfile/instructions
+github.com/moby/buildkit/frontend/dockerfile/linter
+github.com/moby/buildkit/frontend/dockerfile/parser
+github.com/moby/buildkit/frontend/dockerfile/shell
 github.com/moby/buildkit/frontend/gateway/client
 github.com/moby/buildkit/frontend/gateway/grpcclient
 github.com/moby/buildkit/frontend/gateway/pb
@@ -14091,6 +14397,7 @@ github.com/moby/buildkit/util/resolver/limited
 github.com/moby/buildkit/util/resolver/retryhandler
 github.com/moby/buildkit/util/sshutil
 github.com/moby/buildkit/util/stack
+github.com/moby/buildkit/util/suggest
 github.com/moby/buildkit/util/system
 github.com/moby/buildkit/util/testutil
 github.com/moby/buildkit/util/testutil/containerd
@@ -15355,8 +15662,9 @@ github.com/osrg/gobgp/v4/pkg/packet/rtr
 github.com/osrg/gobgp/v4/pkg/server
 github.com/osrg/gobgp/v4/pkg/zebra
 github.com/osrg/gobgp/v4/tools/config
-# github.com/ossf/osv-schema/bindings/go v0.0.0-20250210065807-ab8a4f6e6389
-## explicit; go 1.22.7
+# github.com/ossf/osv-schema/bindings/go v0.0.0-20260129002236-09a17f85b44a
+## explicit; go 1.24.4
+github.com/ossf/osv-schema/bindings/go/osvconstants
 github.com/ossf/osv-schema/bindings/go/osvschema
 # github.com/otiai10/copy v1.14.1
 ## explicit; go 1.18
@@ -15947,8 +16255,8 @@ github.com/pion/webrtc/v4/pkg/media/rtpdump
 github.com/pion/webrtc/v4/pkg/media/samplebuilder
 github.com/pion/webrtc/v4/pkg/null
 github.com/pion/webrtc/v4/pkg/rtcerr
-# github.com/pjbgf/sha1cd v0.3.2
-## explicit; go 1.21
+# github.com/pjbgf/sha1cd v0.6.0
+## explicit; go 1.22
 github.com/pjbgf/sha1cd
 github.com/pjbgf/sha1cd/internal
 github.com/pjbgf/sha1cd/ubc
@@ -18000,6 +18308,9 @@ github.com/tevino/abool
 github.com/thales-e-security/pool
 # github.com/theupdateframework/notary v0.7.0
 ## explicit; go 1.12
+# github.com/thoas/go-funk v0.9.3
+## explicit; go 1.13
+github.com/thoas/go-funk
 # github.com/tidwall/gjson v1.19.0
 ## explicit; go 1.23
 github.com/tidwall/gjson
@@ -25152,6 +25463,11 @@ oras.land/oras-go/v2/registry/remote/credentials/trace
 oras.land/oras-go/v2/registry/remote/errcode
 oras.land/oras-go/v2/registry/remote/internal/errutil
 oras.land/oras-go/v2/registry/remote/retry
+# osv.dev/bindings/go v0.0.0-20251029235023-a02c549eeac2
+## explicit; go 1.24.6
+osv.dev/bindings/go/api
+osv.dev/bindings/go/osvdev
+osv.dev/bindings/go/osvdevexperimental
 # pack.ag/amqp v0.12.5
 ## explicit
 # pgregory.net/rapid v1.3.0
@@ -25445,7 +25761,10 @@ src.yandex.cloud/yc/quantum/license/lib/online
 # tags.cncf.io/container-device-interface/specs-go v1.0.0
 ## explicit; go 1.19
 tags.cncf.io/container-device-interface/specs-go
-# www.velocidex.com/golang/regparser v0.0.0-20240404115756-2169ac0e3c09
+# www.velocidex.com/golang/go-ntfs v0.2.0
+## explicit; go 1.18
+www.velocidex.com/golang/go-ntfs/parser
+# www.velocidex.com/golang/regparser v0.0.0-20250203141505-31e704a67ef7
 ## explicit; go 1.18
 www.velocidex.com/golang/regparser
 ## replaces below

@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(BSD-3-Clause)
 
-VERSION(v0.0.0-20250417193237-f615e6bd150b)
+VERSION(v0.0.0-20251118225945-96ee0021ea0f)
 
 SRCS(
     ast.go
@@ -15,6 +15,7 @@ GO_TEST_SRCS(
     cases_test.go
     demangle_test.go
     expected_test.go
+    fuzz_test.go
     rust_expected_test.go
 )
 
