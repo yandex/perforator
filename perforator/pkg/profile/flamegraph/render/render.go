@@ -253,10 +253,10 @@ func getLocationFrames(loc *pprof.Location, options LocationFrameOptions) []loca
 		if line.Function != nil {
 			filename = sanitizeFileName(line.Function.Filename)
 		}
-		if isInvalidFilename(filename) && loc.Mapping != nil {
+		if IsInvalidFilename(filename) && loc.Mapping != nil {
 			filename = loc.Mapping.File
 		}
-		if isInvalidFilename(filename) {
+		if IsInvalidFilename(filename) {
 			filename = "??"
 		}
 
@@ -455,6 +455,6 @@ func IsInvalidFunctionName(funcname string) bool {
 	return funcname == "" || funcname == "??" || funcname == "<invalid>" || funcname == "<undefined>"
 }
 
-func isInvalidFilename(filename string) bool {
+func IsInvalidFilename(filename string) bool {
 	return filename == "" || filename == "??" || filename == "<invalid>" || filename == "<undefined>" || filename == "<unknown>"
 }

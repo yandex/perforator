@@ -656,31 +656,40 @@ func (p *prettifier) removeAllNonPythonLocations() {
 	})
 }
 
-func isCPythonDispatchLocation(loc *pprof.Location, sourceRoot string) bool {
-	if loc.IsFolded || isPythonLocation(loc) || len(loc.Line) == 0 {
+func isCPythonDispatchLocation(loc *pprof.Location, sourceRoots []string) bool {
+	if loc.IsFolded || isPythonLocation(loc) || isKernelLocation(loc) || len(loc.Line) == 0 {
 		return false
 	}
 
+	var sourceRoot string
 	for i, line := range loc.Line {
-		if line.Function == nil {
+		fn := line.Function
+		if fn == nil {
 			return false
 		}
-		file := line.Function.Filename
-		switch line.Function.SystemName {
-		case "PyObject_Vectorcall", "_PyObject_MakeTpCall":
-			if file != sourceRoot+"/Objects/call.c" {
-				return false
+		var suffix string
+		switch fn.SystemName {
+		case "PyObject_Vectorcall", "_PyObject_MakeTpCall", "PyObject_VectorcallMethod":
+			if render.IsInvalidFilename(fn.Filename) {
+				return len(loc.Line) == 1
 			}
+			suffix = "/Objects/call.c"
 		case "_PyObject_VectorcallTstate":
 			// The last line is the physical function. A header-only wrapper does not identify it.
-			if i == len(loc.Line)-1 || file != sourceRoot+"/Include/internal/pycore_call.h" {
+			if i == len(loc.Line)-1 {
 				return false
 			}
+			suffix = "/Include/internal/pycore_call.h"
 		default:
 			return false
 		}
+		root, ok := strings.CutSuffix(fn.Filename, suffix)
+		if !ok || (i > 0 && root != sourceRoot) {
+			return false
+		}
+		sourceRoot = root
 	}
-	return true
+	return slices.Contains(sourceRoots, sourceRoot)
 }
 
 func (p *prettifier) prettify() {
@@ -707,17 +716,10 @@ func (p *prettifier) prettify() {
 		p.removeAllNonPythonLocations()
 	}
 
-	if p.level == PrettifyMixed && len(p.cpythonSourceRoots) != 0 && len(p.sample.Location) > 1 && containsInterpretedPythonStack(p.sample) {
-		locations := p.sample.Location
-		callers := slices.DeleteFunc(locations[1:], func(loc *pprof.Location) bool {
-			for _, root := range p.cpythonSourceRoots {
-				if isCPythonDispatchLocation(loc, root) {
-					return true
-				}
-			}
-			return false
+	if p.level == PrettifyMixed && containsInterpretedPythonStack(p.sample) {
+		p.sample.Location = slices.DeleteFunc(p.sample.Location, func(loc *pprof.Location) bool {
+			return isCPythonDispatchLocation(loc, p.cpythonSourceRoots)
 		})
-		p.sample.Location = locations[:1+len(callers)]
 	}
 }
 

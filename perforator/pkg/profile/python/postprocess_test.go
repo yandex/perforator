@@ -1084,6 +1084,18 @@ func TestPrettifyProfile_MixedCPythonDispatch(t *testing.T) {
 	unknown := native("PyObject_Vectorcall", pythonSource+"/Objects/call.c")
 	unknown.Line[0].Function.SystemName = ""
 	unattributed := native("_PyObject_VectorcallTstate", pythonSource+"/Include/internal/pycore_call.h")
+	mixedRoots := native("_PyObject_VectorcallTstate", pythonSource+"/Include/internal/pycore_call.h")
+	mixedRoots.Line = append(mixedRoots.Line, dispatch.Line...)
+	method := native("PyObject_VectorcallMethod", pythonSource+"/Objects/call.c")
+	stripped := native("PyObject_Vectorcall", "")
+	strippedDispatch := native("_PyObject_MakeTpCall", "")
+	strippedMethod := native("PyObject_VectorcallMethod", "")
+	strippedInline := native("PyObject_Vectorcall", "")
+	strippedInline.Line = append(strippedInline.Line, native("extension", "").Line...)
+	strippedFolded := native("_PyObject_MakeTpCall", "")
+	strippedFolded.IsFolded = true
+	kernel := createSimpleLocationKernel("PyObject_Vectorcall")
+	kernel.Line[0].Function.SystemName = kernel.Line[0].Function.Name
 	caller := createSimpleLocationPython("run")
 	outerCaller := createSimpleLocationPython("outer")
 	legacyWrapper := native("PyObject_Vectorcall", pythonSource+"/Objects/call.c")
@@ -1098,9 +1110,19 @@ func TestPrettifyProfile_MixedCPythonDispatch(t *testing.T) {
 		stack []*pprof.Location
 		want  []*pprof.Location
 	}{
-		{"mixed", PrettifyMixed, opts, locations, []*pprof.Location{leaf, folded, lookalike, userOuter, userInner, unknown, unattributed, caller, compare, folded, alloc, outerCaller}},
-		{"no roots", PrettifyMixed, nil, []*pprof.Location{leaf, inline, dispatch, caller}, []*pprof.Location{leaf, inline, dispatch, caller}},
-		{"promoted leaf", PrettifyMixed, opts, []*pprof.Location{createUnsymbolizedLocation(), leaf, dispatch, caller}, []*pprof.Location{leaf, caller}},
+		{"mixed", PrettifyMixed, opts, locations, []*pprof.Location{folded, lookalike, userOuter, userInner, unknown, unattributed, caller, compare, folded, alloc, outerCaller}},
+		{"no roots", PrettifyMixed, nil, []*pprof.Location{leaf, inline, dispatch, method, caller}, []*pprof.Location{leaf, inline, dispatch, method, caller}},
+		{"stripped", PrettifyMixed, nil, []*pprof.Location{stripped, strippedDispatch, strippedMethod, strippedInline, strippedFolded, caller}, []*pprof.Location{strippedInline, strippedFolded, caller}},
+		{"missing filenames", PrettifyMixed, nil, []*pprof.Location{
+			native("PyObject_Vectorcall", "<invalid>"),
+			native("PyObject_VectorcallMethod", "??"),
+			native("_PyObject_MakeTpCall", "<unknown>"),
+			native("PyObject_Vectorcall", "<undefined>"),
+			caller,
+		}, []*pprof.Location{caller}},
+		{"mixed source roots", PrettifyMixed, opts, []*pprof.Location{mixedRoots, caller}, []*pprof.Location{mixedRoots, caller}},
+		{"kernel leaf", PrettifyMixed, opts, []*pprof.Location{kernel, method, stripped, caller}, []*pprof.Location{kernel, caller}},
+		{"promoted leaf", PrettifyMixed, opts, []*pprof.Location{createUnsymbolizedLocation(), leaf, dispatch, caller}, []*pprof.Location{caller}},
 		{"off", PrettifyOff, opts, locations, locations},
 		{"python only", PrettifyPythonOnly, opts, locations, []*pprof.Location{caller, outerCaller}},
 		{"trampoline only", PrettifyMixed, opts, []*pprof.Location{leaf, dispatch, createSimpleLocationPython("<trampoline python frame>")}, []*pprof.Location{leaf, dispatch}},
