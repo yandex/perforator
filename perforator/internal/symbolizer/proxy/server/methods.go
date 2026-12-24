@@ -460,7 +460,16 @@ func (s *PerforatorServer) fetchProfile(ctx context.Context, id meta.ProfileID) 
 	return
 }
 
-func (s *PerforatorServer) guessBuildIDForPGO(ctx context.Context, datas []profilestorage.ProfileData) (string, error) {
+func (s *PerforatorServer) selectBuildIDForPGO(
+	ctx context.Context,
+	selector *querylang.Selector,
+	datas []profilestorage.ProfileData,
+) (string, error) {
+	ids, _, err := selector.StringFieldValues(profilequerylang.BuildIDLabel)
+	if err == nil && len(ids) == 1 && ids[0] != "" && len(datas) > 0 {
+		return ids[0], nil
+	}
+
 	guesser, err := autofdo.NewBuildIDGuesser(PGODegreeOfParallelism)
 	if err != nil {
 		return "", err
@@ -561,7 +570,7 @@ func (s *PerforatorServer) generateAutofdoInput(
 
 	metas, datas = filterNoBlobProfiles(metas, datas)
 
-	buildID, err := s.guessBuildIDForPGO(ctx, datas)
+	buildID, err := s.selectBuildIDForPGO(ctx, query.Selector, datas)
 	if err != nil {
 		return autofdoInput{}, err
 	}
