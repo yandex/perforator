@@ -1,0 +1,29 @@
+# Настройки pnpm задаются на верхнем уровне, настройки nots — в секции nots.
+# Документация: https://docs.yandex-team.ru/frontend-in-arcadia/references/nots-yaml
+
+nots: {}
+forceLegacyDeploy: true
+packageExtensions:
+  "@gravity-ui/date-components@3.2.3":
+    peerDependencies:
+      "@types/react": 18.3.20
+  "@gravity-ui/navigation@3.4.0":
+    peerDependencies:
+      "@types/react": 18.3.20
+  "@gravity-ui/table@1.13.0":
+    peerDependencies:
+      "@types/react": 18.3.20
+  "@gravity-ui/uikit@7.36.1":
+    peerDependencies:
+      "@types/react": 18.3.20
+  "@testing-library/jest-dom@6.9.1":
+    peerDependencies:
+      "@jest/expect": 29.7.0
+      "@jest/globals": 29.7.0
+  "@yandex-data-ui/common@15.32.3":
+    peerDependencies:
+      "@types/react": 18.3.20
+  "@yandex-data-ui/navigation@14.8.0":
+    peerDependencies:
+      "@gravity-ui/i18n": 1.8.0
+      "@types/react": 18.3.20
