@@ -73,9 +73,10 @@ type recordOptions struct {
 	freq     uint64
 	interval uint64
 
-	events   []string
-	signals  bool
-	walltime bool
+	events     []string
+	signals    bool
+	walltime   bool
+	timestamps bool
 
 	upload    bool
 	uploadURL string
@@ -117,6 +118,7 @@ func (o *recordOptions) Bind(cmd *cobra.Command) {
 	cmd.Flags().BoolVarP(&o.debug, "debug", "", false, "Run perforator in debug mode")
 	cmd.Flags().BoolVarP(&o.signals, "record-signals", "", false, "Record fatal signals")
 	cmd.Flags().BoolVarP(&o.walltime, "record-walltime", "", false, "Record wall time")
+	cmd.Flags().BoolVar(&o.timestamps, "record-timestamps", false, "Record each sample's Unix timestamp in nanoseconds (absolute_timestamp)")
 	cmd.Flags().BoolVarP(&o.upload, "upload", "", false, "Upload profile to the public perforator backend")
 	cmd.Flags().StringVarP(&o.uploadURL, "upload-url", "", "", "URL of the perforator backend")
 	cmd.Flags().BoolVar(&o.enableSymbolization, "symbolize", true, "Enable profile symbolization")
@@ -424,10 +426,11 @@ func runProfiler(ctx context.Context, logger xlog.Logger, opts *recordOptions, a
 		EnablePerfMaps:    ptr.Bool(!opts.disablePerfMap),
 		EnablePerfMapsJVM: ptr.Bool(!opts.disablePerfMapJVM),
 		FeatureFlagsConfig: config.FeatureFlagsConfig{
-			EnableJVM:    ptr.Bool(opts.enableJVM),
-			EnablePHP:    ptr.Bool(opts.enablePHP),
-			EnableLua:    ptr.Bool(opts.enableLua),
-			EnableSframe: ptr.Bool(opts.enableSframe),
+			EnablePerSampleTimestamps: opts.timestamps,
+			EnableJVM:                 ptr.Bool(opts.enableJVM),
+			EnablePHP:                 ptr.Bool(opts.enablePHP),
+			EnableLua:                 ptr.Bool(opts.enableLua),
+			EnableSframe:              ptr.Bool(opts.enableSframe),
 		},
 		JVM:     jvmConfig,
 		Topdown: topdownConfig,

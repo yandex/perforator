@@ -251,7 +251,7 @@ void TSampleAccumulator::Accumulate(
     }
 
     AddCommonLabels(sampleKeyBuilder, process, sample, metadata);
-    if (isFullStack && Options_.EnableAbsoluteTimestampLabel) {
+    if (EmitPerSampleTimestamps_ || (isFullStack && Options_.EnableAbsoluteTimestampLabel)) {
         sampleKeyBuilder.AddLabel(Builder_.AddNumericLabel(GetWellKnownLabelKey(WellKnownLabel::AbsoluteTimestamp), timestampNanos));
     }
     if (header.sample_type == SAMPLE_TYPE_TRACEPOINT_SIGNAL_DELIVER) {

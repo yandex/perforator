@@ -638,7 +638,7 @@ func (c *oneShotSampleConsumer) collectUserStackInto(ctx context.Context, builde
 	}
 }
 
-func (c *oneShotSampleConsumer) collectStacksInto(ctx context.Context, builder *profile.SampleBuilder) {
+func (c *oneShotSampleConsumer) collectStacksAndTimeInto(ctx context.Context, builder *profile.SampleBuilder) {
 	process := linux.ProcessKey{Pid: linux.CurrentNamespacePID(c.sample.Pid), ProcessStartTime: c.sample.Starttime}
 	if enablePython := c.p.conf.BPF.TracePython; enablePython != nil && *enablePython {
 		c.p.pythonRegistry.ProcessStack(builder, &c.sample.PythonStack, process)
@@ -654,6 +654,9 @@ func (c *oneShotSampleConsumer) collectStacksInto(ctx context.Context, builder *
 
 	c.collectKernelStackInto(builder)
 	c.collectUserStackInto(ctx, builder)
+	if c.features.EnableSampleTimeCollection || c.p.conf.FeatureFlagsConfig.EnablePerSampleTimestamps {
+		c.collectSampleTime(builder)
+	}
 }
 
 func (c *oneShotSampleConsumer) collectSampleTime(builder *profile.SampleBuilder) {
@@ -823,10 +826,7 @@ func (c *oneShotSampleConsumer) recordCPUSample(ctx context.Context) {
 	builder := c.initBuilderCommon(sampleType, sampleTypes)
 
 	c.collectEventCount(builder)
-	c.collectStacksInto(ctx, builder)
-	if c.features.EnableSampleTimeCollection {
-		c.collectSampleTime(builder)
-	}
+	c.collectStacksAndTimeInto(ctx, builder)
 
 	if hasWallTime {
 		c.collectWallTime(builder)
@@ -849,6 +849,9 @@ func (c *oneShotSampleConsumer) recordLBRSample(ctx context.Context) {
 	builder := c.initBuilderCommon("lbr", sampleTypes)
 	c.collectEventCount(builder)
 	c.collectLBRStackInto(ctx, builder)
+	if c.p.conf.FeatureFlagsConfig.EnablePerSampleTimestamps {
+		c.collectSampleTime(builder)
+	}
 
 	c.finishSample(builder)
 }
@@ -862,10 +865,7 @@ func (c *oneShotSampleConsumer) recordSignalSample(ctx context.Context) {
 	builder := c.initBuilderCommon("signal", sampleTypes)
 
 	builder.AddValue(1)
-	c.collectStacksInto(ctx, builder)
-	if c.features.EnableSampleTimeCollection {
-		c.collectSampleTime(builder)
-	}
+	c.collectStacksAndTimeInto(ctx, builder)
 
 	c.collectSignalInto(builder)
 
@@ -921,10 +921,7 @@ func (c *oneShotSampleConsumer) recordUprobeSample(ctx context.Context) {
 		builder := c.initBuilderCommon(uprobeInfo.ProfileName, sampleTypes)
 
 		builder.AddValue(1)
-		c.collectStacksInto(ctx, builder)
-		if c.features.EnableSampleTimeCollection {
-			c.collectSampleTime(builder)
-		}
+		c.collectStacksAndTimeInto(ctx, builder)
 
 		c.finishSample(builder)
 	}

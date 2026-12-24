@@ -16,6 +16,16 @@ perforator record --format pprof -p <pid> --duration 1m --output profile.pprof
 
 View `profile.pprof` file.
 
+## Record a timestamp for each sample
+
+```console
+perforator record --record-timestamps --format pprof -p <pid> --duration 1m --output timed.pprof
+```
+
+The `absolute_timestamp` numeric label stores the sample's Unix time in nanoseconds.
+Samples with different timestamps stay separate during merging, which can increase profile size.
+The option is off by default. For continuous profiling, set `feature_flags.enable_per_sample_timestamps` to `true` in the agent configuration.
+
 ## Wait until the profiler is ready
 
 At start, the profiler loads its eBPF program into the kernel, and no samples are collected until it is over. This is the bulk of the startup CPU time. To start a workload once profiling is running, wait for the `Successfully initialized profiler` message in the profiler log (stderr):

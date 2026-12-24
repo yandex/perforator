@@ -82,6 +82,7 @@ func (p *Profiler) initializeNative(ctx context.Context) error {
 		TraceWallTime:        *p.conf.BPF.TraceWallTime,
 		TraceLBR:             *p.conf.BPF.TraceLBR,
 		TraceSignals:         *p.conf.BPF.TraceSignals,
+		EmitSampleTimestamps: p.conf.FeatureFlagsConfig.EnablePerSampleTimestamps,
 	}
 	pipeline, err := nativepipeline.NewPipeline(n.state, config, p, resolver)
 	if err != nil {

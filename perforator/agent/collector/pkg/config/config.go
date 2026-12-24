@@ -128,6 +128,7 @@ type SymbolizerConfig struct {
 // except old ones.
 type FeatureFlagsConfig struct {
 	EnableNativePipeline             bool  `yaml:"enable_native_pipeline"`
+	EnablePerSampleTimestamps        bool  `yaml:"enable_per_sample_timestamps"`
 	EnableJVM                        *bool `yaml:"enable_jvm"`
 	EnableJVMLineInfo                *bool `yaml:"enable_jvm_line_info"`
 	EnableJVMIncrementalScanning     *bool `yaml:"enable_jvm_incremental_scanning"`
