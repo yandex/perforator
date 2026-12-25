@@ -9754,7 +9754,7 @@ github.com/go-openapi/swag
 # github.com/go-openapi/swag/cmdutils v0.27.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/cmdutils
-# github.com/go-openapi/swag/conv v0.27.1
+# github.com/go-openapi/swag/conv v0.29.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/conv
 # github.com/go-openapi/swag/fileutils v0.27.1
@@ -9763,7 +9763,7 @@ github.com/go-openapi/swag/fileutils
 # github.com/go-openapi/swag/jsonname v0.25.4
 ## explicit; go 1.24.0
 github.com/go-openapi/swag/jsonname
-# github.com/go-openapi/swag/jsonutils v0.27.1
+# github.com/go-openapi/swag/jsonutils v0.29.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/jsonutils
 github.com/go-openapi/swag/jsonutils/adapters
@@ -9771,7 +9771,7 @@ github.com/go-openapi/swag/jsonutils/adapters/ifaces
 github.com/go-openapi/swag/jsonutils/adapters/ifaces/mocks
 github.com/go-openapi/swag/jsonutils/adapters/stdlib
 github.com/go-openapi/swag/jsonutils/adapters/stdlib/json
-# github.com/go-openapi/swag/jsonutils/fixtures_test v0.27.1
+# github.com/go-openapi/swag/jsonutils/fixtures_test v0.29.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/jsonutils/fixtures_test
 # github.com/go-openapi/swag/loading v0.27.1
@@ -9783,23 +9783,23 @@ github.com/go-openapi/swag/mangling
 # github.com/go-openapi/swag/netutils v0.27.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/netutils
-# github.com/go-openapi/swag/pools v0.27.1
+# github.com/go-openapi/swag/pools v0.29.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/pools
 github.com/go-openapi/swag/pools/shared
 # github.com/go-openapi/swag/stringutils v0.27.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/stringutils
-# github.com/go-openapi/swag/typeutils v0.27.1
+# github.com/go-openapi/swag/typeutils v0.29.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/typeutils
 # github.com/go-openapi/swag/yamlutils v0.27.1
 ## explicit; go 1.25.0
 github.com/go-openapi/swag/yamlutils
-# github.com/go-openapi/testify/enable/yaml/v2 v2.6.0
+# github.com/go-openapi/testify/enable/yaml/v2 v2.6.1
 ## explicit; go 1.25.0
 github.com/go-openapi/testify/enable/yaml/v2
-# github.com/go-openapi/testify/v2 v2.6.0
+# github.com/go-openapi/testify/v2 v2.6.1
 ## explicit; go 1.25.0
 github.com/go-openapi/testify/v2/assert
 github.com/go-openapi/testify/v2/enable/stubs/yaml
