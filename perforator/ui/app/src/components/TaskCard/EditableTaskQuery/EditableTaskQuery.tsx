@@ -44,11 +44,11 @@ export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, addi
     const navigate = useNavigate();
     const isSingleProfile = maxSamples === 1;
 
+    const timestamps = React.useMemo(() => selector ? parseTimestampFromSelector(selector) : null, [selector]);
     const time = React.useMemo<TimeInterval | null>(() => {
-        if (!selector) {
+        if (!timestamps) {
             return null;
         }
-        const timestamps = parseTimestampFromSelector(selector);
         const baseTime = {
             from: timestamps.from ?? query?.TimeInterval?.From,
             to: timestamps.to ?? query?.TimeInterval?.To,
@@ -70,7 +70,7 @@ export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, addi
                 end: baseTime.to,
             } as TimeInterval;
         }
-    }, [isSingleProfile, selector, query?.TimeInterval]);
+    }, [isSingleProfile, timestamps, query?.TimeInterval]);
 
     const initialSelector = selector ? cutSpaceFromSelector(cutTimeFromSelector(selector)) : undefined;
     const [currentSelector, setCurrentSelector] = React.useState<string | undefined>(initialSelector);
@@ -111,12 +111,14 @@ export const EditableTaskQuery: React.FC<EditableTaskQueryProps> = ({ task, addi
                     maxProfiles: maxProfiles,
                     from: timeToSave.start,
                     to: timeToSave.end,
+                    fromExclusive: timestamps?.fromExclusive,
+                    toExclusive: timestamps?.toExclusive,
                     lineNumbers: boolToString(areLineNumbersEnabled),
                     format: taskFormatToQueryFormat(task),
                 });
             }
         }
-    }, [areLineNumbersEnabled, currentSelector, hasSelectionChanged, isSingleProfile, maxSamples, navigate, selector, task, time, timelineValue]);
+    }, [areLineNumbersEnabled, timestamps, currentSelector, hasSelectionChanged, isSingleProfile, maxSamples, navigate, selector, task, time, timelineValue]);
 
     const handleCancel = React.useCallback(() => {
         setCurrentSelector(initialSelector);

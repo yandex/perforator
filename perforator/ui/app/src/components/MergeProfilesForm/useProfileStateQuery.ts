@@ -51,10 +51,9 @@ export function useProfileStateQuery({
     }
 
     if (selector && !from && !to && !inMemory) {
-        const { from: parsedFrom, to: parsedTo } = parseTimestampFromSelector(selector);
-        if (parsedFrom && parsedTo) {
-            defaultQuery.from = parsedFrom;
-            defaultQuery.to = parsedTo;
+        const time = parseTimestampFromSelector(selector);
+        if (time.from && time.to) {
+            Object.assign(defaultQuery, time);
             defaultQuery.selector = cutTimeFromSelector(selector);
         }
     }

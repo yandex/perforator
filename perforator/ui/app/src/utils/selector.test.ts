@@ -1,12 +1,20 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cutIdFromSelector, cutSpaceFromSelector, cutTimeFromSelector, insertStatementIntoSelector, parseTimestampFromSelector, validateSelectorContainsOnlyService } from './selector';
+import { cutIdFromSelector, cutSpaceFromSelector, cutTimeFromSelector, insertStatementIntoSelector, makeSelector, parseTimestampFromSelector, validateSelectorContainsOnlyService } from './selector';
 
 
 const selector = '{service="perforator.perforator-proxy-prod",timestamp>="2024-08-26T09:56:12.624Z", timestamp<="2024-08-27T09:56:12.625Z"}';
 
 
 describe('well-known field parser', () => {
+    it.each([['>', '<='], ['>=', '<'], ['>', '<']])('round-trips %s and %s', (lower, upper) => {
+        const input = `{service="api", timestamp${lower}"2024-08-26T09:56:12.624Z", timestamp${upper}"2024-08-27T09:56:12.625Z"}`;
+        const time = parseTimestampFromSelector(input);
+        const stripped = cutTimeFromSelector(input);
+        expect(stripped).toBe('{service="api"}');
+        expect(makeSelector({ ...time, from: time.from!, to: time.to!, selector: stripped, maxProfiles: 10 })).toBe(input);
+    });
+
     it('should parse timestamp', () => {
         expect(parseTimestampFromSelector(selector)).toEqual({
             from: '2024-08-26T09:56:12.624Z',

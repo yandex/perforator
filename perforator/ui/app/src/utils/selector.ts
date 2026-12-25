@@ -18,9 +18,11 @@ export const makeSelectorFromConditions = (conditions: SelectorCondition[]): str
     return `{${conditionStrings.join(', ')}}`;
 };
 
-export const makeTimeConditions = (query: Pick<ProfileTaskQuery, 'from' | 'to'>): SelectorCondition[] => ([
-    { field: 'timestamp', operator: '>=', value: getIsoDate(query.from)! },
-    { field: 'timestamp', operator: '<=', value: getIsoDate(query.to)! },
+type TimeQuery = Pick<ProfileTaskQuery, 'from' | 'to' | 'fromExclusive' | 'toExclusive'>;
+
+export const makeTimeConditions = (query: TimeQuery): SelectorCondition[] => ([
+    { field: 'timestamp', operator: query.fromExclusive === 'true' ? '>' : '>=', value: getIsoDate(query.from)! },
+    { field: 'timestamp', operator: query.toExclusive === 'true' ? '<' : '<=', value: getIsoDate(query.to)! },
 ]);
 
 // both baseline and diff think they're the baseline
@@ -62,18 +64,20 @@ export const makeSelector = (query: ProfileTaskQuery): string => {
 };
 
 
-const timestampRg = 'timestamp(>=|<=)"(.*?)"';
+const timestampRg = 'timestamp([<>]=?)"(.*?)"';
 const timestampRegex = new RegExp(timestampRg, 'g');
 /** timestamp is wellknown field */
 export function parseTimestampFromSelector(selector: string) {
     const matches = selector.matchAll(timestampRegex);
-    const res: {from?: string; to?: string} = {};
+    const res: Partial<TimeQuery> = {};
     for (const match of matches) {
-        if (match[1] === '>=') {
+        if (match[1].startsWith('>')) {
             res.from = match[2];
+            res.fromExclusive = match[1] === '>' ? 'true' : undefined;
         }
-        if (match[1] === '<=') {
+        else {
             res.to = match[2];
+            res.toExclusive = match[1] === '<' ? 'true' : undefined;
         }
     }
     return res;

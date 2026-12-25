@@ -112,6 +112,22 @@ describe('EditableTaskQuery', () => {
         expect(saveButton).toBeDisabled();
     });
 
+    it('should show both controls and preserve a strict upper bound on rerun', async () => {
+        const user = userEvent.setup();
+        const task = makeTask({ ...DEFAULT_TASK_OPTIONS, maxProfiles: 10 });
+        task.Spec!.MergeProfiles!.Query!.Selector = '{service="api",   timestamp>="now-24h",  timestamp<"now"}';
+        renderEditableTaskQuery(task);
+
+        expect(screen.getByRole('textbox', { name: 'Selector' })).toHaveValue('{service="api"}');
+        await user.click(screen.getByRole('button', { name: 'Use selected interval' }));
+        await user.click(screen.getByRole('button', { name: i18n('saveChanges') }));
+
+        const params = currentLocationUrl().searchParams;
+        expect(params.get('toExclusive')).toBe('true');
+        expect(params.get('fromExclusive')).toBeNull();
+        expect(params.get('to')).toBe(mockSelectedInterval.end);
+    });
+
     it('should navigate with an edited selector and preserve task options', async () => {
         // Arrange
         const user = userEvent.setup();

@@ -8,6 +8,8 @@ export interface ProfileTaskQuery {
 
     from: string;
     to: string;
+    fromExclusive?: 'true';
+    toExclusive?: 'true';
     maxProfiles: number;
 
     diffSelector?: string;
