@@ -310,7 +310,7 @@ func NewProfiler(c *config.Config, l log.Logger, r metrics.Registry, opts ...Opt
 		events:         make(map[perfevent.Type]*PerfEvent),
 		pids:           make(map[linux.CurrentNamespacePID]*trackedProcess),
 		cgroupTargets:  make(map[string]struct{}),
-		profileChan:    make(chan profileUpload, 64),
+		profileChan:    make(chan profileUpload, c.Egress.ProfileQueueSize),
 		debugmode:      c.Debug,
 		envWhitelist:   envWhitelist,
 		initialTargets: &initialTargets{},

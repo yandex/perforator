@@ -47,7 +47,8 @@ func (c *ProcessDiscoveryConfig) FillDefault() {
 }
 
 type EgressConfig struct {
-	Interval time.Duration `yaml:"interval"`
+	Interval         time.Duration `yaml:"interval"`
+	ProfileQueueSize uint32        `yaml:"profile_queue_size"`
 }
 
 type PerfEventConfig struct {
@@ -320,6 +321,7 @@ func (c *Config) FillDefault() {
 	if c.Egress.Interval == 0 {
 		c.Egress.Interval = time.Minute
 	}
+	defaultValue(&c.Egress.ProfileQueueSize, 64)
 
 	if c.BPF.EnablePageTableScaling == nil {
 		c.BPF.EnablePageTableScaling = ptr.T(true)
