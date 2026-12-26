@@ -2,11 +2,12 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v2.3.0)
+VERSION(v2.4.0)
 
 SRCS(
     cpuid.go
     featureid_string.go
+    riscv_isa.go
 )
 
 GO_TEST_SRCS(

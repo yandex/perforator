@@ -4758,6 +4758,9 @@ github.com/alecthomas/units
 # github.com/aleroyer/rsyslog_exporter v1.1.0 => github.com/prometheus-community/rsyslog_exporter v1.1.0
 ## explicit; go 1.13
 github.com/aleroyer/rsyslog_exporter
+# github.com/alessio/shellescape v1.4.1
+## explicit; go 1.14
+github.com/alessio/shellescape
 # github.com/alexbrainman/sspi v0.0.0-20250919150558-7d374ff0d59e
 ## explicit; go 1.13
 github.com/alexbrainman/sspi
@@ -7537,6 +7540,9 @@ github.com/daku10/go-lz-string
 github.com/daku10/go-lz-string/cli
 github.com/daku10/go-lz-string/cmd/go-lz-string
 github.com/daku10/go-lz-string/version
+# github.com/danieljoos/wincred v1.2.2
+## explicit; go 1.18
+github.com/danieljoos/wincred
 # github.com/dave/dst v0.27.2
 ## explicit; go 1.18
 github.com/dave/dst
@@ -8010,7 +8016,7 @@ github.com/docker/docker-credential-helpers/client
 github.com/docker/docker-credential-helpers/credentials
 # github.com/docker/go v1.5.1-1.0.20160303222718-d30aec9fd63c
 ## explicit
-# github.com/docker/go-connections v0.6.0
+# github.com/docker/go-connections v0.7.0 => github.com/docker/go-connections v0.6.0
 ## explicit; go 1.18
 github.com/docker/go-connections
 github.com/docker/go-connections/nat
@@ -8102,6 +8108,9 @@ github.com/dsoprea/go-exfat
 # github.com/dsoprea/go-logging v0.0.0-20200710184922-b02d349568dd
 ## explicit; go 1.13
 github.com/dsoprea/go-logging
+# github.com/dunglas/httpsfv v1.1.1
+## explicit; go 1.14
+github.com/dunglas/httpsfv
 # github.com/dustin/go-humanize v1.0.1
 ## explicit; go 1.16
 github.com/dustin/go-humanize
@@ -9306,14 +9315,17 @@ github.com/ghodss/yaml
 ## explicit; go 1.19
 github.com/ghostiam/protogetter
 github.com/ghostiam/protogetter/cmd/protogetter
+# github.com/gin-contrib/cors v1.7.2
+## explicit; go 1.18
+github.com/gin-contrib/cors
 # github.com/gin-contrib/gzip v0.0.5
 ## explicit; go 1.13
 github.com/gin-contrib/gzip
 github.com/gin-contrib/gzip/example
-# github.com/gin-contrib/sse v0.1.0
-## explicit; go 1.12
+# github.com/gin-contrib/sse v1.1.0
+## explicit; go 1.23
 github.com/gin-contrib/sse
-# github.com/gin-gonic/gin v1.10.1
+# github.com/gin-gonic/gin v1.12.0 => github.com/gin-gonic/gin v1.10.1
 ## explicit; go 1.20
 github.com/gin-gonic/gin
 github.com/gin-gonic/gin/binding
@@ -9601,6 +9613,311 @@ github.com/go-git/go-git/v5/utils/trace
 # github.com/go-gorp/gorp/v3 v3.1.0
 ## explicit; go 1.18
 github.com/go-gorp/gorp/v3
+# github.com/go-gost/core v0.6.1
+## explicit; go 1.22
+github.com/go-gost/core/admission
+github.com/go-gost/core/auth
+github.com/go-gost/core/bypass
+github.com/go-gost/core/cache
+github.com/go-gost/core/chain
+github.com/go-gost/core/common/bufpool
+github.com/go-gost/core/common/net
+github.com/go-gost/core/connector
+github.com/go-gost/core/dialer
+github.com/go-gost/core/handler
+github.com/go-gost/core/hop
+github.com/go-gost/core/hosts
+github.com/go-gost/core/ingress
+github.com/go-gost/core/limiter
+github.com/go-gost/core/limiter/conn
+github.com/go-gost/core/limiter/rate
+github.com/go-gost/core/limiter/traffic
+github.com/go-gost/core/listener
+github.com/go-gost/core/logger
+github.com/go-gost/core/metadata
+github.com/go-gost/core/metrics
+github.com/go-gost/core/observer
+github.com/go-gost/core/observer/stats
+github.com/go-gost/core/recorder
+github.com/go-gost/core/registry
+github.com/go-gost/core/resolver
+github.com/go-gost/core/rewriter
+github.com/go-gost/core/router
+github.com/go-gost/core/routing
+github.com/go-gost/core/sd
+github.com/go-gost/core/selector
+github.com/go-gost/core/service
+# github.com/go-gost/go-shadowsocks2 v0.1.4
+## explicit; go 1.23
+github.com/go-gost/go-shadowsocks2/core
+github.com/go-gost/go-shadowsocks2/shadowaead
+github.com/go-gost/go-shadowsocks2/shadowaead_2022
+github.com/go-gost/go-shadowsocks2/socks
+github.com/go-gost/go-shadowsocks2/utils
+# github.com/go-gost/gosocks4 v0.1.0
+## explicit; go 1.26.3
+github.com/go-gost/gosocks4
+# github.com/go-gost/gosocks5 v0.5.0
+## explicit; go 1.16
+github.com/go-gost/gosocks5
+# github.com/go-gost/gost v0.0.0-20261102125854-3d514c57230b
+## explicit; go 1.26.3
+github.com/go-gost/gost/cmd/gost
+# github.com/go-gost/plugin v0.8.1
+## explicit; go 1.26.0
+github.com/go-gost/plugin/admission/proto
+github.com/go-gost/plugin/auth/proto
+github.com/go-gost/plugin/bypass/proto
+github.com/go-gost/plugin/hop/proto
+github.com/go-gost/plugin/hosts/proto
+github.com/go-gost/plugin/ingress/proto
+github.com/go-gost/plugin/limiter/traffic/proto
+github.com/go-gost/plugin/observer/proto
+github.com/go-gost/plugin/p2p/proto
+github.com/go-gost/plugin/recorder/proto
+github.com/go-gost/plugin/resolver/proto
+github.com/go-gost/plugin/rewriter/proto
+github.com/go-gost/plugin/router/proto
+github.com/go-gost/plugin/sd/proto
+# github.com/go-gost/quic-dissector v0.1.0
+## explicit; go 1.25.0
+github.com/go-gost/quic-dissector
+github.com/go-gost/quic-dissector/internal/quic
+# github.com/go-gost/relay v0.7.0
+## explicit; go 1.21
+github.com/go-gost/relay
+# github.com/go-gost/tls-dissector v0.3.1
+## explicit; go 1.18
+github.com/go-gost/tls-dissector
+# github.com/go-gost/x v0.28.1
+## explicit; go 1.26.3
+github.com/go-gost/x/admission
+github.com/go-gost/x/admission/plugin
+github.com/go-gost/x/admission/wrapper
+github.com/go-gost/x/api
+github.com/go-gost/x/api/service
+github.com/go-gost/x/auth
+github.com/go-gost/x/auth/plugin
+github.com/go-gost/x/bypass
+github.com/go-gost/x/bypass/plugin
+github.com/go-gost/x/cache
+github.com/go-gost/x/chain
+github.com/go-gost/x/config
+github.com/go-gost/x/config/cmd
+github.com/go-gost/x/config/loader
+github.com/go-gost/x/config/parsing
+github.com/go-gost/x/config/parsing/admission
+github.com/go-gost/x/config/parsing/auth
+github.com/go-gost/x/config/parsing/bypass
+github.com/go-gost/x/config/parsing/cache
+github.com/go-gost/x/config/parsing/chain
+github.com/go-gost/x/config/parsing/hop
+github.com/go-gost/x/config/parsing/hosts
+github.com/go-gost/x/config/parsing/ingress
+github.com/go-gost/x/config/parsing/limiter
+github.com/go-gost/x/config/parsing/logger
+github.com/go-gost/x/config/parsing/node
+github.com/go-gost/x/config/parsing/observer
+github.com/go-gost/x/config/parsing/p2p
+github.com/go-gost/x/config/parsing/parser
+github.com/go-gost/x/config/parsing/quota
+github.com/go-gost/x/config/parsing/recorder
+github.com/go-gost/x/config/parsing/resolver
+github.com/go-gost/x/config/parsing/rewriter
+github.com/go-gost/x/config/parsing/router
+github.com/go-gost/x/config/parsing/sd
+github.com/go-gost/x/config/parsing/selector
+github.com/go-gost/x/config/parsing/service
+github.com/go-gost/x/connector/direct
+github.com/go-gost/x/connector/forward
+github.com/go-gost/x/connector/http
+github.com/go-gost/x/connector/http2
+github.com/go-gost/x/connector/masque
+github.com/go-gost/x/connector/relay
+github.com/go-gost/x/connector/router
+github.com/go-gost/x/connector/serial
+github.com/go-gost/x/connector/sni
+github.com/go-gost/x/connector/socks/v4
+github.com/go-gost/x/connector/socks/v5
+github.com/go-gost/x/connector/ss
+github.com/go-gost/x/connector/ss/udp
+github.com/go-gost/x/connector/sshd
+github.com/go-gost/x/connector/tcp
+github.com/go-gost/x/connector/tunnel
+github.com/go-gost/x/connector/unix
+github.com/go-gost/x/ctx
+github.com/go-gost/x/dialer/direct
+github.com/go-gost/x/dialer/dtls
+github.com/go-gost/x/dialer/ftcp
+github.com/go-gost/x/dialer/grpc
+github.com/go-gost/x/dialer/http2
+github.com/go-gost/x/dialer/http2/h2
+github.com/go-gost/x/dialer/http3
+github.com/go-gost/x/dialer/http3/masque
+github.com/go-gost/x/dialer/http3/wt
+github.com/go-gost/x/dialer/icmp
+github.com/go-gost/x/dialer/kcp
+github.com/go-gost/x/dialer/mtcp
+github.com/go-gost/x/dialer/mtls
+github.com/go-gost/x/dialer/mws
+github.com/go-gost/x/dialer/obfs/http
+github.com/go-gost/x/dialer/obfs/tls
+github.com/go-gost/x/dialer/pht
+github.com/go-gost/x/dialer/quic
+github.com/go-gost/x/dialer/serial
+github.com/go-gost/x/dialer/ssh
+github.com/go-gost/x/dialer/sshd
+github.com/go-gost/x/dialer/tcp
+github.com/go-gost/x/dialer/tls
+github.com/go-gost/x/dialer/udp
+github.com/go-gost/x/dialer/unix
+github.com/go-gost/x/dialer/utls
+github.com/go-gost/x/dialer/ws
+github.com/go-gost/x/handler/api
+github.com/go-gost/x/handler/auto
+github.com/go-gost/x/handler/dns
+github.com/go-gost/x/handler/file
+github.com/go-gost/x/handler/forward/local
+github.com/go-gost/x/handler/forward/remote
+github.com/go-gost/x/handler/http
+github.com/go-gost/x/handler/http2
+github.com/go-gost/x/handler/http3
+github.com/go-gost/x/handler/masque
+github.com/go-gost/x/handler/metrics
+github.com/go-gost/x/handler/redirect/tcp
+github.com/go-gost/x/handler/redirect/udp
+github.com/go-gost/x/handler/relay
+github.com/go-gost/x/handler/router
+github.com/go-gost/x/handler/serial
+github.com/go-gost/x/handler/sni
+github.com/go-gost/x/handler/socks/v4
+github.com/go-gost/x/handler/socks/v5
+github.com/go-gost/x/handler/ss
+github.com/go-gost/x/handler/ss/udp
+github.com/go-gost/x/handler/sshd
+github.com/go-gost/x/handler/tap
+github.com/go-gost/x/handler/tun
+github.com/go-gost/x/handler/tungo
+github.com/go-gost/x/handler/tunnel
+github.com/go-gost/x/handler/tunnel/entrypoint
+github.com/go-gost/x/handler/unix
+github.com/go-gost/x/hop
+github.com/go-gost/x/hop/plugin
+github.com/go-gost/x/hosts
+github.com/go-gost/x/hosts/plugin
+github.com/go-gost/x/ingress
+github.com/go-gost/x/ingress/plugin
+github.com/go-gost/x/internal/ctx
+github.com/go-gost/x/internal/io
+github.com/go-gost/x/internal/loader
+github.com/go-gost/x/internal/matcher
+github.com/go-gost/x/internal/net
+github.com/go-gost/x/internal/net/dialer
+github.com/go-gost/x/internal/net/http
+github.com/go-gost/x/internal/net/httptunnel
+github.com/go-gost/x/internal/net/ip
+github.com/go-gost/x/internal/net/proxyproto
+github.com/go-gost/x/internal/net/udp
+github.com/go-gost/x/internal/plugin
+github.com/go-gost/x/internal/probe
+github.com/go-gost/x/internal/util/cache
+github.com/go-gost/x/internal/util/dtls
+github.com/go-gost/x/internal/util/ech
+github.com/go-gost/x/internal/util/forwarder
+github.com/go-gost/x/internal/util/grpc/proto
+github.com/go-gost/x/internal/util/httpcache
+github.com/go-gost/x/internal/util/icmp
+github.com/go-gost/x/internal/util/kcp
+github.com/go-gost/x/internal/util/masque
+github.com/go-gost/x/internal/util/mux
+github.com/go-gost/x/internal/util/pht
+github.com/go-gost/x/internal/util/quic
+github.com/go-gost/x/internal/util/relay
+github.com/go-gost/x/internal/util/resolver
+github.com/go-gost/x/internal/util/serial
+github.com/go-gost/x/internal/util/sniffing
+github.com/go-gost/x/internal/util/socks
+github.com/go-gost/x/internal/util/ss
+github.com/go-gost/x/internal/util/ss/none
+github.com/go-gost/x/internal/util/ssh
+github.com/go-gost/x/internal/util/sshd
+github.com/go-gost/x/internal/util/stats
+github.com/go-gost/x/internal/util/tap
+github.com/go-gost/x/internal/util/tls
+github.com/go-gost/x/internal/util/tun
+github.com/go-gost/x/internal/util/ws
+github.com/go-gost/x/internal/util/wt
+github.com/go-gost/x/limiter/conn
+github.com/go-gost/x/limiter/conn/wrapper
+github.com/go-gost/x/limiter/quota
+github.com/go-gost/x/limiter/quota/wrapper
+github.com/go-gost/x/limiter/rate
+github.com/go-gost/x/limiter/traffic
+github.com/go-gost/x/limiter/traffic/cache
+github.com/go-gost/x/limiter/traffic/plugin
+github.com/go-gost/x/limiter/traffic/wrapper
+github.com/go-gost/x/listener/dns
+github.com/go-gost/x/listener/dtls
+github.com/go-gost/x/listener/ftcp
+github.com/go-gost/x/listener/grpc
+github.com/go-gost/x/listener/http2
+github.com/go-gost/x/listener/http2/h2
+github.com/go-gost/x/listener/http3
+github.com/go-gost/x/listener/http3/h3
+github.com/go-gost/x/listener/http3/wt
+github.com/go-gost/x/listener/icmp
+github.com/go-gost/x/listener/kcp
+github.com/go-gost/x/listener/mtcp
+github.com/go-gost/x/listener/mtls
+github.com/go-gost/x/listener/mws
+github.com/go-gost/x/listener/obfs/http
+github.com/go-gost/x/listener/obfs/tls
+github.com/go-gost/x/listener/pht
+github.com/go-gost/x/listener/quic
+github.com/go-gost/x/listener/redirect/tcp
+github.com/go-gost/x/listener/redirect/udp
+github.com/go-gost/x/listener/rtcp
+github.com/go-gost/x/listener/rudp
+github.com/go-gost/x/listener/runix
+github.com/go-gost/x/listener/serial
+github.com/go-gost/x/listener/ssh
+github.com/go-gost/x/listener/sshd
+github.com/go-gost/x/listener/stdio
+github.com/go-gost/x/listener/tap
+github.com/go-gost/x/listener/tcp
+github.com/go-gost/x/listener/tls
+github.com/go-gost/x/listener/tun
+github.com/go-gost/x/listener/tungo
+github.com/go-gost/x/listener/udp
+github.com/go-gost/x/listener/unix
+github.com/go-gost/x/listener/ws
+github.com/go-gost/x/logger
+github.com/go-gost/x/metadata
+github.com/go-gost/x/metadata/util
+github.com/go-gost/x/metrics
+github.com/go-gost/x/metrics/service
+github.com/go-gost/x/metrics/wrapper
+github.com/go-gost/x/observer/plugin
+github.com/go-gost/x/observer/stats
+github.com/go-gost/x/observer/stats/wrapper
+github.com/go-gost/x/p2p
+github.com/go-gost/x/p2p/plugin
+github.com/go-gost/x/p2p/streamconn
+github.com/go-gost/x/plugin
+github.com/go-gost/x/recorder
+github.com/go-gost/x/recorder/plugin
+github.com/go-gost/x/registry
+github.com/go-gost/x/resolver
+github.com/go-gost/x/resolver/exchanger
+github.com/go-gost/x/resolver/plugin
+github.com/go-gost/x/rewriter/plugin
+github.com/go-gost/x/router
+github.com/go-gost/x/router/plugin
+github.com/go-gost/x/routing
+github.com/go-gost/x/routing/rules
+github.com/go-gost/x/sd/plugin
+github.com/go-gost/x/selector
+github.com/go-gost/x/service
 # github.com/go-ini/ini v1.67.0
 ## explicit
 github.com/go-ini/ini
@@ -9848,11 +10165,12 @@ github.com/go-playground/locales/nl
 # github.com/go-playground/universal-translator v0.18.1
 ## explicit; go 1.18
 github.com/go-playground/universal-translator
-# github.com/go-playground/validator/v10 v10.22.0
-## explicit; go 1.18
+# github.com/go-playground/validator/v10 v10.30.1
+## explicit; go 1.24.0
 github.com/go-playground/validator/v10
 github.com/go-playground/validator/v10/non-standard/validators
 github.com/go-playground/validator/v10/translations/ar
+github.com/go-playground/validator/v10/translations/de
 github.com/go-playground/validator/v10/translations/en
 github.com/go-playground/validator/v10/translations/es
 github.com/go-playground/validator/v10/translations/fa
@@ -9860,12 +10178,14 @@ github.com/go-playground/validator/v10/translations/fr
 github.com/go-playground/validator/v10/translations/id
 github.com/go-playground/validator/v10/translations/it
 github.com/go-playground/validator/v10/translations/ja
+github.com/go-playground/validator/v10/translations/ko
 github.com/go-playground/validator/v10/translations/lv
 github.com/go-playground/validator/v10/translations/nl
 github.com/go-playground/validator/v10/translations/pl
 github.com/go-playground/validator/v10/translations/pt
 github.com/go-playground/validator/v10/translations/pt_BR
 github.com/go-playground/validator/v10/translations/ru
+github.com/go-playground/validator/v10/translations/th
 github.com/go-playground/validator/v10/translations/tr
 github.com/go-playground/validator/v10/translations/uk
 github.com/go-playground/validator/v10/translations/vi
@@ -13294,6 +13614,9 @@ github.com/jszwec/csvutil
 # github.com/jtolds/gls v4.20.0+incompatible
 ## explicit
 github.com/jtolds/gls
+# github.com/judwhite/go-svc v1.2.1
+## explicit; go 1.15
+github.com/judwhite/go-svc
 # github.com/juju/errors v1.0.0
 ## explicit; go 1.18
 # github.com/juju/loggo v1.0.0
@@ -13534,8 +13857,8 @@ github.com/klauspost/compress/zstd
 github.com/klauspost/compress/zstd/internal/xxhash
 # github.com/klauspost/cpuid v1.3.1
 ## explicit; go 1.12
-# github.com/klauspost/cpuid/v2 v2.3.0
-## explicit; go 1.22
+# github.com/klauspost/cpuid/v2 v2.4.0
+## explicit; go 1.24.0
 github.com/klauspost/cpuid/v2
 github.com/klauspost/cpuid/v2/cmd/cpuid
 # github.com/klauspost/crc32 v1.3.0
@@ -13544,9 +13867,10 @@ github.com/klauspost/crc32
 # github.com/klauspost/pgzip v1.2.6
 ## explicit
 github.com/klauspost/pgzip
-# github.com/klauspost/reedsolomon v1.10.1-0.20220820100202-797d62e03058
-## explicit; go 1.15
+# github.com/klauspost/reedsolomon v1.12.0
+## explicit; go 1.18
 github.com/klauspost/reedsolomon
+github.com/klauspost/reedsolomon/benchmark
 # github.com/kljensen/snowball v0.10.0
 ## explicit; go 1.19
 github.com/kljensen/snowball/romance
@@ -14415,15 +14739,15 @@ github.com/moby/buildkit/version
 # github.com/moby/docker-image-spec v1.3.1
 ## explicit; go 1.18
 github.com/moby/docker-image-spec/specs-go/v1
-# github.com/moby/go-archive v0.2.0
-## explicit; go 1.23.0
+# github.com/moby/go-archive v0.3.0
+## explicit; go 1.25
 github.com/moby/go-archive
 github.com/moby/go-archive/compression
 github.com/moby/go-archive/tarheader
 # github.com/moby/locker v1.0.1
 ## explicit; go 1.13
 github.com/moby/locker
-# github.com/moby/patternmatcher v0.6.0
+# github.com/moby/patternmatcher v0.6.1
 ## explicit; go 1.19
 github.com/moby/patternmatcher
 github.com/moby/patternmatcher/ignorefile
@@ -14439,15 +14763,15 @@ github.com/moby/spdystream/spdy
 ## explicit; go 1.18
 # github.com/moby/sys/capability v0.4.0
 ## explicit; go 1.21
-# github.com/moby/sys/mount v0.3.4
-## explicit; go 1.17
+# github.com/moby/sys/mount v0.3.5
+## explicit; go 1.18
 # github.com/moby/sys/mountinfo v0.7.2
 ## explicit; go 1.17
 github.com/moby/sys/mountinfo
 # github.com/moby/sys/reexec v0.1.0
 ## explicit; go 1.18
-# github.com/moby/sys/sequential v0.6.0
-## explicit; go 1.17
+# github.com/moby/sys/sequential v0.7.0
+## explicit; go 1.24.0
 github.com/moby/sys/sequential
 # github.com/moby/sys/signal v0.7.1
 ## explicit; go 1.17
@@ -14455,7 +14779,7 @@ github.com/moby/sys/signal
 # github.com/moby/sys/symlink v0.3.0
 ## explicit; go 1.17
 github.com/moby/sys/symlink
-# github.com/moby/sys/user v0.4.0
+# github.com/moby/sys/user v0.4.1 => github.com/moby/sys/user v0.4.0
 ## explicit; go 1.17
 github.com/moby/sys/user
 # github.com/moby/sys/userns v0.1.0
@@ -15761,6 +16085,7 @@ github.com/parquet-go/parquet-go/sparse
 github.com/pascaldekloe/goe/verify
 # github.com/patrickmn/go-cache v2.1.0+incompatible
 ## explicit
+github.com/patrickmn/go-cache
 # github.com/paulbellamy/ratecounter v0.2.0
 ## explicit
 # github.com/paulmach/orb v0.12.0
@@ -15836,12 +16161,11 @@ github.com/pdfcpu/pdfcpu/pkg/pdfcpu/validate
 # github.com/pelletier/go-toml v1.9.5
 ## explicit; go 1.12
 github.com/pelletier/go-toml
-# github.com/pelletier/go-toml/v2 v2.2.4
+# github.com/pelletier/go-toml/v2 v2.4.2
 ## explicit; go 1.21.0
 github.com/pelletier/go-toml/v2
 github.com/pelletier/go-toml/v2/internal/assert
-github.com/pelletier/go-toml/v2/internal/characters
-github.com/pelletier/go-toml/v2/internal/danger
+github.com/pelletier/go-toml/v2/internal/parserbridge
 github.com/pelletier/go-toml/v2/internal/testsuite
 github.com/pelletier/go-toml/v2/internal/tracker
 github.com/pelletier/go-toml/v2/unstable
@@ -16255,6 +16579,9 @@ github.com/pion/webrtc/v4/pkg/media/rtpdump
 github.com/pion/webrtc/v4/pkg/media/samplebuilder
 github.com/pion/webrtc/v4/pkg/null
 github.com/pion/webrtc/v4/pkg/rtcerr
+# github.com/pires/go-proxyproto v0.8.1
+## explicit; go 1.24
+github.com/pires/go-proxyproto
 # github.com/pjbgf/sha1cd v0.6.0
 ## explicit; go 1.22
 github.com/pjbgf/sha1cd
@@ -16759,6 +17086,9 @@ github.com/quic-go/quic-go/quicvarint
 github.com/quic-go/quic-go/testutils
 github.com/quic-go/quic-go/testutils/events
 github.com/quic-go/quic-go/testutils/simnet
+# github.com/quic-go/webtransport-go v0.13.0
+## explicit; go 1.26.0
+github.com/quic-go/webtransport-go
 # github.com/r3labs/diff/v3 v3.0.0
 ## explicit; go 1.13
 github.com/r3labs/diff/v3
@@ -16816,6 +17146,20 @@ github.com/redis/go-redis/v9/maintnotifications
 github.com/redis/go-redis/v9/maintnotifications/e2e
 github.com/redis/go-redis/v9/maintnotifications/e2e/cmd/proxy-fi-server
 github.com/redis/go-redis/v9/push
+# github.com/refraction-networking/utls v1.8.2
+## explicit; go 1.24
+github.com/refraction-networking/utls
+github.com/refraction-networking/utls/dicttls
+github.com/refraction-networking/utls/internal/boring
+github.com/refraction-networking/utls/internal/byteorder
+github.com/refraction-networking/utls/internal/fips140tls
+github.com/refraction-networking/utls/internal/helper
+github.com/refraction-networking/utls/internal/hkdf
+github.com/refraction-networking/utls/internal/hpke
+github.com/refraction-networking/utls/internal/quicvarint
+github.com/refraction-networking/utls/internal/quicvarint/protocol
+github.com/refraction-networking/utls/internal/tls12
+github.com/refraction-networking/utls/internal/tls13
 # github.com/reinaldoborges/cmac v0.0.0-20250904213048-591cd8546fab
 ## explicit; go 1.25.0
 github.com/reinaldoborges/cmac
@@ -16849,6 +17193,9 @@ github.com/richardlehane/msoleps/types
 # github.com/rifflock/lfshook v0.0.0-20180920164130-b9218ef580f5
 ## explicit
 github.com/rifflock/lfshook
+# github.com/riobard/go-bloom v0.0.0-20200614022211-cdc8013cb5b3
+## explicit
+github.com/riobard/go-bloom
 # github.com/riverqueue/river v0.26.0
 ## explicit; go 1.24.0
 github.com/riverqueue/river
@@ -17599,6 +17946,8 @@ github.com/smira/go-statsd
 github.com/soheilhy/cmux
 # github.com/songgao/water v0.0.0-20200317203138-2b4b6d7c09d8
 ## explicit
+github.com/songgao/water
+github.com/songgao/water/waterutil
 # github.com/sony/gobreaker v1.0.0
 ## explicit; go 1.12
 github.com/sony/gobreaker
@@ -18252,7 +18601,7 @@ github.com/temporalio/ui-server/v2/ui
 # github.com/terminalstatic/go-xsd-validate v0.1.6
 ## explicit; go 1.16
 github.com/terminalstatic/go-xsd-validate
-# github.com/testcontainers/testcontainers-go v0.40.0 => github.com/testcontainers/testcontainers-go v0.32.0
+# github.com/testcontainers/testcontainers-go v0.42.0 => github.com/testcontainers/testcontainers-go v0.32.0
 ## explicit; go 1.21
 github.com/testcontainers/testcontainers-go
 github.com/testcontainers/testcontainers-go/exec
@@ -18514,6 +18863,9 @@ github.com/tinylib/msgp/tinygotest
 ## explicit
 # github.com/tj/go-spin v1.1.0
 ## explicit
+# github.com/tjfoc/gmsm v1.4.1
+## explicit; go 1.14
+github.com/tjfoc/gmsm/sm4
 # github.com/tklauser/go-sysconf v0.3.16
 ## explicit; go 1.24.0
 github.com/tklauser/go-sysconf
@@ -19121,9 +19473,8 @@ github.com/xanzy/ssh-agent
 ## explicit
 # github.com/xdg-go/pbkdf2 v1.0.0
 ## explicit; go 1.9
-github.com/xdg-go/pbkdf2
-# github.com/xdg-go/scram v1.1.2
-## explicit; go 1.11
+# github.com/xdg-go/scram v1.2.0
+## explicit; go 1.18
 github.com/xdg-go/scram
 # github.com/xdg-go/stringprep v1.0.4
 ## explicit; go 1.11
@@ -19174,6 +19525,11 @@ github.com/xitongsys/parquet-go-source/local
 github.com/xitongsys/parquet-go-source/s3
 github.com/xitongsys/parquet-go-source/s3/mocks
 github.com/xitongsys/parquet-go-source/writerfile
+# github.com/xjasonlyu/tun2socks/v2 v2.6.0
+## explicit; go 1.23.1
+github.com/xjasonlyu/tun2socks/v2/core
+github.com/xjasonlyu/tun2socks/v2/core/adapter
+github.com/xjasonlyu/tun2socks/v2/core/option
 # github.com/xlab/treeprint v1.2.0
 ## explicit; go 1.13
 github.com/xlab/treeprint
@@ -19185,6 +19541,15 @@ github.com/xo/terminfo
 # github.com/xrash/smetrics v0.0.0-20250705151800-55b8f293f342
 ## explicit; go 1.15
 github.com/xrash/smetrics
+# github.com/xtaci/kcp-go/v5 v5.6.72
+## explicit; go 1.24.0
+github.com/xtaci/kcp-go/v5
+# github.com/xtaci/smux v1.5.57
+## explicit; go 1.18
+github.com/xtaci/smux
+# github.com/xtaci/tcpraw v1.2.25
+## explicit
+github.com/xtaci/tcpraw
 # github.com/xuri/efp v0.0.1
 ## explicit; go 1.11
 github.com/xuri/efp
@@ -19979,6 +20344,10 @@ github.com/ydb-platform/ydbops/pkg/utils
 github.com/ydb-platform/ydbops/tests
 github.com/ydb-platform/ydbops/tests/black-magic
 github.com/ydb-platform/ydbops/tests/mock
+# github.com/yl2chen/cidranger v1.0.2
+## explicit; go 1.13
+github.com/yl2chen/cidranger
+github.com/yl2chen/cidranger/net
 # github.com/yookoala/gofast v0.6.0
 ## explicit; go 1.7
 # github.com/yosida95/uritemplate/v3 v3.0.2
@@ -20075,6 +20444,10 @@ github.com/yvasiyarov/newrelic_platform_go
 github.com/zaf/g711
 github.com/zaf/g711/cmd/g711dec
 github.com/zaf/g711/cmd/g711enc
+# github.com/zalando/go-keyring v0.2.4
+## explicit; go 1.18
+github.com/zalando/go-keyring
+github.com/zalando/go-keyring/secret_service
 # github.com/zclconf/go-cty v1.17.0
 ## explicit; go 1.23
 github.com/zclconf/go-cty/cty
@@ -20096,6 +20469,18 @@ github.com/zeebo/assert
 # github.com/zeebo/bencode v1.0.0
 ## explicit
 github.com/zeebo/bencode
+# github.com/zeebo/blake3 v0.2.4
+## explicit; go 1.18
+github.com/zeebo/blake3
+github.com/zeebo/blake3/internal/alg
+github.com/zeebo/blake3/internal/alg/compress
+github.com/zeebo/blake3/internal/alg/compress/compress_pure
+github.com/zeebo/blake3/internal/alg/compress/compress_sse41
+github.com/zeebo/blake3/internal/alg/hash
+github.com/zeebo/blake3/internal/alg/hash/hash_avx2
+github.com/zeebo/blake3/internal/alg/hash/hash_pure
+github.com/zeebo/blake3/internal/consts
+github.com/zeebo/blake3/internal/utils
 # github.com/zeebo/errs v1.4.0
 ## explicit; go 1.12
 # github.com/zeebo/xxh3 v1.1.0
@@ -20455,7 +20840,7 @@ go.mongodb.org/mongo-driver/x/mongo/driver/operation
 go.mongodb.org/mongo-driver/x/mongo/driver/session
 go.mongodb.org/mongo-driver/x/mongo/driver/topology
 go.mongodb.org/mongo-driver/x/mongo/driver/wiremessage
-# go.mongodb.org/mongo-driver/v2 v2.4.0
+# go.mongodb.org/mongo-driver/v2 v2.7.0
 ## explicit; go 1.19
 go.mongodb.org/mongo-driver/v2
 go.mongodb.org/mongo-driver/v2/bson
@@ -20467,13 +20852,13 @@ go.mongodb.org/mongo-driver/v2/internal/aws
 go.mongodb.org/mongo-driver/v2/internal/aws/awserr
 go.mongodb.org/mongo-driver/v2/internal/aws/credentials
 go.mongodb.org/mongo-driver/v2/internal/aws/signer/v4
+go.mongodb.org/mongo-driver/v2/internal/binaryutil
 go.mongodb.org/mongo-driver/v2/internal/bsoncoreutil
 go.mongodb.org/mongo-driver/v2/internal/bsonutil
 go.mongodb.org/mongo-driver/v2/internal/cmd/build-oss-fuzz-corpus
 go.mongodb.org/mongo-driver/v2/internal/cmd/parse-api-report
 go.mongodb.org/mongo-driver/v2/internal/cmd/testentauth
 go.mongodb.org/mongo-driver/v2/internal/cmd/testkms
-go.mongodb.org/mongo-driver/v2/internal/cmd/testoidcauth
 go.mongodb.org/mongo-driver/v2/internal/codecutil
 go.mongodb.org/mongo-driver/v2/internal/credproviders
 go.mongodb.org/mongo-driver/v2/internal/csfle
@@ -20501,6 +20886,8 @@ go.mongodb.org/mongo-driver/v2/internal/require
 go.mongodb.org/mongo-driver/v2/internal/serverselector
 go.mongodb.org/mongo-driver/v2/internal/spectest
 go.mongodb.org/mongo-driver/v2/internal/test/aws
+go.mongodb.org/mongo-driver/v2/internal/test/oidcauth
+go.mongodb.org/mongo-driver/v2/internal/testutil
 go.mongodb.org/mongo-driver/v2/internal/uuid
 go.mongodb.org/mongo-driver/v2/mongo
 go.mongodb.org/mongo-driver/v2/mongo/address
@@ -22927,6 +23314,17 @@ golang.yandex/linters/passes/nonakedreturn
 golang.yandex/linters/passes/remindercheck
 golang.yandex/linters/passes/returnstruct
 golang.yandex/linters/passes/structtagcase
+# golang.zx2c4.com/wintun v0.0.0-20230126152724-0fa3db229ce2
+## explicit; go 1.17
+golang.zx2c4.com/wintun
+# golang.zx2c4.com/wireguard v0.0.0-20250521234502-f333402bd9cb
+## explicit; go 1.23.1
+golang.zx2c4.com/wireguard/conn
+golang.zx2c4.com/wireguard/conn/winrio
+golang.zx2c4.com/wireguard/rwcancel
+golang.zx2c4.com/wireguard/tun
+# golang.zx2c4.com/wireguard/windows v0.5.3
+## explicit; go 1.18
 # gomodules.xyz/jsonpatch/v2 v2.4.0
 ## explicit; go 1.20
 gomodules.xyz/jsonpatch/v2
@@ -23658,6 +24056,8 @@ google.golang.org/protobuf/types/pluginpb
 gopkg.in/Acconut/lockfile.v1
 # gopkg.in/DataDog/dd-trace-go.v1 v1.74.7-rc.1 => gopkg.in/DataDog/dd-trace-go.v1 v1.62.0
 ## explicit; go 1.19
+# gopkg.in/Knetic/govaluate.v3 v3.0.0
+## explicit
 # gopkg.in/airbrake/gobrake.v2 v2.0.9
 ## explicit
 # gopkg.in/alecthomas/kingpin.v2 v2.2.6
@@ -23912,6 +24312,50 @@ gotest.tools/v3/internal/difflib
 gotest.tools/v3/internal/format
 gotest.tools/v3/internal/source
 gotest.tools/v3/skip
+# gvisor.dev/gvisor v0.0.0-20250523182742-eede7a881b20
+## explicit; go 1.23.1
+gvisor.dev/gvisor/pkg/atomicbitops
+gvisor.dev/gvisor/pkg/bits
+gvisor.dev/gvisor/pkg/buffer
+gvisor.dev/gvisor/pkg/context
+gvisor.dev/gvisor/pkg/cpuid
+gvisor.dev/gvisor/pkg/gohacks
+gvisor.dev/gvisor/pkg/linewriter
+gvisor.dev/gvisor/pkg/log
+gvisor.dev/gvisor/pkg/rand
+gvisor.dev/gvisor/pkg/refs
+gvisor.dev/gvisor/pkg/sleep
+gvisor.dev/gvisor/pkg/state
+gvisor.dev/gvisor/pkg/state/wire
+gvisor.dev/gvisor/pkg/sync
+gvisor.dev/gvisor/pkg/sync/locking
+gvisor.dev/gvisor/pkg/tcpip
+gvisor.dev/gvisor/pkg/tcpip/adapters/gonet
+gvisor.dev/gvisor/pkg/tcpip/checksum
+gvisor.dev/gvisor/pkg/tcpip/hash/jenkins
+gvisor.dev/gvisor/pkg/tcpip/header
+gvisor.dev/gvisor/pkg/tcpip/header/parse
+gvisor.dev/gvisor/pkg/tcpip/internal/tcp
+gvisor.dev/gvisor/pkg/tcpip/link/channel
+gvisor.dev/gvisor/pkg/tcpip/network/hash
+gvisor.dev/gvisor/pkg/tcpip/network/internal/fragmentation
+gvisor.dev/gvisor/pkg/tcpip/network/internal/ip
+gvisor.dev/gvisor/pkg/tcpip/network/internal/multicast
+gvisor.dev/gvisor/pkg/tcpip/network/ipv4
+gvisor.dev/gvisor/pkg/tcpip/network/ipv6
+gvisor.dev/gvisor/pkg/tcpip/ports
+gvisor.dev/gvisor/pkg/tcpip/seqnum
+gvisor.dev/gvisor/pkg/tcpip/stack
+gvisor.dev/gvisor/pkg/tcpip/transport
+gvisor.dev/gvisor/pkg/tcpip/transport/icmp
+gvisor.dev/gvisor/pkg/tcpip/transport/internal/network
+gvisor.dev/gvisor/pkg/tcpip/transport/internal/noop
+gvisor.dev/gvisor/pkg/tcpip/transport/packet
+gvisor.dev/gvisor/pkg/tcpip/transport/raw
+gvisor.dev/gvisor/pkg/tcpip/transport/tcp
+gvisor.dev/gvisor/pkg/tcpip/transport/tcpconntrack
+gvisor.dev/gvisor/pkg/tcpip/transport/udp
+gvisor.dev/gvisor/pkg/waiter
 # helm.sh/helm/v3 v3.11.3
 ## explicit; go 1.17
 helm.sh/helm/v3

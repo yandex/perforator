@@ -1,0 +1,9 @@
+GO_LIBRARY()
+
+LICENSE(MIT)
+
+VERSION(v2.4.2)
+
+ALL_GO_SRCS()
+
+END()

@@ -2,10 +2,11 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v2.2.4)
+VERSION(v2.4.2)
 
 SRCS(
     decode.go
+    decode_fused.go
     doc.go
     errors.go
     localtime.go
@@ -15,7 +16,11 @@ SRCS(
     unmarshaler.go
 )
 
-GO_TEST_SRCS(errors_test.go)
+GO_TEST_SRCS(
+    decode_test.go
+    errors_test.go
+    strict_test.go
+)
 
 GO_XTEST_SRCS(
     example_text_marshaling_test.go
@@ -25,6 +30,7 @@ GO_XTEST_SRCS(
     marshaler_test.go
     toml_testgen_support_test.go
     toml_testgen_test.go
+    unmarshaler_astgeneric_test.go
     unmarshaler_test.go
 )
 

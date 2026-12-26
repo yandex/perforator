@@ -257,7 +257,7 @@ func ExampleCPUInfo_Ia32TscAux() {
 
 func TestCombineFeatures(t *testing.T) {
 	cpu := CPU
-	for i := FeatureID(0); i < lastID; i++ {
+	for i := range lastID {
 		if cpu.Has(i) != cpu.HasAll(CombineFeatures(i)) {
 			t.Errorf("id %d:%s mismatch", i, i.String())
 		}
@@ -359,4 +359,226 @@ func BenchmarkFlags(b *testing.B) {
 		}
 		_ = a
 	})
+}
+
+func TestHasOneOf(t *testing.T) {
+	var c CPUInfo
+	c.featureSet.set(RV_F)
+	c.featureSet.set(RV_D)
+
+	if !c.HasOneOf(CombineFeatures(RV_F, RV_ZBA)) {
+		t.Error("HasOneOf should match when one feature is present")
+	}
+	if c.HasOneOf(CombineFeatures(RV_ZBA)) {
+		t.Error("HasOneOf should not match absent feature")
+	}
+	if !c.HasOneOf(CombineFeatures(RV_D)) {
+		t.Error("HasOneOf should match single present feature")
+	}
+	if c.HasOneOf(CombineFeatures(RV_V, RV_ZBA)) {
+		t.Error("HasOneOf should not match when no features are present")
+	}
+}
+
+func armCPU(ids ...FeatureID) CPUInfo {
+	var c CPUInfo
+	for _, id := range ids {
+		c.featureSet.set(id)
+	}
+	return c
+}
+
+// addFeats returns a fresh slice of base plus add, avoiding append aliasing.
+func addFeats(base []FeatureID, add ...FeatureID) []FeatureID {
+	out := make([]FeatureID, 0, len(base)+len(add))
+	out = append(out, base...)
+	return append(out, add...)
+}
+
+func TestARM64Level(t *testing.T) {
+	v80 := []FeatureID{FP, ASIMD}
+	v81 := addFeats(v80, ATOMICS, CRC32, ASIMDRDM)
+	v82 := addFeats(v81, DCPOP)
+	v83 := addFeats(v82, JSCVT, FCMA, LRCPC)
+	v84 := addFeats(v83, TS)
+	v85 := addFeats(v84, SB, SSBS, BTI, FRINTTS, FLAGM2, DCPODP)
+	v86 := addFeats(v85, BF16, I8MM)
+
+	tests := []struct {
+		name         string
+		ids          []FeatureID
+		major, minor int
+	}{
+		{"none", nil, 0, 0},
+		{"fp-without-asimd", []FeatureID{FP}, 0, 0},
+		{"v8.0", v80, 8, 0},
+		{"v8.1", v81, 8, 1},
+		{"v8.1-incomplete", addFeats(v80, ATOMICS, CRC32), 8, 0},
+		{"v8.2", v82, 8, 2},
+		{"v8.3", v83, 8, 3},
+		{"v8.4", v84, 8, 4},
+		{"v8.5", v85, 8, 5},
+		{"v8.5-without-ssbs-bti", addFeats(v84, SB, FRINTTS, FLAGM2, DCPODP), 8, 5},
+		{"v8.6", v86, 8, 6},
+		{"v9.0", addFeats(v85, SVE2), 9, 0},
+		{"v9.1", addFeats(v86, SVE2), 9, 1},
+		{"sve2-without-v8.5", addFeats(v80, SVE2), 8, 0},
+	}
+	for _, tc := range tests {
+		c := armCPU(tc.ids...)
+		if maj, min := c.ARM64Level(); maj != tc.major || min != tc.minor {
+			t.Errorf("%s: ARM64Level() = %d.%d, want %d.%d", tc.name, maj, min, tc.major, tc.minor)
+		}
+	}
+}
+
+func TestGOARM64(t *testing.T) {
+	v80 := []FeatureID{FP, ASIMD}
+	v83 := addFeats(v80, ATOMICS, CRC32, ASIMDRDM, DCPOP, JSCVT, FCMA, LRCPC)
+	v85 := addFeats(v83, TS, SB, SSBS, BTI, FRINTTS, FLAGM2, DCPODP)
+
+	tests := []struct {
+		name string
+		ids  []FeatureID
+		want string
+	}{
+		{"none", nil, ""},
+		{"v8.0", v80, "v8.0"},
+		{"v8.0+lse", addFeats(v80, ATOMICS), "v8.0,lse"},
+		{"v8.0+crypto", addFeats(v80, AESARM, PMULL, SHA1, SHA2), "v8.0,crypto"},
+		{"v8.0+lse+crypto", []FeatureID{FP, ASIMD, ATOMICS, AESARM, PMULL, SHA1, SHA2}, "v8.0,lse,crypto"},
+		{"v8.3", v83, "v8.3"},
+		{"v8.3+crypto", addFeats(v83, AESARM, PMULL, SHA1, SHA2), "v8.3,crypto"},
+		{"v9.0", addFeats(v85, SVE2), "v9.0"},
+	}
+	for _, tc := range tests {
+		c := armCPU(tc.ids...)
+		if got := c.GOARM64(); got != tc.want {
+			t.Errorf("%s: GOARM64() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestParseISAString(t *testing.T) {
+	tests := []struct {
+		isa      string
+		features []FeatureID
+	}{
+		{
+			isa:      "rv64imafdc_zicsr_zifencei",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D},
+		},
+		{
+			isa:      "rv64gc",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D},
+		},
+		{
+			isa:      "rv64imafdc_zba_zbb_zbc_zbs",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZBA, RV_ZBB, RV_ZBC, RV_ZBS},
+		},
+		{
+			isa:      "rv64imafdcv",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_V},
+		},
+		{
+			isa:      "rv64imafdc_zicond_zihintpause",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZICOND, RV_ZIHINTPAUSE},
+		},
+		{
+			isa:      "rv64imafdc_zicbom_zicboz_zicbop",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZICBOM, RV_ZICBOZ, RV_ZICBOP},
+		},
+		{
+			isa:      "rv64imafdc_zfa_zfh_zfhmin",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZFA, RV_ZFH, RV_ZFHMIN},
+		},
+		{
+			isa:      "rv64imafdc_ztso_zacas",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZTSO, RV_ZACAS},
+		},
+		{
+			isa:      "rv64imafdc_zknd_zkne_zknh_zksed_zksh",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZKND, RV_ZKNE, RV_ZKNH, RV_ZKSED, RV_ZKSH},
+		},
+		{
+			isa:      "rv64imafdc_zvbb_zvbc_zvkg_zvkned_zvknhb_zvksed_zvksh",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZVBB, RV_ZVBC, RV_ZVKG, RV_ZVKNED, RV_ZVKNHB, RV_ZVKSED, RV_ZVKSH},
+		},
+		{
+			isa:      "rv64imafdc_zbkb_zbkc_zbkx",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZBKB, RV_ZBKC, RV_ZBKX},
+		},
+		{
+			isa:      "rv64imac",
+			features: []FeatureID{RV_IMA, RV_C},
+		},
+		{
+			isa:      "rv64ima",
+			features: []FeatureID{RV_IMA},
+		},
+		{
+			isa:      "rv64imafdc_zba_zbb_zbc_zbs_zicond_zihintpause_zicbom_zicboz_zicbop_zfa_zfh_zfhmin_ztso_zacas_zknd_zkne_zkr",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZBA, RV_ZBB, RV_ZBC, RV_ZBS, RV_ZICOND, RV_ZIHINTPAUSE, RV_ZICBOM, RV_ZICBOZ, RV_ZICBOP, RV_ZFA, RV_ZFH, RV_ZFHMIN, RV_ZTSO, RV_ZACAS, RV_ZKND, RV_ZKNE},
+		},
+		// Combined crypto suites auto-detection
+		{
+			isa:      "rv64imafdc_zbkb_zbkc_zbkx_zknd_zkne_zknh_zkt",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZBKB, RV_ZBKC, RV_ZBKX, RV_ZKND, RV_ZKNE, RV_ZKNH, RV_ZKT, RV_ZKN},
+		},
+		{
+			isa:      "rv64imafdc_zbkb_zbkc_zbkx_zksed_zksh_zkt",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZBKB, RV_ZBKC, RV_ZBKX, RV_ZKSED, RV_ZKSH, RV_ZKT, RV_ZKS},
+		},
+		{
+			isa:      "rv64imafdc_zvbb_zvbc_zvkb_zvkg_zvkned_zvknhb_zvkt",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZVBB, RV_ZVBC, RV_ZVKB, RV_ZVKG, RV_ZVKNED, RV_ZVKNHB, RV_ZVKT, RV_ZVKNG},
+		},
+		{
+			isa:      "rv64imafdc_zvbb_zvbc_zvkb_zvkg_zvksed_zvksh_zvkt",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZVBB, RV_ZVBC, RV_ZVKB, RV_ZVKG, RV_ZVKSED, RV_ZVKSH, RV_ZVKT, RV_ZVKSG},
+		},
+		// Bundle tokens directly in ISA string
+		{
+			isa:      "rv64imafdc_zkn",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZKN},
+		},
+		{
+			isa:      "rv64imafdc_zks",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZKS},
+		},
+		{
+			isa:      "rv64imafdc_zvkng",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZVKNG},
+		},
+		{
+			isa:      "rv64imafdc_zvksg",
+			features: []FeatureID{RV_IMA, RV_C, RV_F, RV_D, RV_ZVKSG},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.isa, func(t *testing.T) {
+			var c CPUInfo
+			parseISAString(&c, tt.isa)
+
+			var want flagSet
+			for _, feat := range tt.features {
+				want.set(feat)
+			}
+
+			for _, feat := range tt.features {
+				if !c.featureSet.inSet(feat) {
+					t.Errorf("missing %s", feat.String())
+				}
+			}
+
+			got := c.featureSet.nEnabled()
+			wantN := want.nEnabled()
+			if got != wantN {
+				gotSet := c.featureSet.Strings()
+				wantSet := want.Strings()
+				t.Errorf("got %d features %v, want %d %v", got, gotSet, wantN, wantSet)
+			}
+		})
+	}
 }

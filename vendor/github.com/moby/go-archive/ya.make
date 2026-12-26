@@ -2,7 +2,7 @@ GO_LIBRARY()
 
 LICENSE(Apache-2.0)
 
-VERSION(v0.2.0)
+VERSION(v0.3.0)
 
 SRCS(
     archive.go
@@ -10,6 +10,7 @@ SRCS(
     copy.go
     diff.go
     path.go
+    rootpath.go
     time.go
     whiteouts.go
     wrap.go
@@ -25,6 +26,7 @@ IF (OS_LINUX)
         dev_unix.go
         diff_unix.go
         path_unix.go
+        sequential_other.go
         time_nonwindows.go
         xattr_supported.go
         xattr_supported_linux.go
@@ -38,9 +40,10 @@ IF (OS_DARWIN)
         changes_other.go
         changes_unix.go
         copy_unix.go
-        dev_unix.go
+        dev_darwin.go
         diff_unix.go
         path_unix.go
+        sequential_other.go
         time_nonwindows.go
         xattr_supported.go
         xattr_supported_unix.go
@@ -56,6 +59,7 @@ IF (OS_WINDOWS)
         copy_windows.go
         diff_windows.go
         path_windows.go
+        sequential_windows_go126.go
         time_windows.go
         xattr_unsupported.go
     )
@@ -71,6 +75,7 @@ IF (OS_ANDROID)
         dev_unix.go
         diff_unix.go
         path_unix.go
+        sequential_other.go
         time_nonwindows.go
         xattr_supported.go
         xattr_supported_linux.go
@@ -87,6 +92,7 @@ IF (OS_EMSCRIPTEN)
         dev_unix.go
         diff_unix.go
         path_unix.go
+        sequential_other.go
         time_nonwindows.go
         xattr_unsupported.go
     )

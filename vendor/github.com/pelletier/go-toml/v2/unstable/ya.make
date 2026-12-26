@@ -2,20 +2,21 @@ GO_LIBRARY()
 
 LICENSE(MIT)
 
-VERSION(v2.2.4)
+VERSION(v2.4.2)
 
 SRCS(
     ast.go
-    builder.go
+    bridge.go
     doc.go
     kind.go
     parser.go
-    scanner.go
     unmarshaler.go
 )
 
 GO_TEST_SRCS(
+    ast_test.go
     benchmark_test.go
+    kind_test.go
     parser_test.go
 )
 
