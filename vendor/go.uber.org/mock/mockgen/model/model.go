@@ -415,6 +415,18 @@ func typeFromType(t reflect.Type) (Type, error) {
 	}
 
 	if imp := t.PkgPath(); imp != "" {
+		// A Go 1.27 reflector can generate mocks for a Go 1.26 target.
+		// Use the public aliases available in both standard libraries.
+		switch imp {
+		case "encoding/json/jsontext":
+			if t.Name() == "Value" {
+				return &NamedType{Package: "encoding/json", Type: "RawMessage"}, nil
+			}
+		case "encoding/json/v2":
+			if t.Name() == "Marshaler" || t.Name() == "Unmarshaler" {
+				return &NamedType{Package: "encoding/json", Type: t.Name()}, nil
+			}
+		}
 		return &NamedType{
 			Package: impPath(imp),
 			Type:    t.Name(),
