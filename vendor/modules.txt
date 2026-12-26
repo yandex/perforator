@@ -22173,8 +22173,30 @@ go.yaml.in/yaml/v3
 # go.yaml.in/yaml/v4 v4.0.0-rc.5
 ## explicit; go 1.18
 go.yaml.in/yaml/v4
+go.yaml.in/yaml/v4/cmd/go-yaml
+go.yaml.in/yaml/v4/example/basic_dumper
+go.yaml.in/yaml/v4/example/basic_loader
+go.yaml.in/yaml/v4/example/dumper_indent_comparison
+go.yaml.in/yaml/v4/example/dumper_with_indent
+go.yaml.in/yaml/v4/example/load_into_node
+go.yaml.in/yaml/v4/example/loader_dumper_demo
+go.yaml.in/yaml/v4/example/multi_document_dumper
+go.yaml.in/yaml/v4/example/multi_document_loader
+go.yaml.in/yaml/v4/example/multiple_options_loader
+go.yaml.in/yaml/v4/example/node_dump_with_options
+go.yaml.in/yaml/v4/example/node_load_decode_comparison
+go.yaml.in/yaml/v4/example/node_load_strict_unmarshaler
+go.yaml.in/yaml/v4/example/node_programmatic_build
+go.yaml.in/yaml/v4/example/single_document_loader
+go.yaml.in/yaml/v4/example/version_options
+go.yaml.in/yaml/v4/example/with_v4_option
+go.yaml.in/yaml/v4/example/with_v4_override
 go.yaml.in/yaml/v4/internal/libyaml
+go.yaml.in/yaml/v4/internal/testutil/assert
+go.yaml.in/yaml/v4/internal/testutil/datatest
+go.yaml.in/yaml/v4/plugin
 go.yaml.in/yaml/v4/plugin/limit
+go.yaml.in/yaml/v4/yts
 # go4.org/intern v0.0.0-20220617035311-6925f38cc365
 ## explicit; go 1.13
 # go4.org/unsafe/assume-no-moving-gc v0.0.0-20231121144256-b99613f794b6
