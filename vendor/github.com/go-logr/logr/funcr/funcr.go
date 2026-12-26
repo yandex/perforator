@@ -454,8 +454,12 @@ func (f Formatter) prettyWithFlags(value any, flags uint32, depth int, ptrDepth 
 
 	// Handle types that want to format themselves.
 	switch v := value.(type) {
+	case json.RawMessage, *json.RawMessage:
+		// Raw JSON must reach the slice renderer even when it implements Stringer.
 	case fmt.Stringer:
-		value = invokeStringer(v)
+		if !embedsRawMessage(reflect.TypeOf(v)) {
+			value = invokeStringer(v)
+		}
 	case error:
 		value = invokeError(v)
 	}
@@ -735,6 +739,19 @@ func invokeMarshaler(m logr.Marshaler) (ret any) {
 		}
 	}()
 	return m.MarshalLog()
+}
+
+// A promoted RawMessage.String method can expose a field hidden by a JSON tag.
+func embedsRawMessage(t reflect.Type) bool {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return false
+	}
+	field, ok := t.FieldByName("RawMessage")
+	return ok && field.Anonymous && (field.Type == reflect.TypeOf(json.RawMessage(nil)) ||
+		field.Type == reflect.TypeOf((*json.RawMessage)(nil)))
 }
 
 func invokeStringer(s fmt.Stringer) (ret string) {
