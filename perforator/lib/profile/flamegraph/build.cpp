@@ -9,6 +9,7 @@
 #include <contrib/libs/rapidjson/include/rapidjson/writer.h>
 #include <contrib/libs/rapidjson/include/rapidjson/stringbuffer.h>
 
+#include <util/generic/algorithm.h>
 #include <util/generic/hash.h>
 #include <util/generic/yexception.h>
 #include <util/memory/pool.h>
@@ -70,7 +71,62 @@ ui64 SegmentMemoKey(TFlameTrie::TIndex startNodeId, ui32 segmentId) {
     return (static_cast<ui64>(startNodeId) << 32) | segmentId;
 }
 
+TStringBuf DisplayPath(TStringBuf path) {
+    path.SkipPrefix("/-B") || path.SkipPrefix("/-S");
+    if (path == "??" || path == "<invalid>" || path == "<unknown>" || path == "<undefined>") {
+        return {};
+    }
+    return path;
+}
+
 } // anonymous namespace
+
+TStringBuf GetFlameOrigin(TStringBuf binaryPath) {
+    if (binaryPath.size() > 2 && binaryPath.StartsWith('[') && binaryPath.EndsWith(']')) {
+        auto name = binaryPath.SubStr(1, binaryPath.size() - 2);
+        if (auto* origin = FindPtr(FlameOriginNames, name)) {
+            return *origin;
+        }
+    }
+    return "native";
+}
+
+TStringBuf TFlameFrameKey::GetOrigin(TProfile profile) const {
+    return Kind == EKind::TruncatedStack ? TStringBuf{} : GetFlameOrigin(profile.String(OriginId).View());
+}
+
+TStringBuf TFlameFrameKey::GetName(TProfile profile) const {
+    switch (Kind) {
+        case EKind::Function:
+            return profile.String(NameId).View();
+        case EKind::UnsymbolizedFunction:
+            return "<unsymbolized function>";
+        case EKind::UnsymbolizedAddress:
+            return "??";
+        case EKind::UnknownMapping:
+            return "<unknown mapping>";
+        case EKind::TruncatedStack:
+            return "(truncated stack)";
+    }
+    Y_UNREACHABLE();
+}
+
+void TFlameFrameKey::FormatFile(TProfile profile, const NProto::NProfile::RenderOptions& options, TString& result) const {
+    result.clear();
+    if (!options.show_file_names() || !FileId.IsValid()) {
+        return;
+    }
+    auto path = DisplayPath(profile.String(FileId).View());
+    if (path.empty()) {
+        return;
+    }
+    result += options.file_path_prefix();
+    result += path;
+    if (Line) {
+        result += ':';
+        result += ToString(Line);
+    }
+}
 
 TFlameTrieResult BuildFlameTrie(
     TProfile profile,
@@ -103,45 +159,75 @@ TFlameTrieResult BuildFlameTrie(
         keyValues[keyIndex].EventCount += sample.GetValues()[*sampleTypeIndex].GetValue();
     }
 
-    // Precompute per-stack-frame flamegraph node keys (as dense ids) once, instead
-    // of rebuilding TFrameKey from profile accessors on every descend. frameFlat[k] for k
-    // in [frameOff[fi], frameOff[fi + 1]) are the dense ids of frame fi's inline chain
-    // (root-to-leaf within the frame).
-    const bool showFiles = options.show_file_names();
-    const bool showLines = options.show_line_numbers();
+    using EKind = TFlameFrameKey::EKind;
+    absl::flat_hash_map<TStringBuf, TStringId> fileIds;
+    auto fileId = [&](TProfileString file) {
+        auto path = DisplayPath(file.View());
+        if (path.empty()) {
+            return TStringId::Invalid();
+        }
+        return fileIds.try_emplace(path, file.GetIndex()).first->second;
+    };
+    TVector<TFlameFrameKey> functions;
+    functions.reserve(profile.Functions().size());
+    for (auto function : profile.Functions()) {
+        auto name = function.GetName();
+        if (name.View().empty()) {
+            name = function.GetSystemName();
+        }
+        auto text = name.View();
+        TFlameFrameKey key;
+        if (text.empty() || text == "??" || text == "<invalid>" || text == "<undefined>") {
+            key.Kind = EKind::UnsymbolizedFunction;
+        } else {
+            key.NameId = name.GetIndex();
+        }
+        if (options.show_file_names()) {
+            key.FileId = fileId(function.GetFileName());
+        }
+        functions.push_back(key);
+    }
+
+    TVector<TStringId> origins;
+    origins.reserve(profile.Binaries().size());
+    for (auto binary : profile.Binaries()) {
+        auto path = binary.GetPath();
+        origins.push_back(GetFlameOrigin(path.View()) == "native" ? TStringId::Zero() : path.GetIndex());
+    }
+
     const ui32 frameCount = profile.StackFrames().size();
     TVector<ui32> frameOff(frameCount + 1, 0);
     TVector<ui32> frameFlat;
+    frameFlat.reserve(frameCount);
     for (TStackFrame frame : profile.StackFrames()) {
-        ui32 fi = frame.GetIndex().GetInternalIndex();
-        frameOff[fi] = frameFlat.size();
-        TBinaryId binaryId = frame.GetBinary().GetIndex();
-        TStringId binaryPathId = binaryId != TBinaryId::Zero()
-            ? frame.GetBinary().GetPath().GetIndex()
-            : TStringId::Invalid();
-        TInlineChain chain = frame.GetInlineChain();
-        if (chain.GetLines().empty()) {
-            frameFlat.push_back(intern(TFlameNodeId{TFlameFrameKey{
-                .NameId = TStringId::Invalid(),
-                .FileId = showFiles ? binaryPathId : TStringId::Invalid(),
-                .BinaryId = binaryId,
-                .Line = 0,
-                .Column = 0,
-            }}));
-        } else {
-            // Inline chains are stored innermost-first (leaf-to-root); flamegraph needs
-            // root-to-leaf, so iterate in reverse (outermost caller descends first).
-            for (TSourceLine line : chain.GetLines() | std::views::reverse) {
-                TFunction func = line.GetFunction();
-                TStringId fileId = func.GetFileName().GetIndex();
-                frameFlat.push_back(intern(TFlameNodeId{TFlameFrameKey{
-                    .NameId = func.GetName().GetIndex(),
-                    .FileId = showFiles ? fileId : TStringId::Invalid(),
-                    .BinaryId = binaryId,
-                    .Line = showLines ? line.GetLine() : 0,
-                    .Column = showLines ? line.GetColumn() : 0,
-                }}));
+        frameOff[*frame.GetIndex()] = frameFlat.size();
+        auto binary = frame.GetBinary();
+        const bool missing = binary.GetIndex() == TBinaryId::Zero();
+        auto path = binary.GetPath();
+        auto origin = origins[*binary.GetIndex()];
+        auto lines = frame.GetInlineChain().GetLines();
+        if (lines.empty()) {
+            TFlameFrameKey key{
+                .Kind = missing ? EKind::UnknownMapping : EKind::UnsymbolizedAddress,
+                .FileId = missing ? TStringId::Invalid() : path.GetIndex(),
+                .OriginId = origin,
+            };
+            frameFlat.push_back(intern(key));
+            continue;
+        }
+        for (auto line : lines | std::views::reverse) {
+            auto key = functions[*line.GetFunction().GetIndex()];
+            key.OriginId = origin;
+            if (missing && key.Kind == EKind::UnsymbolizedFunction) {
+                key.Kind = EKind::UnknownMapping;
             }
+            if (!key.FileId.IsValid() && options.show_file_names()) {
+                key.FileId = fileId(path);
+            }
+            if (key.FileId.IsValid() && options.show_line_numbers()) {
+                key.Line = line.GetLine();
+            }
+            frameFlat.push_back(intern(key));
         }
     }
     frameOff[frameCount] = frameFlat.size();
@@ -150,7 +236,7 @@ TFlameTrieResult BuildFlameTrie(
     const ui32 depthCap = options.max_depth() == 0
         ? std::numeric_limits<ui32>::max()
         : options.max_depth();
-    const ui32 truncatedDense = intern(TFlameNodeId{TFlameFrameKey::TruncatedStack()});
+    const ui32 truncatedDense = intern(TFlameFrameKey{.Kind = EKind::TruncatedStack});
 
     // Memoize shared root-side segments: SegmentMemoKey -> TSegmentOutcome. Many samples
     // share a root-side path, so this replays the segment instead of re-descending it. With
@@ -274,8 +360,7 @@ TFlameTrieResult BuildFlameTrie(
                             truncated = true;
                             break;
                         }
-                        node = builder.GetOrCreateChild(node, frameFlat[k]);
-                        ++depth;
+                        descend(frameFlat[k]);
                     }
                     if (truncated) {
                         break;
@@ -298,8 +383,7 @@ TFlameTrieResult BuildFlameTrie(
                     truncated = true;
                     break;
                 }
-                node = builder.GetOrCreateChild(node, frameFlat[k]);
-                ++depth;
+                descend(frameFlat[k]);
             }
         }
         if (truncated) {

@@ -18,27 +18,13 @@
 #include <util/string/cast.h>
 
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <type_traits>
 
 namespace NPerforator::NProfile {
 
 namespace {
-
-////////////////////////////////////////////////////////////////////////////////
-
-bool IsInvalidFunctionName(TStringBuf name) {
-    return name.empty() || name == "??" || name == "<invalid>";
-}
-
-bool IsInvalidFilename(TStringBuf name) {
-    return name.empty() || name == "??" || name == "<invalid>" || name == "<unknown>";
-}
-
-TStringBuf SanitizeFileName(TStringBuf name) {
-    name.SkipPrefix("/-B") || name.SkipPrefix("/-S");
-    return name;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -91,6 +77,8 @@ private:
 
 // Common string IDs for rendering
 struct TCommonStrings {
+    using TCommonOriginIds = std::array<ui32, 4>;
+
     ui32 Empty;
     ui32 All;
     ui32 Container;
@@ -98,10 +86,7 @@ struct TCommonStrings {
     ui32 Thread;
     ui32 Signal;
     ui32 Native;
-    ui32 Kernel;
-    ui32 Python;
-    ui32 Php;
-    ui32 Lua;
+    TCommonOriginIds PreinternedOrigins;
     ui32 UnsymbolizedFunction;
     ui32 UnknownMapping;
     ui32 TruncatedStack;
@@ -119,10 +104,7 @@ struct TCommonStrings {
             .Thread = table.Intern("thread"),
             .Signal = table.Intern("signal"),
             .Native = table.Intern("native"),
-            .Kernel = table.Intern("kernel"),
-            .Python = table.Intern("python"),
-            .Php = table.Intern("php"),
-            .Lua = table.Intern("lua"),
+            .PreinternedOrigins = InternCommonOrigins(table),
             .UnsymbolizedFunction = table.Intern("<unsymbolized function>"),
             .UnknownMapping = table.Intern("<unknown mapping>"),
             .TruncatedStack = table.Intern("(truncated stack)"),
@@ -133,17 +115,22 @@ struct TCommonStrings {
         };
     }
 
-    ui32 GetOriginId(TStringBuf binaryPath) const {
-        if (binaryPath == "[kernel]") {
-            return Kernel;
-        } else if (binaryPath == "[python]") {
-            return Python;
-        } else if (binaryPath == "[php]") {
-            return Php;
-        } else if (binaryPath == "[lua]") {
-            return Lua;
+    static TCommonOriginIds InternCommonOrigins(TStringInterner& table) {
+        TCommonOriginIds ids;
+        static_assert(ids.size() <= std::size(FlameOriginNames));
+        for (auto [i, id] : Enumerate(ids)) {
+            id = table.InternStable(FlameOriginNames[i]);
         }
-        return Native;
+        return ids;
+    }
+
+    ui32 InternOrigin(TStringInterner& table, TStringBuf origin) const {
+        for (ui32 id : PreinternedOrigins) {
+            if (table.Get(id) == origin) {
+                return id;
+            }
+        }
+        return table.InternStable(origin);
     }
 };
 
@@ -259,62 +246,30 @@ private:
         return result;
     }
 
+    ui32 RenderOrigin(const TFlameFrameKey& frame) {
+        if (frame.Kind == TFlameFrameKey::EKind::TruncatedStack) {
+            return Common_.Empty;
+        }
+        if (frame.OriginId == TStringId::Zero()) {
+            return Common_.Native;
+        }
+        auto [it, inserted] = OriginIds_.try_emplace(frame.OriginId);
+        if (inserted) {
+            it->second = Common_.InternOrigin(StringTable_, frame.GetOrigin(Profile_));
+        }
+        return it->second;
+    }
+
     TRenderedNode RenderFrame(const TFlameFrameKey& frame) {
-        TRenderedNode result{
-            .NameId = Common_.Empty,
-            .FileId = Common_.Empty,
-            .OriginId = Common_.Empty,
+        frame.FormatFile(Profile_, Options_, FileBuffer_);
+        return {
+            .NameId = frame.NameId.IsValid()
+                ? InternProfileString(Profile_.String(frame.NameId))
+                : StringTable_.InternStable(frame.GetName(Profile_)),
+            .FileId = FileBuffer_.empty() ? Common_.Empty : StringTable_.Intern(FileBuffer_),
+            .OriginId = RenderOrigin(frame),
             .KindId = Common_.Empty,
         };
-
-        // Handle truncated stack marker
-        if (frame.IsTruncatedStack()) {
-            result.NameId = Common_.TruncatedStack;
-            return result;
-        }
-
-        TStringBuf binaryPath = frame.BinaryId != TBinaryId::Zero()
-            ? Profile_.Binary(frame.BinaryId).GetPath().View()
-            : TStringBuf{};
-
-        if (frame.NameId.IsValid()) {
-            TProfileString name = Profile_.String(frame.NameId);
-            if (!IsInvalidFunctionName(name.View())) {
-                result.NameId = InternProfileString(name);
-            }
-        }
-
-        if (Options_.show_file_names() && frame.FileId.IsValid()) {
-            TStringBuf file = SanitizeFileName(Profile_.String(frame.FileId).View());
-            if (IsInvalidFilename(file)) {
-                file = binaryPath;
-            }
-
-            // File path can still be invalid.
-            if (!IsInvalidFilename(file)) {
-                FileBuffer_.clear();
-                FileBuffer_ += Options_.file_path_prefix();
-                FileBuffer_ += file;
-                if (Options_.show_line_numbers() && frame.Line > 0) {
-                    FileBuffer_ += ':';
-                    FileBuffer_ += ToString(frame.Line);
-                }
-                result.FileId = StringTable_.Intern(FileBuffer_);
-            }
-        }
-
-        if (result.NameId == Common_.Empty) {
-            if (frame.BinaryId == TBinaryId::Zero()) {
-                result.NameId = Common_.UnknownMapping;
-            } else if (!frame.NameId.IsValid()) {
-                result.NameId = Common_.UnsymbolizedAddress;
-            } else {
-                result.NameId = Common_.UnsymbolizedFunction;
-            }
-        }
-
-        result.OriginId = Common_.GetOriginId(binaryPath);
-        return result;
     }
 
     const TProfile& Profile_;
@@ -323,6 +278,7 @@ private:
     const TWellKnownLabelKeyIds& KeyIds_;
     const NProto::NProfile::RenderOptions& Options_;
     TString FileBuffer_;
+    absl::flat_hash_map<TStringId, ui32> OriginIds_;
     static constexpr ui32 NotInterned = std::numeric_limits<ui32>::max();
     TVector<ui32> StringIdCache_;  // Dense TStringId index → interned output ID
 };
@@ -394,11 +350,6 @@ void RenderTrieToJson(
         ? static_cast<i64>(rootValue.EventCount * options.min_weight())
         : 0;
 
-    // Pre-intern "(pruned stack)" for min-weight filtered children aggregation
-    const ui32 prunedNameId = minEventThreshold > 0
-        ? stringTable.Intern("(pruned stack)")
-        : 0;
-
     rapidjson::StringBuffer buffer;
     rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
 
@@ -428,7 +379,7 @@ void RenderTrieToJson(
     currentLevel.push_back({root.GetId(), -1, renderDense(root.GetKey()),
                             rootValue.SampleCount, rootValue.EventCount});
 
-    static constexpr TStringBuf prunedStackName = "(pruned stack)";
+    const TStringBuf prunedStackName = stringTable.Get(common.PrunedStack);
 
     while (!currentLevel.empty()) {
         writer.StartArray();
@@ -470,11 +421,13 @@ void RenderTrieToJson(
 
             // 90% of nodes have <=1 child — nothing to sort.
             if (children.size() > 1) std::sort(children.begin(), children.end(), [&](const TLevelEntry& a, const TLevelEntry& b) {
-                TStringBuf nameA = stringTable.Get(a.Rendered.NameId);
-                TStringBuf nameB = stringTable.Get(b.Rendered.NameId);
-                return nameA != nameB
-                    ? nameA < nameB
-                    : stringTable.Get(a.Rendered.FileId) < stringTable.Get(b.Rendered.FileId);
+                if (a.Rendered.NameId != b.Rendered.NameId) {
+                    return stringTable.Get(a.Rendered.NameId) < stringTable.Get(b.Rendered.NameId);
+                }
+                if (a.Rendered.FileId != b.Rendered.FileId) {
+                    return stringTable.Get(a.Rendered.FileId) < stringTable.Get(b.Rendered.FileId);
+                }
+                return stringTable.Get(a.Rendered.OriginId) < stringTable.Get(b.Rendered.OriginId);
             });
 
             // "(pruned stack)" should be sorted alphabetically among siblings.
@@ -483,7 +436,7 @@ void RenderTrieToJson(
                     PrunedNodeMarker,
                     static_cast<i32>(levelIdx),
                     TRenderedNode{
-                        .NameId = prunedNameId,
+                        .NameId = common.PrunedStack,
                         .FileId = 0,  // empty
                         .OriginId = prunedOriginId,
                         .KindId = common.Function,

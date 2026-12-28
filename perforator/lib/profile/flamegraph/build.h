@@ -11,34 +11,30 @@ namespace NPerforator::NProfile {
 
 // Frame identity for deduplication
 struct TFlameFrameKey {
+    enum class EKind {
+        Function,
+        UnsymbolizedFunction,
+        UnsymbolizedAddress,
+        UnknownMapping,
+        TruncatedStack,
+    };
+
+    EKind Kind = EKind::Function;
     TStringId NameId = TStringId::Invalid();
     TStringId FileId = TStringId::Invalid();
-    TBinaryId BinaryId = TBinaryId::Zero();
+    TStringId OriginId = TStringId::Zero();
     ui32 Line = 0;
-    ui32 Column = 0;
 
-    bool operator==(const TFlameFrameKey& other) const = default;
+    bool operator==(const TFlameFrameKey&) const = default;
 
     template <typename H>
     friend H AbslHashValue(H h, const TFlameFrameKey& key) {
-        return H::combine(std::move(h), key.NameId, key.FileId, key.BinaryId, key.Line, key.Column);
+        return H::combine(std::move(h), key.Kind, key.NameId, key.FileId, key.OriginId, key.Line);
     }
 
-    // Special marker for truncated stack
-    static TFlameFrameKey TruncatedStack() {
-        return TFlameFrameKey{
-            .NameId = TStringId::Invalid(),
-            .FileId = TStringId::Invalid(),
-            .BinaryId = TBinaryId::Zero(),
-            .Line = std::numeric_limits<ui32>::max(),
-            .Column = std::numeric_limits<ui32>::max(),
-        };
-    }
-
-    bool IsTruncatedStack() const {
-        return Line == std::numeric_limits<ui32>::max() &&
-            Column == std::numeric_limits<ui32>::max();
-    }
+    TStringBuf GetName(TProfile profile) const;
+    TStringBuf GetOrigin(TProfile profile) const;
+    void FormatFile(TProfile profile, const NProto::NProfile::RenderOptions& options, TString& result) const;
 };
 
 // Flamegraph node identity - root, label, or frame
@@ -78,6 +74,10 @@ TFlameTrieResult BuildFlameTrie(
     TValueTypeId sampleTypeIndex,
     TVector<TFlameTrie::TIndex>* nodeIdRemapping = nullptr
 );
+
+inline constexpr TStringBuf FlameOriginNames[] = {"kernel", "python", "php", "lua", "jvm"};
+
+TStringBuf GetFlameOrigin(TStringBuf binaryPath);
 
 TValueTypeId GuessDefaultSampleType(TProfile profile);
 
