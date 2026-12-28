@@ -249,6 +249,15 @@ MappingTraits<dsymutil::DebugMapObject>::YamlDMO::YamlDMO(
     Entries.push_back(
         std::make_pair(std::string(Entry.getKey()), Entry.getValue()));
   llvm::sort(Entries, llvm::less_first());
+  // When several symbols share an object address, the one added last answers
+  // lookupObjectAddress(). Emit those symbols last, so that reading the YAML
+  // back selects the same symbol for every address.
+  std::stable_partition(Entries.begin(), Entries.end(), [&](const auto &Entry) {
+    if (!Entry.second.ObjectAddress)
+      return true;
+    const auto *Canonical = Obj.lookupObjectAddress(*Entry.second.ObjectAddress);
+    return !Canonical || Canonical->getKey() != Entry.first;
+  });
 }
 
 dsymutil::DebugMapObject

@@ -10,6 +10,7 @@
 #include "DebugMap.h"
 #include "MachOUtils.h"
 #include "RelocationMap.h"
+#include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/SmallSet.h"
 #include "llvm/Object/MachO.h"
@@ -59,6 +60,9 @@ private:
   BinaryHolder &BinHolder;
   /// Map of the binary symbol addresses.
   StringMap<uint64_t> MainBinarySymbolAddresses;
+  /// Names of the binary symbols by address, built from
+  /// MainBinarySymbolAddresses.
+  DenseMap<uint64_t, std::vector<StringRef>> MainBinarySymbolNames;
   StringRef MainBinaryStrings;
   /// The constructed DebugMap.
   std::unique_ptr<DebugMap> Result;
@@ -786,12 +790,10 @@ uint64_t MachODebugMapParser::getMainBinarySymbolAddress(StringRef Name) {
 /// Get all symbol names in the main binary for the given value.
 std::vector<StringRef>
 MachODebugMapParser::getMainBinarySymbolNames(uint64_t Value) {
-  std::vector<StringRef> Names;
-  for (const auto &Entry : MainBinarySymbolAddresses) {
-    if (Entry.second == Value)
-      Names.push_back(Entry.first());
-  }
-  return Names;
+  auto Names = MainBinarySymbolNames.find(Value);
+  if (Names == MainBinarySymbolNames.end())
+    return {};
+  return Names->second;
 }
 
 /// Load the interesting main binary symbols' addresses into
@@ -799,6 +801,7 @@ MachODebugMapParser::getMainBinarySymbolNames(uint64_t Value) {
 void MachODebugMapParser::loadMainBinarySymbols(
     const MachOObjectFile &MainBinary) {
   section_iterator Section = MainBinary.section_end();
+  MainBinarySymbolNames.clear();
   MainBinarySymbolAddresses.clear();
   for (const auto &Sym : MainBinary.symbols()) {
     Expected<SymbolRef::Type> TypeOrErr = Sym.getType();
@@ -849,6 +852,8 @@ void MachODebugMapParser::loadMainBinarySymbols(
     else
       MainBinarySymbolAddresses.try_emplace(Name, Addr);
   }
+  for (const auto &Entry : MainBinarySymbolAddresses)
+    MainBinarySymbolNames[Entry.second].push_back(Entry.first());
 }
 
 namespace llvm {
