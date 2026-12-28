@@ -41,6 +41,18 @@ func TestPrepareSupportedShapes(t *testing.T) {
 	}
 }
 
+func TestPrepareQueryDoesNotShadowSourceColumns(t *testing.T) {
+	req := request()
+	req.GroupBy = []dimension{pb.ClusterTopDimension_BinaryPath, pb.ClusterTopDimension_Filename}
+	builder, err := prepareQuery(req)
+	require.NoError(t, err)
+	sql, _, err := builder.ToSql()
+	require.NoError(t, err)
+	require.Contains(t, sql, "src.source_file AS source_file")
+	require.NotContains(t, sql, " AS source_line")
+	require.Contains(t, sql, "max(notEmpty(src.source_file) AND src.source_line > 0) AS has_source_lines")
+}
+
 func TestPrepareDefaultOrderAndSecondaryStringFilters(t *testing.T) {
 	req := request()
 	req.GroupBy = []dimension{pb.ClusterTopDimension_SourceLine, pb.ClusterTopDimension_Filename}

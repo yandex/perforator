@@ -152,17 +152,11 @@ func prepareQuery(req *pb.ClusterTopQueryRequest) (squirrel.SelectBuilder, error
 		supported = false
 	}
 
-	// Always scan a fixed row shape; unselected dimensions have sentinel values.
-	for field := pb.ClusterTopDimension_Function; field <= pb.ClusterTopDimension_SourceColumn; field++ {
+	// Constant aliases for ungrouped dimensions hide source_file and source_line
+	// from the legacy ClickHouse analyzer. ScanStruct leaves omitted fields zero.
+	for _, field := range groups {
 		column := columns[field]
-		expression := "src." + column + " AS " + column
-		if !slices.Contains(groups, field) {
-			expression = "'' AS " + column
-			if field >= pb.ClusterTopDimension_SourceLine {
-				expression = "toUInt32(0) AS " + column
-			}
-		}
-		builder = builder.Column(expression)
+		builder = builder.Column("src." + column + " AS " + column)
 	}
 	builder = builder.Columns("sum(src.self_cycles) AS self_cycles", "sum(src.cumulative_cycles) AS cumulative_cycles")
 	builder = builder.Column("max(notEmpty(src.source_file) AND src.source_line > 0) AS has_source_lines")
