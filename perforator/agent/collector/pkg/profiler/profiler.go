@@ -1304,7 +1304,7 @@ func (p *Profiler) uploadProfile(ctx context.Context, upload profileUpload) {
 
 func (p *Profiler) trySaveProfiles(ctx context.Context, profiles labeledAgentProfiles) {
 	for _, profile := range profiles.Profiles {
-		p.trySaveProfile(ctx, client.LabeledProfile{
+		_ = p.trySaveProfile(ctx, client.LabeledProfile{
 			Profile: profile,
 			Labels:  profiles.Labels,
 		})
