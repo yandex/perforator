@@ -325,10 +325,10 @@
 #define PACKAGE_NAME "LLVM"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "LLVM 22.1.7"
+#define PACKAGE_STRING "LLVM 22.1.8"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "22.1.7"
+#define PACKAGE_VERSION "22.1.8"
 
 /* Define to the vendor of this package. */
 /* #undef PACKAGE_VENDOR */
