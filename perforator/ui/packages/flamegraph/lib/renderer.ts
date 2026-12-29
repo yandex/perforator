@@ -18,10 +18,11 @@ import type { DenselyPackedCoordinates } from './densely-packed';
 import { getDenseH, getDenseI, getDenseLength } from './densely-packed';
 import { hugenum } from './flame-utils';
 import type { FormatNode, ProfileData } from './models/Profile';
-import { getNodeTitleFull } from './node-title';
+import { getNodeTitleFull, type ReadString } from './node-title';
 import { pct } from './pct';
 import type { GetStateFromQuery, SetStateFromQuery } from './query-utils';
 import { parseStacks, resetInvalidFrameCoordinate, stringifyStacks } from './query-utils';
+import { createNodeMatcher } from './search';
 import { shorten } from './shorten/shorten';
 import { getStatusTitleFull, renderTitleFull } from './title';
 
@@ -54,6 +55,7 @@ export type QueryKeys =
     | 'flameBase'
     | 'framePos';
 export type RenderFlamegraphOptions = {
+    readString?: ReadString;
     getState: GetStateFromQuery<QueryKeys>;
     setState: SetStateFromQuery<QueryKeys>;
     theme: 'dark' | 'light';
@@ -81,11 +83,6 @@ function makeByHDense(coords: DenselyPackedCoordinates): Record<H, Set<I>> {
         res[h].add(i);
     }
     return res;
-}
-
-interface RenderOpts {
-    pattern?: RegExp | null;
-    excludePattern?: RegExp | null;
 }
 
 
@@ -565,12 +562,14 @@ export const renderFlamegraph: RenderFlamegraphType = (
     profileData,
     fg,
     {
+        readString = (id?: number) => id === undefined ? '' : profileData.stringTable[id],
         getState, setState,
         theme,
         isDiff,
         onFinishRendering,
         shortenFrameTexts,
         searchPattern,
+        excludeSearchPattern,
         reverse,
         disableHighlightRender,
         scrollParent,
@@ -651,10 +650,6 @@ export const renderFlamegraph: RenderFlamegraphType = (
     c.font = window.getComputedStyle(canvas, null).getPropertyValue('font');
     const textMetrics = c.measureText('O');
     const charWidth = textMetrics.width || 6;
-    function readString(id?: number) {
-        if (id === undefined) { return ''; }
-        return profileData.stringTable[id];
-    }
 
     const shouldShortenTextForOverview = shortenFrameTexts === 'true' || shortenFrameTexts === 'hover';
     const shouldShortenTextForHover = shortenFrameTexts === 'true';
@@ -700,7 +695,9 @@ export const renderFlamegraph: RenderFlamegraphType = (
     const getStatusTitle = getStatusTitleFull(eventType, renderTitle);
 
 
-    function renderImpl(opts?: RenderOpts) {
+    const matches = searchPattern && createNodeMatcher(readString, shorten, shouldShortenTextForOverview, searchPattern, excludeSearchPattern);
+
+    function renderImpl() {
 
         clearCanvas();
 
@@ -748,8 +745,6 @@ export const renderFlamegraph: RenderFlamegraphType = (
 
         const currentNodeCoords = fg.currentNodeCoords;
         const currentNode = rows[currentNodeCoords[0]][currentNodeCoords[1]];
-        const pattern = opts?.pattern;
-        const excludePattern = opts?.excludePattern;
 
         for (let h = 0; h < rows.length; h++) {
             const y = fg.calcTopOffset(h);
@@ -763,9 +758,7 @@ export const renderFlamegraph: RenderFlamegraphType = (
                 const width = fg.countWidth(node);
                 const nodeTitle = getNodeTitle(node);
 
-                const matched = pattern?.test(nodeTitle);
-                const matchedExclude = excludePattern?.test(nodeTitle);
-                const isMarked = matched && !matchedExclude;
+                const isMarked = matches?.(node, nodeTitle);
                 if (isMarked) {
                     mark(node);
                 }
@@ -841,7 +834,7 @@ export const renderFlamegraph: RenderFlamegraphType = (
             title = 'Diff: ' + title + '\nBase: ' + templateTitle(markedBaseEventCount, markedBaseSampleCount);
         }
 
-        renderSearch(totalMarked(), title, Boolean(opts?.pattern));
+        renderSearch(totalMarked(), title, Boolean(searchPattern));
 
         return { textNodesCount: labelCount };
 
@@ -856,9 +849,9 @@ export const renderFlamegraph: RenderFlamegraphType = (
         clearLabels();
     }
 
-    function render(opts: RenderOpts) {
+    function render() {
         const start = performance.now();
-        const res = renderImpl(opts);
+        const res = renderImpl();
         const finish = performance.now();
         const delta = finish - start;
         if (firstRender) {
@@ -969,7 +962,7 @@ export const renderFlamegraph: RenderFlamegraphType = (
         const layerCount = fg.prerenderOffsets(canvasWidth!, [h, pos], omittedStacks, foundCoords, shouldSwapDiff);
         initCanvasVertical(layerCount, !reverse && shouldScroll, scrollParent);
     }
-    render({ pattern: searchPattern });
+    render();
     if (disableHighlightRender) {
         clearHighlight();
     }
@@ -990,7 +983,7 @@ export const renderFlamegraph: RenderFlamegraphType = (
             initCanvas();
             const layerCount = fg.prerenderOffsets(canvasWidth!, [initialH, initialI], omittedStacks, foundCoords, shouldSwapDiff);
             initCanvasVertical(layerCount, !reverse, scrollParent);
-            render({ pattern: searchPattern });
+            render();
         });
     };
 

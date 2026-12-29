@@ -182,20 +182,18 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
 
     const { searchPattern, excludeSearchPattern } = useSearchPattern(search, excludeSearch, exactMatch, caseInsensitive);
 
+    // The shortened title cache is keyed by the reader across searches and redraws.
+    const stringTable = profileData.stringTable;
+    const readString = React.useCallback((id?: number) => id === undefined ? '' : stringTable[id], [stringTable]);
+
     const searchFoundCoords: DenselyPackedCoordinates | null = useMemo(() => {
         if (!profileData || !search || !keepOnlyFound) {
             return null;
         }
-        const readString = (id?: number) => {
-            if (id === undefined) {
-                return '';
-            }
-            return profileData.stringTable[id];
-        };
         const shouldShortenTextForOverview = userSettings.shortenFrameTexts === 'true' || userSettings.shortenFrameTexts === 'hover';
 
         return searchFn(readString, shorten, shouldShortenTextForOverview, profileData.rows, searchPattern, excludeSearchPattern);
-    }, [profileData, search, keepOnlyFound, userSettings.shortenFrameTexts, searchPattern, excludeSearchPattern]);
+    }, [profileData, readString, search, keepOnlyFound, userSettings.shortenFrameTexts, searchPattern, excludeSearchPattern]);
 
     const foundCoords = useMemo(() => {
         return profileData
@@ -214,6 +212,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
             setHoverData(null);
 
             const renderOptions: RenderFlamegraphOptions = {
+                readString,
                 setState: setQuery,
                 getState: getQuery,
                 theme,
@@ -253,7 +252,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
             }
         }
         return () => { };
-    }, [getQuery, isDiff, profileData, reverse, setQuery, theme, userSettings, levelHeight, onFinishRendering, isLeftHeavy, shouldTrim, foundCoords, searchPattern, excludeSearchPattern, useSelfAsScrollParent]);
+    }, [getQuery, isDiff, profileData, readString, reverse, setQuery, theme, userSettings, levelHeight, onFinishRendering, isLeftHeavy, shouldTrim, foundCoords, searchPattern, excludeSearchPattern, useSelfAsScrollParent]);
 
     React.useEffect(() => {
         if (!profileData) {
@@ -343,13 +342,6 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
     const getHoverTitle = React.useCallback((coords: Coordinate) => {
         const fg = flamegraphOffsets.current!;
 
-        function readString(id?: number) {
-            if (id === undefined) {
-                return '';
-            }
-            return profileData.stringTable[id];
-        }
-
         const rows = profileData.rows;
 
         const getNodeTitleHl = getNodeTitleFull.bind(null, readString, s => s, false);
@@ -363,7 +355,7 @@ export const Flamegraph: React.FC<FlamegraphProps> = ({
         const canvasTitle = getCanvasTitle(rows[coords[0]][coords[1]], rows[fg.currentNodeCoords[0]][fg.currentNodeCoords[1]], rows[0][0]);
 
         return canvasTitle;
-    }, [isDiff, profileData.meta.eventType, profileData.rows, profileData.stringTable, shouldSwapDiff]);
+    }, [isDiff, profileData.meta.eventType, profileData.rows, readString, shouldSwapDiff]);
 
     const clearHover = React.useCallback(() => setHoverData(null), []);
     React.useEffect(() => {

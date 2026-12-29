@@ -18,6 +18,7 @@ import { pct } from '../../pct';
 import type { GetStateFromQuery, SetStateFromQuery } from '../../query-utils';
 import { getFrameCoordinateFromQuery, modifyQuery, normalizeFrameCoordinate, resetInvalidFrameCoordinate } from '../../query-utils';
 import type { QueryKeys } from '../../renderer';
+import { createNodeMatcher } from '../../search';
 import { shorten } from '../../shorten';
 import type { TableFunctionTop } from '../../top';
 import { isNonDiffKey, isSelfKey, type NonDiffTopKeys, type TopKeys } from '../../top-types';
@@ -335,11 +336,11 @@ export const TopTable: React.FC<TopTableProps> = ({
     const topSlice = useMemo( () => {
         let data = [];
         if (searchValue && !regexError) {
-            const regex = new RegExp(searchValue);
+            const matches = createNodeMatcher(readString, shorten, userSettings.shortenFrameTexts === 'true', new RegExp(searchValue));
             // not a .filter() for optimization purposes
             for (let i = 0; i < topData.length; i++) {
                 const item = topData[i];
-                if (regex.test(getNodeTitle(item))) {
+                if (matches(item)) {
                     data.push(item);
                 }
             }
@@ -360,7 +361,7 @@ export const TopTable: React.FC<TopTableProps> = ({
         }
 
         return data.slice(0, lines);
-    }, [boundTopColumns, getNodeTitle, regexError, searchValue, sortState, topData]);
+    }, [boundTopColumns, regexError, searchValue, sortState, topData, readString, userSettings.shortenFrameTexts]);
     const handleSortChange = useCallback(([newSortState]: TableSortState) => {
         setSortState(newSortState);
     }, []);
