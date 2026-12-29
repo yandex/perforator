@@ -1,4 +1,5 @@
 {
+    "taskFailed": "Task failed",
     "missingProfile": "Task finished without profile",
     "rawProfile": "Task finished with a raw pprof profile",
     "download": "Download",

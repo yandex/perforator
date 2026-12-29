@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom';
 
 import { Loader } from '@gravity-ui/uikit';
 
+import { ErrorPanel } from 'src/components/ErrorPanel/ErrorPanel';
+import { requestError } from 'src/components/ErrorPanel/requestError';
 import { Fullscreen } from 'src/components/Fullscreen/Fullscreen';
 import { FullscreenProvider } from 'src/components/Fullscreen/FullscreenProvider';
 import { TaskCard } from 'src/components/TaskCard/TaskCard';
@@ -55,9 +57,7 @@ const TaskPage: Page = ({ embed, header }) => {
         } catch (e) {
             if (isActive() && pollingInterval.current) {
                 attempt?.finish('error');
-                if (e instanceof Error) {
-                    setError(e);
-                }
+                setError(requestError(e));
             }
         }
     };
@@ -85,13 +85,16 @@ const TaskPage: Page = ({ embed, header }) => {
         pollingInterval.current = undefined;
     }
 
+    if (error) {
+        return <ErrorPanel message={error.message} />;
+    }
+
     const taskCard = (state === TaskState.Finished && embed)
         ? null
         : (
             <TaskCard
                 taskId={taskId!}
                 task={task}
-                error={error}
             />
         );
     const taskReport = (task && state !== TaskState.Created && state !== TaskState.Running)

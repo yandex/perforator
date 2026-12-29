@@ -1,11 +1,11 @@
 import React from 'react';
 
-import { AxiosError } from 'axios';
 import { generatePath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Loader } from '@gravity-ui/uikit';
 
 import { ErrorPanel } from 'src/components/ErrorPanel/ErrorPanel';
+import { requestError } from 'src/components/ErrorPanel/requestError';
 import { routes } from 'src/const/routes';
 import type { ProfileTaskQuery } from 'src/models/Task';
 import { useUserSettings } from 'src/providers/UserSettingsProvider';
@@ -15,8 +15,6 @@ import {
     startProfileTask,
 } from 'src/utils/profileTask';
 import { preserveWellKnownQueryParams } from 'src/utils/profileTask/preserveWellKnown';
-
-import i18n from './i18n';
 
 
 const setupQuery = (searchParams: URLSearchParams): ProfileTaskQuery => {
@@ -30,7 +28,7 @@ const setupQuery = (searchParams: URLSearchParams): ProfileTaskQuery => {
 export interface BuildProfileProps {}
 
 export const BuildProfile: React.FC<BuildProfileProps> = () => {
-    const [error, setError] = React.useState<string | undefined>(undefined);
+    const [error, setError] = React.useState<Error | undefined>(undefined);
     const { userSettings: { pythonPrettifyLevel, mergeIntoPprofByDefault } } = useUserSettings();
     const [searchParams] = useSearchParams();
     const { key } = useLocation();
@@ -58,11 +56,11 @@ export const BuildProfile: React.FC<BuildProfileProps> = () => {
         }).catch(e => {
             if (active) {
                 attempt?.finish('error');
-                setError(e instanceof AxiosError ? e.message : (e as Error)?.message ?? i18n('unknownError'));
+                setError(requestError(e));
             }
         });
         return () => { active = false; };
     }, [key, navigate, searchParams, pythonPrettifyLevel, mergeIntoPprofByDefault]);
 
-    return error ? <ErrorPanel message={error} /> : <Loader />;
+    return error ? <ErrorPanel message={error.message} /> : <Loader />;
 };

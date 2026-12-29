@@ -2,6 +2,8 @@ import React, { useCallback } from 'react';
 
 import { AxiosError } from 'axios';
 
+import { fetchError } from 'src/components/ErrorPanel/requestError';
+
 
 type UseFetchArgs<D> = {
     url: string;
@@ -14,6 +16,9 @@ export function useFetchResult<D>(args: UseFetchArgs<D>) {
         args.onStartRequest?.();
         const fetchingStart = performance.now();
         const res = await fetch(args.url, { signal });
+        if (!res.ok) {
+            throw await fetchError(res);
+        }
         const fetchingFinish = performance.now();
 
         // eslint-disable-next-line no-console
@@ -37,6 +42,7 @@ export function useAsyncResult<D>({ getData, clearPrevResult }: UseAsyncArgs<D>)
 
     const getDataWithCatch = async ({ signal }: {signal: AbortSignal}) => {
         try {
+            setError(undefined);
             if (clearPrevResult) {
                 setData(undefined);
             }
@@ -58,7 +64,7 @@ export function useAsyncResult<D>({ getData, clearPrevResult }: UseAsyncArgs<D>)
         }
     };
 
-    const loading = !data;
+    const loading = data === undefined && !error;
 
     React.useEffect(() => {
         const controller = new AbortController();

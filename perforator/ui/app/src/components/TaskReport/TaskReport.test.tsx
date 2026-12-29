@@ -6,7 +6,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { LocalStorageKey } from 'src/const/localStorage';
 import { routes } from 'src/const/routes';
 import { uiFactory } from 'src/factory';
-import type { TaskResult } from 'src/models/Task';
+import { type TaskResult, TaskState } from 'src/models/Task';
 import { UserSettingsProvider } from 'src/providers/UserSettingsProvider';
 import { renderWithRouter } from 'src/test/renderWithRouter';
 import { BuildProfileRum, buildProfileRum } from 'src/utils/buildProfileRum';
@@ -62,6 +62,15 @@ describe('TaskReport derived actions', () => {
         jest.spyOn(uiFactory(), 'wasmEnabled').mockReturnValue(true);
     });
     afterEach(() => { jest.restoreAllMocks(); });
+    it('shows the task failure even without a profile URL', () => {
+        renderTask({
+            Status: { State: TaskState.Failed, Error: 'Merge failed', LastPing: '', Attempts: [] },
+            Result: undefined,
+            Spec: undefined,
+        });
+        expect(screen.getByText('Merge failed')).toBeInTheDocument();
+    });
+
     it.each([[0, '100'], [25, '25'], [undefined, '100']])('retries a raw task with the effective MaxSamples %s', (queryMaxSamples, expected) => {
         localStorage.setItem(LocalStorageKey.UserSettings, JSON.stringify({ mergeIntoPprofByDefault: true }));
         renderTask(mergeTask('RawProfile', queryMaxSamples), '?maxDepth=8&minWeight=0.1&showFileNames=false');

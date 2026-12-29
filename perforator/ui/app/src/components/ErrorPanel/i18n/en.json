@@ -1,3 +1,4 @@
 {
-    "error": "Error"
+    "error": "Error",
+    "unknownError": "Unknown error"
 }

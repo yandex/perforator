@@ -13,7 +13,6 @@ import './TaskCard.scss';
 export interface TaskCardProps {
     taskId: string;
     task: TaskResult | null;
-    error?: Error;
 }
 
 

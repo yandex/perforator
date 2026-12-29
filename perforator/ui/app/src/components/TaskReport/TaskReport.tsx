@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Loader } from '@gravity-ui/uikit';
 
 import { uiFactory } from 'src/factory';
-import type { ProfileTaskQuery, TaskResult } from 'src/models/Task';
+import { type ProfileTaskQuery, type TaskResult, TaskState } from 'src/models/Task';
 import { useUserSettings } from 'src/providers/UserSettingsProvider';
 import { boolToString } from 'src/utils/bool';
 import { buildProfileRum } from 'src/utils/buildProfileRum';
@@ -78,6 +78,9 @@ export const TaskReport: React.FC<TaskReportProps> = ({ task, taskId, headerActi
     }, [taskId, url, isDiff, format, mergeIntoPprofByDefault]);
 
     const renderContent = () => {
+        if (task?.Status?.State === TaskState.Failed) {
+            return <ErrorPanel message={task.Status.Error || i18n('taskFailed')} />;
+        }
         if (!url) {
             return <ErrorPanel message={i18n('missingProfile')} />;
         }
