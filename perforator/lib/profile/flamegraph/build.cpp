@@ -253,8 +253,6 @@ TFlameTrieResult BuildFlameTrie(
         auto node = builder.RootId();
         ui32 depth = 0;  // labels + frames descended; drives depth-limit truncation
 
-        // descend builds structure only; the value is added once at the leaf below
-        // and propagated up by ReduceToRoot after the whole build.
         auto descend = [&](ui32 denseId) {
             node = builder.GetOrCreateChild(node, denseId);
             ++depth;
@@ -393,9 +391,11 @@ TFlameTrieResult BuildFlameTrie(
         builder.GetValue(node) += value;  // self-count at the leaf
     }
 
-    builder.ReduceToRoot([](TFlameValue& parent, const TFlameValue& child) {
-        parent += child;
-    });
+    for (auto id = builder.NodeCount() - 1; id != builder.RootId(); --id) {
+        auto parent = builder.GetParentId(id);
+        builder.GetValue(parent) += builder.GetValue(id);
+    }
+
     auto [trie, remapping] = std::move(builder).Finish();
     if (nodeIdRemapping) {
         *nodeIdRemapping = std::move(remapping);

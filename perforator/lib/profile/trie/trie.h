@@ -4,9 +4,12 @@
 
 #include <util/generic/vector.h>
 #include <util/generic/yexception.h>
+#include <util/system/compiler.h>
 
 #include <array>
 #include <concepts>
+#include <cstddef>
+#include <iterator>
 #include <ranges>
 #include <tuple>
 #include <utility>
@@ -16,30 +19,15 @@ namespace NPerforator::NProfile {
 
 template <typename TKey, typename TValue = std::monostate, std::integral Index = ui32>
 class TTrie {
+    class TChildIterator;
+
 public:
     using TIndex = Index;
 
-private:
-    struct TEntry {
-        TKey Key;
-        TIndex Parent;
-        [[no_unique_address]] TValue Value{};
-    };
-
-public:
     class TNode {
     public:
-        TNode(const TTrie* trie, TIndex id)
-            : Trie_{trie}
-            , Id_{id}
-        {}
-
         TIndex GetId() const {
             return Id_;
-        }
-
-        bool IsZero() const {
-            return Id_ == 0;
         }
 
         const TKey& GetKey() const {
@@ -50,7 +38,7 @@ public:
             return Trie_->Nodes_[Id_].Value;
         }
 
-        TIndex GetSubtreeEnd() const {
+        TIndex GetSubtreeEndId() const {
             return Trie_->SubtreeEnd_[Id_];
         }
 
@@ -58,22 +46,21 @@ public:
             return {Trie_, Trie_->Nodes_[Id_].Parent};
         }
 
-        TNode GetFirstChild() const {
-            TIndex child = Id_ + 1;
-            return {Trie_, child < GetSubtreeEnd() ? child : TIndex{}};
-        }
-
-        TNode GetNextSibling() const {
-            TIndex next = GetSubtreeEnd();
-            return {Trie_, next < GetParent().GetSubtreeEnd() ? next : TIndex{}};
-        }
-
-        auto Subtree() const {
-            return std::views::iota(Id_, GetSubtreeEnd())
-                | std::views::transform([trie = Trie_](TIndex id) { return trie->NodeAt(id); });
+        auto Children() const {
+            return std::ranges::subrange(
+                TChildIterator{Trie_, static_cast<TIndex>(Id_ + 1)},
+                TChildIterator{Trie_, GetSubtreeEndId()});
         }
 
     private:
+        friend class TTrie;
+        friend class TChildIterator;
+
+        TNode(const TTrie* trie, TIndex id)
+            : Trie_(trie)
+            , Id_(id)
+        {}
+
         const TTrie* Trie_;
         TIndex Id_;
     };
@@ -82,29 +69,70 @@ public:
         return 0;
     }
 
-    TNode Root() const {
-        return NodeAt(RootId());
-    }
-
-    TNode NodeAt(TIndex id) const {
-        return {this, id};
-    }
-
     TIndex NodeCount() const {
         return Nodes_.size();
     }
 
-    bool SubtreeContains(TIndex rootId, TIndex nodeId) const {
-        return rootId <= nodeId && nodeId < SubtreeEnd_[rootId];
+    TNode Root() const & Y_LIFETIME_BOUND {
+        return {this, RootId()};
     }
+
+    TNode NodeAt(TIndex id) const & Y_LIFETIME_BOUND {
+        Y_ENSURE(std::in_range<size_t>(id) && id < NodeCount(), "Node outside the trie");
+        return {this, id};
+    }
+
+    TNode Root() const && = delete;
+    TNode NodeAt(TIndex) const && = delete;
 
 private:
     template <typename, typename, std::integral, size_t>
     friend class TTrieBuilder;
 
+    class TChildIterator {
+    public:
+        using value_type = TNode;
+        using difference_type = std::ptrdiff_t;
+        using iterator_concept = std::forward_iterator_tag;
+
+        TChildIterator() = default;
+
+        TChildIterator(const TTrie* trie, TIndex id)
+            : Trie_(trie)
+            , Id_(id)
+        {}
+
+        TNode operator*() const {
+            return {Trie_, Id_};
+        }
+
+        TChildIterator& operator++() {
+            Id_ = Trie_->SubtreeEnd_[Id_];
+            return *this;
+        }
+
+        TChildIterator operator++(int) {
+            auto previous = *this;
+            ++*this;
+            return previous;
+        }
+
+        bool operator==(const TChildIterator&) const = default;
+
+    private:
+        const TTrie* Trie_ = nullptr;
+        TIndex Id_ = RootId();
+    };
+
+    struct TNodeData {
+        TKey Key;
+        TIndex Parent;
+        [[no_unique_address]] TValue Value{};
+    };
+
     TTrie() = default;
 
-    TVector<TEntry> Nodes_;
+    TVector<TNodeData> Nodes_;
     TVector<TIndex> SubtreeEnd_;
 };
 
@@ -117,7 +145,7 @@ public:
 private:
     static_assert(InlineCapacity > 0);
 
-    using TEntry = typename TTree::TEntry;
+    using TNodeData = typename TTree::TNodeData;
     using TChildSlots = std::array<TIndex, InlineCapacity>;
 
 public:
@@ -133,11 +161,15 @@ public:
         return Nodes_.size();
     }
 
-    const TKey& GetKey(TIndex id) const {
+    TIndex GetParentId(TIndex id) const {
+        return Nodes_[id].Parent;
+    }
+
+    const TKey& GetKey(TIndex id) const Y_LIFETIME_BOUND {
         return Nodes_[id].Key;
     }
 
-    TValue& GetValue(TIndex id) {
+    TValue& GetValue(TIndex id) Y_LIFETIME_BOUND {
         return Nodes_[id].Value;
     }
 
@@ -160,14 +192,6 @@ public:
         return child;
     }
 
-    template <typename TCombine>
-    void ReduceToRoot(TCombine combine) {
-        for (TIndex i = NodeCount(); i-- > 1;) {
-            auto& node = Nodes_[i];
-            combine(Nodes_[node.Parent].Value, node.Value);
-        }
-    }
-
     std::tuple<TTree, TVector<TIndex>> Finish() && {
         OtherChildren_ = {};
         InlineChildren_ = TVector<TChildSlots>{};
@@ -176,7 +200,7 @@ public:
         TVector<TIndex> remapping(NodeCount());
         BuildPreorder(trie, remapping);
 
-        Nodes_ = TVector<TEntry>{};
+        Nodes_ = TVector<TNodeData>{};
         return {std::move(trie), std::move(remapping)};
     }
 
@@ -226,7 +250,7 @@ private:
         }
     }
 
-    TVector<TEntry> Nodes_;
+    TVector<TNodeData> Nodes_;
     TVector<TChildSlots> InlineChildren_{{}};
     absl::flat_hash_map<std::pair<TIndex, TKey>, TIndex> OtherChildren_;
 };

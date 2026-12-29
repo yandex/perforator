@@ -402,7 +402,7 @@ void RenderTrieToJson(
             i64 prunedEventCount = 0;
             ui32 prunedOriginId = common.Native;  // Default, will be set to first pruned child's origin
 
-            for (auto child = node.GetFirstChild(); !child.IsZero(); child = child.GetNextSibling()) {
+            for (auto child : node.Children()) {
                 const auto& childValue = child.GetValue();
                 if (minEventThreshold > 0 && childValue.EventCount < minEventThreshold) {
                     // Track origin from the first pruned child
