@@ -296,10 +296,6 @@
 /* Linker version detected at compile time. */
 /* #undef HOST_LINK_VERSION */
 
-/* Target triple LLVM will generate code for by default */
-/* Doesn't use `cmakedefine` because it is allowed to be empty. */
-#define LLVM_DEFAULT_TARGET_TRIPLE "x86_64-apple-darwin"
-
 /* Define if zlib compression is available */
 #define LLVM_ENABLE_ZLIB 1
 

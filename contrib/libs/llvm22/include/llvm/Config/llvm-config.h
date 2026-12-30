@@ -1,6 +1,8 @@
 #pragma once
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) && (defined(__aarch64__) || defined(_M_ARM64))
+#   include "llvm-config-osx-arm64.h"
+#elif defined(__APPLE__)
 #   include "llvm-config-osx.h"
 #elif defined(_MSC_VER)
 #   include "llvm-config-win.h"
