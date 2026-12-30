@@ -18354,6 +18354,9 @@ github.com/stackitcloud/stackit-sdk-go/core/oapierror
 github.com/standard-webhooks/standard-webhooks/libraries/go
 # github.com/stefanberger/go-pkcs11uri v0.0.0-20230803200340-78284954bff6
 ## explicit; go 1.19
+# github.com/stephen-mcelhose/drain-go v1.0.0
+## explicit; go 1.22
+github.com/stephen-mcelhose/drain-go
 # github.com/stoewer/go-strcase v1.3.1
 ## explicit; go 1.11
 github.com/stoewer/go-strcase

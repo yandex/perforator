@@ -916,6 +916,7 @@ require (
 	github.com/spiral/roadrunner/v2 v2.4.0
 	github.com/sqlc-dev/sqlc v1.30.0
 	github.com/ssgreg/nlreturn/v2 v2.2.1
+	github.com/stephen-mcelhose/drain-go v1.0.0
 	github.com/streadway/amqp v1.0.0
 	github.com/stretchr/testify v1.12.1
 	github.com/stripe/krl v0.0.0-20220202203423-9dc12b164150
