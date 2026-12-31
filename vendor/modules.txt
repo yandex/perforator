@@ -14082,6 +14082,14 @@ github.com/lestrrat-go/option
 github.com/lestrrat-go/option/v2
 # github.com/lestrrat-go/xstrings v0.0.0-20220901080742-cacb16b8ddb7
 ## explicit; go 1.16
+# github.com/letsencrypt/boulder v0.0.0-20230907030200-6d76a0f91e1e
+## explicit; go 1.20
+github.com/letsencrypt/boulder/core
+github.com/letsencrypt/boulder/goodkey
+github.com/letsencrypt/boulder/identifier
+github.com/letsencrypt/boulder/probs
+github.com/letsencrypt/boulder/revocation
+github.com/letsencrypt/boulder/strictyaml
 # github.com/lib/pq v1.12.0
 ## explicit; go 1.21
 github.com/lib/pq
@@ -17497,6 +17505,7 @@ github.com/secsy/goftp
 ## explicit; go 1.20
 github.com/secure-systems-lab/go-securesystemslib/cjson
 github.com/secure-systems-lab/go-securesystemslib/dsse
+github.com/secure-systems-lab/go-securesystemslib/encrypted
 github.com/secure-systems-lab/go-securesystemslib/signerverifier
 # github.com/securego/gosec v0.0.0-20200203094520-d13bb6d2420c
 ## explicit; go 1.13
@@ -17690,6 +17699,16 @@ github.com/sideshow/apns2/apns2
 github.com/sideshow/apns2/certificate
 github.com/sideshow/apns2/payload
 github.com/sideshow/apns2/token
+# github.com/sigstore/sigstore v1.8.0
+## explicit; go 1.20
+github.com/sigstore/sigstore/pkg/cryptoutils
+github.com/sigstore/sigstore/pkg/signature
+github.com/sigstore/sigstore/pkg/signature/dsse
+github.com/sigstore/sigstore/pkg/signature/kms
+github.com/sigstore/sigstore/pkg/signature/kms/fake
+github.com/sigstore/sigstore/pkg/signature/options
+github.com/sigstore/sigstore/pkg/signature/payload
+github.com/sigstore/sigstore/pkg/signature/ssh
 # github.com/sigurn/crc16 v0.0.0-20211026045750-20ab5afb07e3
 ## explicit
 github.com/sigurn/crc16
@@ -18858,6 +18877,9 @@ github.com/tinylib/msgp/msgp/setof
 github.com/tinylib/msgp/parse
 github.com/tinylib/msgp/printer
 github.com/tinylib/msgp/tinygotest
+# github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399
+## explicit
+github.com/titanous/rocacheck
 # github.com/tj/assert v0.0.3
 ## explicit; go 1.14
 # github.com/tj/go-elastic v0.0.0-20171221160941-36157cbbebc2
