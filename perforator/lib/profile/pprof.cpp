@@ -46,6 +46,11 @@ static constexpr TStringBuf AbsoluteTimestampLabel{"absolute_timestamp"};
 static constexpr TStringBuf IdUnit{"id"};
 static constexpr TStringBuf NanosecondsUnit{"ns"};
 
+static bool IsNumericLabel(i64 str, i64 num, i64 numUnit) {
+    // Proto3 omits zero values, so num_unit can be the only evidence of a numeric label.
+    return num != 0 || (str == 0 && numUnit != 0);
+}
+
 // Yaprof does not store numeric label units. Restore the units used by the agent.
 static TStringBuf GetNumericLabelUnit(TStringBuf key) {
     if (key == PidLabel || key == TidLabel) {
@@ -254,6 +259,7 @@ private:
         i64 key = 0;
         i64 str = 0;
         i64 num = 0;
+        i64 numUnit = 0;
 
         while (ui32 fieldNumber = parser.NextFieldNumber()) {
             switch (fieldNumber) {
@@ -266,6 +272,9 @@ private:
                 case Label::kNumFieldNumber:
                     num = parser.GetInt64();
                     break;
+                case Label::kNumUnitFieldNumber:
+                    numUnit = parser.GetInt64();
+                    break;
                 default:
                     parser.SkipField();
             }
@@ -276,8 +285,7 @@ private:
         auto keyId = StringMapping_.at(key);
 
         TLabelId id = TLabelId::Invalid();
-        // TODO(ayles): Shouldn't this be reversed?
-        if (num != 0) {
+        if (IsNumericLabel(str, num, numUnit)) {
             id = Builder_.AddNumericLabel(keyId, num);
         } else {
             id = Builder_.AddStringLabel(keyId, StringMapping_.at(str));
@@ -1245,7 +1253,7 @@ private:
     void ConvertSampleLabels(TProfileBuilder::TSimpleSampleKeyBuilder& keyBuilder, const NProto::NPProf::Sample& sample) {
         for (auto&& label : sample.label()) {
             TLabelId id = TLabelId::Invalid();
-            if (0 != label.num()) {
+            if (IsNumericLabel(label.str(), label.num(), label.num_unit())) {
                 id = Builder_.AddNumericLabel(ConvertString(label.key()), label.num());
             } else {
                 id = Builder_.AddStringLabel(ConvertString(label.key()), ConvertString(label.str()));
